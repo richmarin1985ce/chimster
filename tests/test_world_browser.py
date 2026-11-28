@@ -377,5 +377,51 @@ class WorldBrowserTests(unittest.TestCase):
 
 
 
+    def test_explicit_cell_environment_preview_connections(self):
+        from chimster.world_draft import Draft
+        from chimster.world_preview import preview
+        from chimster.world_draft_native import export_esp
+        draft=Draft(Browser.open([]))
+        world=draft.create_world("PreviewWorld","Preview World",(0,0),(2,1))
+        weather=draft.create_weather("WorldWeather",{})
+        regional=draft.create_weather("RegionWeather",{})
+        local=draft.create_weather("CellWeather",{})
+        def ident(key):
+            return (key.origin,key.local)
+        climate=draft.create_climate("WorldClimate",{"weather":[(ident(weather),100,None)]})
+        local_climate=draft.create_climate("CellClimate",{"weather":[(ident(local),100,None)]})
+        draft.set_environment(world,{"climate":ident(climate)})
+        region=draft.create_region("PreviewRegion",{"world":ident(world),
+            "areas":[{"points":[(0,0),(4096,0),(4096,4096),(0,4096)],"falloff":0}],
+            "weather":[(ident(regional),100,None)],"priority":3})
+        cells={r["grid"]:r["key"] for r in draft.index().cells[world] if "grid" in r}
+        inside,outside=cells[(0,0)],cells[(1,0)]
+        draft.set_cell_regions(outside,[ident(region)])
+        def env(index,key):
+            return preview(index,key)[1]["environment"]
+        def check(index):
+            a,b=env(index,inside),env(index,outside)
+            self.assertEqual(a["weather_preview"]["weather"],ident(weather))
+            self.assertEqual(a["weather_preview"]["source"],"world climate")
+            self.assertTrue(a["regions"])
+            self.assertEqual(a["cell_regions"],[])
+            self.assertEqual(b["regions"],[])
+            self.assertEqual(b["cell_regions"],[ident(region)])
+            self.assertEqual(b["weather_preview"]["weather"],ident(regional))
+            self.assertEqual(b["weather_preview"]["region"],ident(region))
+        check(draft.index())
+        draft.set_cell_environment(outside,{"climate":ident(local_climate)})
+        self.assertEqual(env(draft.index(),outside)["weather_preview"]["weather"],ident(local))
+        self.assertEqual(env(draft.index(),outside)["weather_preview"]["source"],"cell climate")
+        draft.undo()
+        check(draft.index())
+        dest=Path(self.tmp.name)/draft.name
+        export_esp(draft,dest)
+        check(Browser.open([dest]))
+        patch=Draft(Browser.open([dest]),"ClearPreviewRegion.esp")
+        patch.set_cell_regions(outside,[])
+        self.assertEqual(env(patch.index(),outside)["weather_preview"]["weather"],ident(weather))
+
+
 if __name__ == "__main__":
     unittest.main()
