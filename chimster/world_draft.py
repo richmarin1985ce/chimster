@@ -206,6 +206,20 @@ class Draft:
         self.operations.append({"action":"create_climate","key":key_json(key),"editor_id":name,"spec":spec})
         return key
 
+    def set_cell_regions(self,key,regions):
+        """Stage explicit region membership; never infer it from polygon centers."""
+        from .world_cell_regions import normalize
+        index=self.index()
+        row=index.active.get(key)
+        if not row or row["signature"]!="CELL" or row.get("persistent_cell") or row.get("world") is None:
+            raise ValueError("Select a normal exterior cell")
+        if row.get("region_error"):
+            raise ValueError("Malformed source region membership")
+        values=normalize(regions,index,row["world"])
+        self.checkpoint()
+        self.rows[key]={**row,"plugin":self.name,"regions":values,"regions_changed":True}
+        self.operations.append({"action":"cell_regions","key":key_json(key),"regions":values})
+
     def set_environment(self,key,values):
         from .world_environment import normalize, validate_parent
         index=self.index()
