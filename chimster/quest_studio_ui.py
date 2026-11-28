@@ -67,7 +67,13 @@ def mount(parent,game,open_script):
             open_script(binding["source"],state["report"]["game"],row["key"],binding["field"])
         except (OSError,ValueError) as exc:messagebox.showerror("Quest Studio",str(exc),parent=parent)
     def update_report(report):
+        previous=selected()
+        old_key=previous["key"] if previous else None
         state.update(report=report,rows=report["records"])
+        tree.delete(*tree.get_children())
+        for i,row in enumerate(state["rows"]):
+            tree.insert("","end",iid=str(i),text=row["name"],values=(row["signature"],))
+            if row["key"]==old_key:tree.selection_set(str(i));tree.see(str(i))
         show()
         label.set("Staged native revision "+report["sha256"][:12]+" — original plugin unchanged.")
     def edit_field():
@@ -108,6 +114,20 @@ def mount(parent,game,open_script):
             fn={"condition":session.add_condition,"target":session.add_objective_target,"choice":session.add_dialogue_choice}[kind]
             update_report(fn(row["key"],expected_revision=rev,**args))
         except (ValueError,KeyError,TypeError,OSError) as exc:messagebox.showerror("Quest link",str(exc),parent=parent)
+    def new_dialogue():
+        row=selected()
+        if not row or row["signature"] not in ("QUST","DIAL"):
+            label.set("Select a quest to create a topic or a topic to append a response.");return
+        kwargs={}
+        if row["signature"]=="QUST":
+            kwargs["editor_id"]=simpledialog.askstring("New topic","Editor ID",parent=parent)
+            if not kwargs["editor_id"]:return
+            kwargs["prompt"]=simpledialog.askstring("New topic","Topic prompt",parent=parent)
+            if kwargs["prompt"] is None:return
+        response=simpledialog.askstring("New response","Response text",parent=parent)
+        if response is None:return
+        try:update_report(state["session"].create_dialogue(row["key"],response,state["report"]["sha256"],**kwargs))
+        except (ValueError,OSError,UnicodeError) as exc:messagebox.showerror("Create dialogue",str(exc),parent=parent)
     def history(action):
         if not state["session"]:return
         try:update_report(getattr(state["session"],action)())
@@ -124,6 +144,7 @@ def mount(parent,game,open_script):
     linkbar=ttk.Frame(parent);linkbar.pack(fill="x")
     for name,kind in (("Add condition","condition"),("Add objective target","target"),("Add dialogue choice","choice")):
         ttk.Button(linkbar,text=name,command=lambda kind=kind:add_link(kind)).pack(side="left")
+    ttk.Button(linkbar,text="New topic / response",command=new_dialogue).pack(side="left")
     ttk.Button(bar,text="Open plugin",command=open_plugin).pack(side="left")
     ttk.Button(bar,text="Related record",command=related).pack(side="left")
     ttk.Button(bar,text="Edit embedded source copy",command=edit).pack(side="left")

@@ -111,3 +111,25 @@ class QuestStudioEditTests(unittest.TestCase):
             with self.assertRaises(ValueError):s.add_dialogue_choice(info["key"],topic["key"],s.report["sha256"])
             self.assertEqual(snapshot,s.history.data)
             s.undo();s.undo();self.assertEqual(raw,s.history.data)
+
+    def test_native_topic_and_response_creation(self):
+        from chimster.quest_studio_edit import Session,parts_at
+        from chimster.fnv_quest import export
+        from chimster.native_id_allocator import inspect as allocation
+        with TemporaryDirectory() as d:
+            p=Path(d)/"Quest.esp"
+            export({"schema":1,"id":"Quest","title":"Quest","stages":[{"index":0,"log":"Start"}]},p)
+            raw=p.read_bytes();s=Session(p,"new-vegas");key=s.report["records"][0]["key"]
+            s.create_dialogue(key,"First",s.report["sha256"],editor_id="Talk",prompt="Talk")
+            topic=next(r for r in s.report["records"] if r["signature"]=="DIAL")
+            first=next(r for r in s.report["records"] if r["signature"]=="INFO")
+            s.create_dialogue(topic["key"],"Second",s.report["sha256"],goodbye=True)
+            infos=[r for r in s.report["records"] if r["signature"]=="INFO"]
+            self.assertEqual([r["responses"][0]["value"] for r in infos],["First","Second"])
+            self.assertTrue(any(v["target"]==first["key"] for v in infos[1]["links"]))
+            a=allocation(s.game,s.history.data);self.assertEqual(a["count"],a["actual_count"])
+            snapshot=s.history.data
+            with self.assertRaises(ValueError):s.create_dialogue(key,"Duplicate",s.report["sha256"],editor_id="Talk",prompt="Talk")
+            self.assertEqual(snapshot,s.history.data)
+            s.undo();s.undo();self.assertEqual(raw,s.history.data)
+            self.assertEqual(raw,p.read_bytes())

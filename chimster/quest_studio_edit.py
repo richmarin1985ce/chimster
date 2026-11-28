@@ -275,6 +275,29 @@ class Session:
         if info[b"QSTI"]!=dict(parts_at(self.game,self.history.data,self.row(target)["path"]))[b"QSTI"]:raise ValueError("cross-quest choice is not supported")
         pos=next(i for i,(t,_) in enumerate(parts) if t in (b"TCLF",b"SCHR"))
         return self.insert_link(row,parts,pos,b"TCLT",struct.pack("<I",fid),target,("DIAL",),0,expected_revision)
+    def create_dialogue(self,key,response,expected_revision,*,editor_id=None,prompt=None,goodbye=False):
+        row,parts=self.generated_parts(key,expected_revision)
+        if row["signature"]=="QUST":
+            quest=self.native_target(key,("QUST",));topic=None
+            if editor_id is None or prompt is None:raise ValueError("new topic needs an editor ID and prompt")
+        elif row["signature"]=="DIAL":
+            if editor_id is not None or prompt is not None:raise ValueError("select a quest to create a topic")
+            topic=self.native_target(key,("DIAL",))
+            quest_link=next((v for v in row["links"] if v["expected"]==["QUST"]),None)
+            if not quest_link:raise ValueError("missing quest link")
+            quest=self.native_target(quest_link["target"],("QUST",))
+        else:raise ValueError("select a quest or topic")
+        before=self.report
+        def validate(game,candidate):
+            after=inspect_bytes(self.path.name,game,candidate)
+            old={r["key"]:r for r in before["records"]}
+            new={r["key"]:r for r in after["records"]}
+            if not old.keys()<=new.keys() or len(new)-len(old)!=(2 if topic is None else 1):raise ValueError("unexpected record creation")
+            def stable(r):return {k:v for k,v in r.items() if k!="path"}
+            if any(stable(r)!=stable(new[k]) for k,r in old.items()):raise ValueError("existing quest record changed")
+            if after["issues"]!=before["issues"]:raise ValueError("new quest diagnostics")
+        self.history.commit([{"kind":"quest_dialogue_create","quest":quest,"topic":topic,"editor_id":editor_id,"prompt":prompt,"response":response,"goodbye":goodbye}],expected_revision,validate)
+        return self.refresh()
     def undo(self):
         self.history.undo();return self.refresh()
     def redo(self):
