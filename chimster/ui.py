@@ -36,7 +36,11 @@ def launch():
   t.delete('1.0','end'); t.insert('1.0',json.dumps(obj,indent=2,ensure_ascii=False))
  f=tab('Project')
  from .project_ui import mount as mount_project
- mount_project(f,game)
+ def viewport_control(action):
+  tabs.select(viewport_tab)
+  if action=="viewport-state":return load_cell_preview.snapshot()
+  load_cell_preview.camera_command(action)
+ mount_project(f,game,viewport_control)
  f=tab('Core management')
  from .core_ui import mount as mount_core
  mount_core(f)
@@ -330,6 +334,10 @@ def launch():
   ttk.Button(bar,text='All pages',command=lambda:(query.set(''),refresh_wiki())).pack(side='left')
   search_entry.bind('<Return>',lambda e:refresh_wiki())
   pages.bind('<<ListboxSelect>>',display_page);refresh_wiki()
+  wiki_frame=f
+  def calipy_open_page(key):
+   tabs.select(wiki_frame);open_page(key)
+  calipy.attach_wiki(wiki,calipy_open_page)
   def close_app():
    wiki.close();root.destroy()
   root.protocol('WM_DELETE_WINDOW',close_app)

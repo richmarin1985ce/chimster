@@ -436,6 +436,26 @@ def mount(parent):
         return preview_cell,(128*(x+cos(a)*right+sin(a)*forward)+preview_origin[0],
             128*(y-sin(a)*right+cos(a)*forward)+preview_origin[1],
             128*z+preview_origin[2])
+    def camera_command(action):
+        nonlocal camera
+        if action=="viewport-fit":fit();return
+        if action=="viewport-zoom-in":zoom(1);return
+        if action=="viewport-zoom-out":zoom(-1);return
+        if action=="viewport-show":draw();return
+        if action not in ("viewport-left","viewport-right","viewport-up","viewport-down"):raise ValueError("unsupported camera action")
+        yaw=camera.yaw+({"viewport-left":-15,"viewport-right":15}.get(action,0))
+        pitch=max(-85,min(85,camera.pitch+({"viewport-up":15,"viewport-down":-15}.get(action,0))))
+        camera=replace(camera,yaw=yaw,pitch=pitch);draw()
+    def snapshot():
+        if not messagebox.askyesno("Share current viewport", "Allow the requesting local client to read current camera and selected object transform? This may include unsaved values.",parent=parent):
+            return None
+        from dataclasses import asdict
+        obj=next((i for i in scene.instances if i.id==selected),None)
+        return {"scope":"current viewport only; may differ from saved project","native_preview":native_preview,
+                "camera":asdict(camera),"selected":asdict(obj) if obj else None,
+                "instance_count":len(scene.instances),"unsaved_state":True}
+    load_cell_preview.snapshot=snapshot
+    load_cell_preview.camera_command=camera_command
     def open_starfield():
         from .starfield_preview import Catalog,label
         paths=filedialog.askopenfilenames(parent=parent,title="Select full Starfield masters and plugins in load order",filetypes=[("Starfield plugins","*.esm *.esp"),("All files","*")])

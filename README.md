@@ -2,6 +2,9 @@
 
 Independent hobby project: an AI-assisted Bethesda modding workshop from Morrowind through Starfield. No WorkKit or Endable dependency. Manual workflows must remain available.
 
+## Supported platform
+Chimster is a Windows x64 desktop application. Official preview builds and versioned installers target Windows only. Linux remains an internal source-test environment; no Linux or macOS releases or compatibility support are promised. No macOS-specific development is planned. Existing portable source code remains available under its applicable license.
+
 ## Architecture
 Game-specific record adapters; isolated workspaces; semantic version control; fragment ownership and compilation; launch and supported runtime reload; native localization; audio and lip-sync; SWF/GFx and map-marker editing; validation and release packaging. AI operations are staged and reversible.
 
@@ -29,9 +32,9 @@ See [OpenMW integration](docs/openmw.md). Use the desktop OpenMW bridge tab or `
 See [architecture and limitations](docs/loadorder.md). `python -m chimster loadorder profile.json --cache cache.sqlite` reads a JSON profile containing game, data_dirs (low to high priority), plugins (active order) and optional after pairs. `python -m chimster autopatch snapshot.json` produces a review-only consolidation plan from externally normalized plugin and record evidence. It does not write or deactivate plugins. Full libloot integration and native patch writing are future work.
 
 ## Experimental quick-win pass
-See [quick wins](docs/quick-wins.md). Run `python -m chimster --help` for new commands: tool discovery, isolated mod ZIP installs, profiles, TES3 inventory and narrow static overrides, loose-asset audit, FOMOD metadata, Git history/branches, FFDec command previews. These are experimental; do not use with original game files or production saves. Cross-platform portable builds are proposed through CI, not yet released.
+See [quick wins](docs/quick-wins.md). Run `python -m chimster --help` for new commands: tool discovery, isolated mod ZIP installs, profiles, TES3 inventory and narrow static overrides, loose-asset audit, FOMOD metadata, Git history/branches, FFDec command previews. These are experimental; do not use with original game files or production saves. Windows x64 portable previews are built through CI.
 
-## Showcase: Fallout 66: Courier’s Road — Flagstaff
+## Showcase: Fallout: Flagstaff
 [Rebuild the Flagstaff demo](examples/flagstaff/README.md) entirely from Chimster, a text recipe and public USGS elevations. The provisional sample is a terrain/asset preview, not a playable New Vegas plugin. No proprietary assets bundled.
 
 ## Shared project core

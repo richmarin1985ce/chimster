@@ -3,8 +3,25 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox,simpledialog
 from pathlib import Path
 from .project import Project,KINDS
-def mount(parent,game):
+def mount(parent,game,viewport_control=None):
     current=None;revision=None
+    from .editor_presence import Presence
+    from .editor_commands import mailbox,consume
+    presence=None
+    try:
+        presence=Presence()
+        mailbox(presence.id,create=True)
+    except (OSError,ValueError):pass
+    def close_presence(event):
+        if event.widget is parent and presence:
+            try:
+                presence.close()
+                box=mailbox(presence.id)
+                for pattern in ("*.json","*.snapshot"):
+                    for p in box.glob(pattern):p.unlink(missing_ok=True)
+                box.rmdir()
+            except (OSError,ValueError):pass
+    parent.bind("<Destroy>",close_presence,add="+")
     label=tk.StringVar(value="Create or open a local project.")
     ttk.Label(parent,textvariable=label,wraplength=900).pack(fill="x")
     table=ttk.Treeview(parent,columns=("kind","filename","size"),show="tree headings",selectmode="browse")
@@ -18,8 +35,27 @@ def mount(parent,game):
         if not current:return
         m=current.read();revision=m["revision"];game.set(m["game"])
         label.set(f'{m["name"]} | {m["game"]} | revision {revision} | {current.root}')
+        previous=table.selection()
         table.delete(*table.get_children())
         for k,a in sorted(m["artifacts"].items()):table.insert("","end",iid=k,text=k,values=(a["kind"],a["filename"],a["size"]))
+        if previous and table.exists(previous[0]):table.selection_set(previous[0])
+    def dashboard_command(action,artifact):
+        if action.startswith("viewport-"):
+            if viewport_control:return viewport_control(action)
+            return None
+        refresh()
+        if action=="select" and table.exists(artifact):
+            table.selection_set(artifact);table.see(artifact)
+    def heartbeat():
+        if current:
+            try:
+                if current.read()["revision"]!=revision:refresh()
+                if presence:consume(current,presence.id,dashboard_command)
+                selection=table.selection()
+                if presence:presence.publish(current,selection[0] if selection else None)
+            except (OSError,ValueError,KeyError,TypeError):pass
+        parent.after(3000,heartbeat)
+    parent.after(0,heartbeat)
     def guard(fn):
         def wrapped():
             try:fn()
