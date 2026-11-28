@@ -139,6 +139,61 @@ class StructureTests(unittest.TestCase):
             b.creation.recover("undo",2)
             self.assertEqual(p.object("world").read_bytes(),src.read_bytes())
 
+    def test_static_duplication(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p=Project.create(root/"project","Demo","newvegas")
+            t=Terrain(tuple(tuple(0. for _ in range(65)) for _ in range(65)))
+            src=root/"World.esp"
+            build(t,src,origin=(0,0),content={"statics":[{"id":"Tree","model":"meshes/tree.nif","bounds":[0,0,0,1,1,1]}],
+                 "placements":[{"id":"TreeA","base":"Tree","x_m":0,"y_m":0,"z_m":0}]})
+            p.add("world","plugin",src,0)
+            b=Bridge(p,allow_edit=True,allow_native=True)
+            self.addCleanup(b.jobs.close)
+            _,a,s,_=native_session(p,"world")
+            ref=next(path for path in s.rows if s.node(path).signature==b"REFR")
+            ident=s.identity_token(ref)
+            source=s.node(ref)
+            dest=next(path for path,row in s.rows.items() if s.node(path).signature==b"CELL" and any(k==b"XCLC" and struct.unpack_from("<ii",v)==(1,0) for k,v in row["parts"]))
+            destination=s.identity_token(dest)
+            args=dict(id="world",identity=ident,operation="duplicate-reference",revision=1,
+                      sha256=a["sha256"],x=120,y=240,z=10)
+            with self.assertRaises(ValueError):b.structure.preview(**{**args,"x":4100})
+            with self.assertRaises(ValueError):b.structure.preview(**{**args,"x":None})
+            readonly=Bridge(p)
+            self.addCleanup(readonly.jobs.close)
+            self.assertIsNone(readonly.structure.preview(**args)["proposal_token"])
+            from chimster.native_parser import subrecords
+            initial_header=dict(subrecords(s.profile,s.nodes[0]))[b"HEDR"]
+            q=b.structure.preview(**args)
+            self.assertEqual(p.read()["revision"],1)
+            first=q["summary"]["new_identity"]
+            self.assertNotEqual(first,ident)
+            b.structure.apply(q["proposal_token"])
+            _,a,s1,_=native_session(p,"world")
+            self.assertEqual(len(s1.rows),len(s.rows)+1)
+            self.assertEqual(s1.node(s1.resolve_identity(ident)).payload,source.payload)
+            first_path=s1.resolve_identity(first)
+            self.assertEqual(first_path[:-1],ref[:-1])
+            first_fields=dict(s1.rows[first_path]["parts"])
+            before_fields=dict(s.rows[ref]["parts"])
+            self.assertEqual(first_fields[b"DATA"][12:],before_fields[b"DATA"][12:])
+            self.assertEqual({k:v for k,v in first_fields.items() if k!=b"DATA"},
+                             {k:v for k,v in before_fields.items() if k!=b"DATA"})
+            q=b.structure.preview(**{**args,"revision":2,"sha256":a["sha256"],"destination":destination,"x":4100})
+            second=q["summary"]["new_identity"]
+            self.assertNotIn(second,(first,ident))
+            b.structure.apply(q["proposal_token"])
+            _,_,s2,_=native_session(p,"world")
+            self.assertEqual(len(s2.rows),len(s.rows)+2)
+            second_path=s2.resolve_identity(second)
+            self.assertEqual(s2.node(second_path[:-1]).header[8:12],s.node(dest).header[12:16])
+            final_header=dict(subrecords(s2.profile,s2.nodes[0]))[b"HEDR"]
+            self.assertEqual(struct.unpack("<fII",final_header)[1],struct.unpack("<fII",initial_header)[1]+2)
+            self.assertGreater(struct.unpack("<fII",final_header)[2],struct.unpack("<fII",initial_header)[2])
+            b.creation.recover("undo",3)
+            b.creation.recover("undo",4)
+            self.assertEqual(p.object("world").read_bytes(),src.read_bytes())
+
     def test_exterior_relocation(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);p=Project.create(root/"project","Demo","newvegas")
