@@ -368,6 +368,27 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                     except (ValueError,TypeError,KeyError,OverflowError) as exc:messagebox.showerror("Region",str(exc),parent=win)
                 ttk.Button(win,text="Stage region",command=save_region).pack(pady=6)
                 return
+            elif action=="cell_environment":
+                import json
+                row=index.active.get(key,{})
+                if row.get("signature")!="CELL" or row.get("persistent_cell"):raise ValueError("Select a normal cell")
+                if row.get("cell_environment_error"):raise ValueError(row["cell_environment_error"])
+                win=tk.Toplevel(parent);win.title("Cell environment");win.transient(parent)
+                ttk.Label(win,text="Edit only the fields to change. Use null to remove optional overrides. Links: [plugin, local FormID]. Water height: [game units].",wraplength=650).pack(anchor="w")
+                ttk.Label(win,text="Lighting: 12 RGBA bytes, fog near/far, two rotation integers, fade, fog clip and fog power.",wraplength=650).pack(anchor="w")
+                ttk.Label(win,text="Fields: has_water, water_height, lighting, image_space, encounter_zone, climate, water, acoustic_space, music.",wraplength=650).pack(anchor="w")
+                editor=tk.Text(win,width=80,height=18);editor.pack(fill="both",expand=True)
+                editor.insert("1.0",json.dumps(row.get("cell_environment",{"has_water":False}),indent=2))
+                def save_cell_environment():
+                    try:
+                        if state["index"] is not index or state["draft"] is not draft:raise ValueError("Draft changed; reopen dialog")
+                        draft.set_cell_environment(key,json.loads(editor.get("1.0","end")))
+                        state["index"]=draft.index();refresh_cells();select_key(key)
+                        status.set("Cell environment staged; export ESP to publish.")
+                        win.destroy()
+                    except (ValueError,TypeError,KeyError,OverflowError) as exc:messagebox.showerror("Cell environment",str(exc),parent=win)
+                ttk.Button(win,text="Stage environment",command=save_cell_environment).pack(pady=6)
+                return
             elif action=="cell_regions":
                 row=index.active.get(key,{})
                 if row.get("signature")!="CELL" or row.get("world") is None or row.get("persistent_cell"):
@@ -575,7 +596,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
             messagebox.showerror("World edit draft",str(exc),parent=parent)
     editbar=ttk.Frame(parent)
     editbar.pack(fill="x",before=pane)
-    for title,action in (("New world","new_world"),("World properties","world"),("Environment","environment"),("New climate","climate"),("New weather","weather"),("New region","region"),("Cell regions","cell_regions"),("New cell","new"),("Rename","rename"),("Duplicate","duplicate"),("Place static","place"),("Transform","transform"),("Undo","undo"),("Redo","redo"),("Export draft","export"),("Export ESP","esp")):
+    for title,action in (("New world","new_world"),("World properties","world"),("Environment","environment"),("New climate","climate"),("New weather","weather"),("New region","region"),("Cell regions","cell_regions"),("Cell environment","cell_environment"),("New cell","new"),("Rename","rename"),("Duplicate","duplicate"),("Place static","place"),("Transform","transform"),("Undo","undo"),("Redo","redo"),("Export draft","export"),("Export ESP","esp")):
         ttk.Button(editbar,text=title,command=lambda a=action:edit_draft(a)).pack(side="left")
     def object_palette():
         if state["index"] is None:return
