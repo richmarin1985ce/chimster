@@ -95,7 +95,12 @@ def build_scene(scene, materials=None, settings=None):
                 part.set_texture(stage,texture(normal_maps[key]))
             if mat.cutout>0:
                 part.set_attrib(AlphaTestAttrib.make(AlphaTestAttrib.M_greater_equal,mat.cutout))
-            part.set_two_sided(True)
+            from panda3d.core import TransparencyAttrib
+            part.set_two_sided(mat.two_sided)
+            part.set_depth_test(mat.depth_test)
+            part.set_depth_write(mat.depth_write)
+            if mat.alpha_blend:
+                part.set_transparency(TransparencyAttrib.M_alpha)
         return model
     for key in sorted({i.asset for i in scene.instances}):
         options=[scene.assets[key],*variants(scene,key)]
