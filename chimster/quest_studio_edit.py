@@ -47,6 +47,11 @@ def editable_fields(report,data,row):
                 section="other"
             if tag==b"QSDT" and entry:
                 result.append({"field":i,"tag":"QSDT","occurrence":occurrence,"label":f"Stage {stage} outcome flags","value":raw[0]&3,"kind":"stage_flags"})
+            if tag==b"QSTA" and section=="objective" and objective is not None and len(raw)==8:
+                aliases=[int.from_bytes(v,"little") for t,v in parts if t==b"ALST" and len(v)==4]
+                current=int.from_bytes(raw[:4],"little")
+                if current in aliases and len(aliases)==len(set(aliases)):
+                    result.append({"field":i,"tag":"QSTA","occurrence":occurrence,"label":f"Objective {objective} target alias","value":current,"kind":"target_alias","choices":aliases})
             if tag==b"FNAM" and section=="objective" and objective is not None and len(raw)==4 and i>0 and parts[i-1][0]==b"QOBJ":
                 result.append({"field":i,"tag":"FNAM","occurrence":occurrence,"label":f"Objective {objective} OR-with-previous flag","value":int.from_bytes(raw,"little")&1,"kind":"objective_flag"})
             if tag==b"CNAM" and not (section=="stage" and entry):continue
@@ -119,7 +124,12 @@ class Session:
         if len(matches)!=1:raise ValueError("field not editable for this native format")
         spec=matches[0];tag=spec["tag"].encode("ascii")
         parts=parts_at(self.game,self.history.data,row["path"]);old=parts[field][1]
-        if spec["kind"]=="objective_flag":
+        if spec["kind"]=="target_alias":
+            if isinstance(value,str) and value.isascii() and value.isdecimal() and len(value)<=10:value=int(value)
+            if type(value) is not int or value not in spec["choices"] or len(old)!=8:
+                raise ValueError("target must be an existing reference alias")
+            replacement=struct.pack("<I",value)+old[4:]
+        elif spec["kind"]=="objective_flag":
             if type(value) is str and value in ("0","1"):value=int(value)
             if type(value) is not int or value not in (0,1) or len(old)!=4:
                 raise ValueError("invalid objective flag")
