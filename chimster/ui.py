@@ -3,7 +3,7 @@ import json, tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .core import PROFILES, catalog, inspect_plugin, plan
 
-def launch():
+def launch(smoke_test=False):
  from .drop_import import root as desktop_root, editor_drop
  root=desktop_root(); root.title('CHIMSTER | Bethesda Modding Workshop'); root.geometry('1000x650')
  root.configure(bg='#20252c'); style=ttk.Style(root); style.theme_use('clam')
@@ -343,4 +343,37 @@ def launch():
   root.protocol('WM_DELETE_WINDOW',close_app)
  except (OSError,ValueError,ImportError) as e:
   ttk.Label(f,text='Documentation unavailable: '+str(e)).pack(anchor='w')
- root.mainloop()
+ if smoke_test:
+  import moderngl, glcontext, panda3d.core, PIL, tkinterdnd2
+  from .modern_nif import bundled_smoke
+  bundled_smoke()
+  errors=[]
+  def callback_error(kind,value,tb):
+   errors.append(str(value))
+  root.report_callback_exception=callback_error
+  def verify_desktop():
+   try:
+    root.update_idletasks()
+    names={tabs.tab(t,'text') for t in tabs.tabs()}
+    required={'Project','Core management','Worldspace browser','3D viewport','Local wiki'}
+    if not required<=names or not root.winfo_viewable():
+     raise RuntimeError("Desktop did not initialize expected tabs")
+    if not hasattr(root,'drop_target_register'):
+     raise RuntimeError("Bundled drag-and-drop backend unavailable")
+    if 'wiki' not in locals_wiki or not locals_wiki['wiki'].pages():
+     raise RuntimeError("Bundled desktop wiki unavailable")
+    for t in tabs.tabs():
+     tabs.select(t)
+     root.update_idletasks()
+    if errors:raise RuntimeError("; ".join(errors))
+   except Exception as exc:errors.append(str(exc))
+   finally:
+    if 'wiki' in locals_wiki:locals_wiki['wiki'].close()
+    root.destroy()
+  locals_wiki=locals().copy()
+  root.after(250,verify_desktop)
+  root.mainloop()
+  if errors:raise RuntimeError("Desktop smoke failed: "+"; ".join(errors))
+  print("Desktop smoke passed: Tk, tabs, wiki, drag-drop and rendering imports")
+ else:
+  root.mainloop()

@@ -6,7 +6,7 @@ def build_parser():
  a=s.add_parser('tools'); a.add_argument('--game',choices=PROFILES)
  a=s.add_parser('inspect'); a.add_argument('game',choices=PROFILES); a.add_argument('path')
  a=s.add_parser('plan'); a.add_argument('game',choices=PROFILES); a.add_argument('request')
- a=s.add_parser('ui')
+ a=s.add_parser('ui'); a.add_argument('--smoke-test',action='store_true',help='Open desktop, verify bundled dependencies and close automatically')
  a=s.add_parser('openmw'); o=a.add_subparsers(dest='operation',required=True)
  o.add_parser('discover')
  b=o.add_parser('preview'); b.add_argument('profile')
@@ -203,7 +203,7 @@ def main(argv=None):
  try:
   if n.cmd=='ui':
    from .ui import launch
-   launch(); return
+   launch(smoke_test=n.smoke_test); return
   if n.cmd=='texture-compress':
    from .textures import load_pixels
    from .texture_processing import dds

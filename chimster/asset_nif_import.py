@@ -4,7 +4,7 @@ import shlex
 import subprocess
 from .flora import Mesh
 from .asset_forge import Session
-from .modern_nif import texture_path
+from .modern_nif import texture_path,resolve_helper
 
 def parse_exchange(data):
     if len(data)>64*1024*1024:raise ValueError("Mesh exchange exceeds limit")
@@ -37,7 +37,7 @@ def parse_exchange(data):
     return s
 
 def import_modern(path,helper):
-    p=Path(path).resolve(strict=True);h=Path(helper).resolve(strict=True)
+    p=Path(path).resolve(strict=True);h=resolve_helper(helper)
     if p.suffix.lower()!=".nif" or not p.is_file() or p.stat().st_size>128*1024*1024:
         raise ValueError("Expected bounded NIF file")
     if not h.is_file() or h.suffix.lower() in {".bat",".cmd",".ps1"}:raise ValueError("Expected trusted native helper executable")

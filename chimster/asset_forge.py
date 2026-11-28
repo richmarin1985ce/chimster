@@ -185,8 +185,6 @@ class Session:
             from .nif_export import export_legacy
             return export_legacy(self.mesh,path,game,scale,
                                  {k:v["diffuse"] for k,v in self.materials.items() if v["diffuse"]})
-        if not helper:
-            raise ValueError("Select a trusted native NIF helper")
         from .modern_nif import export
         materials={k:{"cutout":k.endswith("__cutout"),**self.materials.get(k,{})} for k in self.groups()}
         if compound:return export(self.mesh,game,path,helper,materials,scale,compound_collision=self.collision)
