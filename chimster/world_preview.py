@@ -103,24 +103,57 @@ def preview(browser, key, radius=0, models=None):
                 issues.append(f"Model {model}: {str(exc)[:200]}")
         instances.append(Instance(label(ref["key"]),asset,x,y,z,yaw,scale))
     environment={}
-    if world in browser.worlds and browser.profile=="new-vegas":
+    if browser.profile=="new-vegas":
         from .world_environment import effective
-        environment=effective(browser,world)
         from .world_climate import representative_weather
-        environment["weather_preview"]=representative_weather(browser,environment["values"].get("climate"))
-        if grid is not None:
-            from .world_regions import at
-            regions=at((r["region_spec"] for r in browser.active.values() if "region_spec" in r),world,grid[0]*4096+2048,grid[1]*4096+2048)
-            environment["regions"]=regions
-            for region in regions:
-                for weather,chance,_ in sorted(region["weather"],key=lambda r:-r[1]):
-                    from .record_graph import Identity
-                    candidate=browser.active.get(Identity(*weather),{}) if weather else {}
-                    if chance>0 and candidate.get("weather_preview"):
-                        environment["weather_preview"]={"weather":weather,**candidate["weather_preview"],"source":"regional preview"}
-                        break
-                else:continue
-                break
+        from .record_graph import Identity
+        from .world_regions import at
+
+        environment=effective(browser,world) if world in browser.worlds else {
+            "values":{},"providers":{},"issues":[]}
+        world_climate=environment["values"].get("climate")
+        cell_climate=cell.get("cell_environment",{}).get("climate")
+        environment["weather_preview"]=None
+        if world_climate:
+            candidate=representative_weather(browser,world_climate)
+            if candidate:
+                environment["weather_preview"]={**candidate,"source":"world climate"}
+        # Polygon coverage is advisory, not an implicit XCLR assignment.
+        regions=[]
+        if grid is not None and world in browser.worlds:
+            environment["regions"]=at((r["region_spec"] for r in browser.active.values()
+                if "region_spec" in r),world,grid[0]*4096+2048,grid[1]*4096+2048)
+            for membership in cell.get("regions",()):
+                region=browser.active.get(Identity(*membership),{})
+                spec=region.get("region_spec") or {}
+                if region.get("signature")!="REGN" or tuple(spec.get("world") or ())!=(world.origin,world.local):
+                    environment["issues"].append("Unresolved cell region "+label(Identity(*membership)))
+                    continue
+                regions.append((membership,spec))
+        if cell.get("region_error"):
+            environment["issues"].append(cell["region_error"])
+        if cell.get("cell_environment_error"):
+            environment["issues"].append(cell["cell_environment_error"])
+        regions.sort(key=lambda item:(-item[1]["priority"],item[0]))
+        environment["cell_regions"]=[key for key,_ in regions]
+        for region_key,region in regions:
+            for weather,chance,_ in sorted(region["weather"],key=lambda r:-r[1]):
+                candidate=browser.active.get(Identity(*weather),{}) if weather else {}
+                if chance>0 and candidate.get("weather_preview"):
+                    environment["weather_preview"]={"weather":weather,**candidate["weather_preview"],
+                        "source":"regional preview","region":region_key}
+                    break
+            else:continue
+            break
+        # A CELL climate is an explicit local preview override. Do not silently
+        # substitute unrelated weather if that override cannot be previewed.
+        if cell_climate:
+            candidate=representative_weather(browser,cell_climate)
+            environment["weather_preview"]={**candidate,"source":"cell climate"} if candidate else None
+            if candidate is None:
+                environment["issues"].append("Cell climate has no supported weather preview")
+        environment["cell_climate"]=cell_climate
+        issues.extend(environment["issues"])
     from .native_render_records import report as render_report
     rendering=render_report(browser,cell,refs.values(),(ox,oy,0),UNITS,environment)
     return Scene(assets,instances), {
