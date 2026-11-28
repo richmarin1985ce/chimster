@@ -14,6 +14,14 @@ def apply(profile,data,operations,expected_revision,validate=None):
         args=dict(operation)
         kind=args.pop("kind")
         fn={"replace":replace,"remove":remove,"insert":insert_adjacent,"typed":edit}.get(kind)
+        if kind in ("quest_script_stage","quest_script_attach"):
+            from .quest_script_stage import stage,attach_bytes
+            candidate=(stage if kind=="quest_script_stage" else attach_bytes)(profile,candidate,revision(candidate),**args)
+            continue
+        if kind=="quest_dialogue_create":
+            from .quest_dialogue_create import insert
+            candidate=insert(profile,candidate,revision(candidate),**args)
+            continue
         if kind=="ai_packages":
             if profile!="morrowind":raise ValueError("Unsupported AI package profile")
             from .tes3_ai_packages import manage

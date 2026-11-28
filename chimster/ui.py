@@ -15,7 +15,7 @@ def launch(smoke_test=False):
   'Project':('Project','Core management','Game compatibility','Record projects','Action planner'),
   'Records':('Native records','Record editor','Plugin inspector','Load order'),
   'World':('Worldspace browser','3D viewport','Terrain editor','Interior editor','Navmesh editor','Worldspace validator','Landscape budget'),
-  'Narrative':('Quest editor','Dialogue views','Script editor','Books & notes','Localization'),
+  'Narrative':('Quest editor','Native Quest Studio','Dialogue views','Script editor','Books & notes','Localization'),
   'Assets':('Texture Forge','Voice containers'),
   'Gameplay':('Minigame editor',),
   'Tools':('Tool registry','Installed tools','OpenMW bridge','All development tools'),
@@ -49,7 +49,8 @@ def launch(smoke_test=False):
  mount_compatibility(f,game)
  f=tab('Script editor')
  from .script_ui import mount as mount_scripts
- mount_scripts(f,game)
+ open_embedded_source=mount_scripts(f,game)
+ script_tab=f
  f=tab('Tool registry'); bar=ttk.Frame(f); bar.pack(fill='x'); out=output(f)
  def refresh(): show(out,[x for x in catalog() if '*' in x['games'] or game.get() in x['games']])
  ttk.Button(bar,text='Refresh for selected game',command=refresh).pack(side='left'); game.trace_add('write',lambda *_:refresh()); refresh()
@@ -262,6 +263,11 @@ def launch(smoke_test=False):
  f=tab('Quest editor')
  from .quest_ui import mount as mount_quests
  mount_quests(f)
+ f=tab('Native Quest Studio')
+ from .quest_studio_ui import mount as mount_quest_studio
+ def open_quest_source(source,profile,key,field):
+  if open_embedded_source(source,profile,key,field):tabs.select(script_tab)
+ mount_quest_studio(f,game,open_quest_source)
  f=tab('Minigame editor')
  from .minigame_ui import mount as mount_minigames
  mount_minigames(f)
