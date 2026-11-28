@@ -30,9 +30,23 @@ def editable_fields(report,data,row):
     if row["deleted"] or report["localized"]:return []
     game=report["game"];parts=parts_at(game,data,row["path"])
     allowed=TEXT.get(game,{}).get(row["signature"],{})
+    modern=game in ("skyrim","skyrim-se") and row["signature"]=="QUST"
+    section=None;stage=None;objective=None;entry=False
+    if modern:allowed=dict(allowed) | {b"CNAM":("Stage log",4096),b"NNAM":("Objective",1024)}
     result=[];occurrences={}
     for i,(tag,raw) in enumerate(parts):
         occurrence=occurrences.get(tag,0);occurrences[tag]=occurrence+1
+        if modern:
+            if tag==b"INDX":
+                section="stage";stage=int.from_bytes(raw[:2],"little") if len(raw)==4 else None;entry=False
+            elif tag==b"QSDT":
+                entry=section=="stage" and stage is not None and len(raw)==1
+            elif tag==b"QOBJ":
+                section="objective";objective=int.from_bytes(raw,"little") if len(raw)==2 else None
+            elif tag in (b"ANAM",b"ALST",b"ALLS",b"ALED"):
+                section="other"
+            if tag==b"CNAM" and not (section=="stage" and entry):continue
+            if tag==b"NNAM" and not (section=="objective" and objective is not None):continue
         if tag not in allowed:continue
         # Classic game text may be CP1252; modern nonlocalized UTF-8 text
         # is intentionally restricted to ASCII until encoding is calibrated.
@@ -43,6 +57,8 @@ def editable_fields(report,data,row):
         try:value=payload.decode(encoding)
         except UnicodeError:continue
         name,limit=allowed[tag]
+        if modern and tag==b"CNAM":name=f"Stage {stage} log"
+        if modern and tag==b"NNAM":name=f"Objective {objective} text"
         if len(payload)>limit:continue
         result.append({"field":i,"tag":tag.decode(),"occurrence":occurrence,"label":name,"value":value,"encoding":encoding,"nul":nul,"limit":limit,"kind":"text"})
     if game=="new-vegas" and row["signature"]=="QUST":
