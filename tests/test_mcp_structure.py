@@ -56,6 +56,51 @@ class StructureTests(unittest.TestCase):
                 b.creation.recover("undo",4)
                 self.assertEqual(p.object("plugin").read_bytes(),src.read_bytes())
 
+    def test_static_rotation_and_scale(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p=Project.create(root/"project","Demo","newvegas")
+            t=Terrain(tuple(tuple(0. for _ in range(65)) for _ in range(65)))
+            src=root/"World.esp"
+            build(t,src,origin=(0,0),content={"statics":[{"id":"Tree","model":"meshes/tree.nif","bounds":[0,0,0,1,1,1]}],
+                 "placements":[{"id":"TreeA","base":"Tree","x_m":0,"y_m":0,"z_m":0}]})
+            p.add("world","plugin",src,0)
+            b=Bridge(p,allow_edit=True,allow_native=True)
+            self.addCleanup(b.jobs.close)
+            _,a,s,_=native_session(p,"world")
+            ref=next(path for path in s.rows if s.node(path).signature==b"REFR")
+            ident=s.identity_token(ref)
+            before=dict(s.rows[ref]["parts"])
+            args=dict(id="world",identity=ident,revision=1,sha256=a["sha256"])
+            for rotation in (dict(rx=0,ry=0),dict(rx=361,ry=0,rz=0)):
+                with self.assertRaises(ValueError):
+                    b.structure.preview(**args,operation="rotate-reference",**rotation)
+            for scale in ("nan","inf","0","2.1"):
+                with self.assertRaises(ValueError):
+                    b.structure.preview(**args,operation="scale-reference",value=scale)
+            self.assertEqual(p.read()["revision"],1)
+            q=b.structure.preview(**args,operation="rotate-reference",rx=0,ry=0,rz=90)
+            self.assertAlmostEqual(q["summary"]["after_radians"][2],1.5707963268,places=6)
+            b.structure.apply(q["proposal_token"])
+            _,a,s,_=native_session(p,"world")
+            self.assertEqual(s.resolve_identity(ident),ref)
+            rotated=dict(s.rows[ref]["parts"])
+            self.assertEqual(rotated[b"DATA"][:12],before[b"DATA"][:12])
+            self.assertEqual({k:v for k,v in rotated.items() if k!=b"DATA"},
+                             {k:v for k,v in before.items() if k!=b"DATA"})
+            for revision,scale in ((2,"1.5"),(3,"0.75")):
+                q=b.structure.preview(id="world",identity=ident,revision=revision,
+                                      sha256=a["sha256"],operation="scale-reference",value=scale)
+                b.structure.apply(q["proposal_token"])
+                _,a,s,_=native_session(p,"world")
+                self.assertEqual(s.resolve_identity(ident),ref)
+                fields=dict(s.rows[ref]["parts"])
+                self.assertEqual(struct.unpack("<f",fields[b"XSCL"])[0],float(scale))
+                self.assertEqual({k:v for k,v in fields.items() if k!=b"XSCL"},
+                                 {k:v for k,v in rotated.items() if k!=b"XSCL"})
+            for revision in (4,5,6):
+                b.creation.recover("undo",revision)
+            self.assertEqual(p.object("world").read_bytes(),src.read_bytes())
+
     def test_same_cell_movement(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);p=Project.create(root/"project","Demo","newvegas")
