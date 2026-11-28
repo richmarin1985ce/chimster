@@ -37,8 +37,15 @@ def inspect_source(raw):
     for i,t in enumerate(t for t in info["tokens"] if t["tag"] in TEXTURE_TAGS):
         value=raw[t["payload"]+4:t["end"]].rstrip(b"\0").decode("latin-1")
         textures.append({"index":i,"tag":t["tag"],"value":value})
-    return {"signature":signature,"parse_complete":info["complete"] and signature=="__IdvSpt_02_",
-            "issue":info["unknown"],"fields":info["fields"],"textures":textures}
+    complete=info["complete"] and signature=="__IdvSpt_02_"
+    meshes=[];mesh_issue=None
+    if complete:
+        try:
+            from .speedtree_mesh import read_meshes
+            meshes=[{"index":i,"name":m["name"],"vertices":len(m["vertices"]),"triangles":len(m["indices"])//3} for i,m in enumerate(read_meshes(raw))]
+        except ValueError as exc:mesh_issue=str(exc)
+    return {"signature":signature,"parse_complete":complete,
+            "issue":info["unknown"],"fields":info["fields"],"textures":textures,"leaf_meshes":meshes,"leaf_mesh_issue":mesh_issue}
 
 def relink(raw,replacements):
     """Replace indexed texture strings only. Preserve original terminator convention."""
@@ -76,7 +83,7 @@ def import_bytes(raw,output,source_name="Tree.spt"):
         meta={"schema":SCHEMA,"source_name":Path(source_name).name,"source_sha256":digest(raw),
               "source_bytes":len(raw),**info,"runtime_verified":False}
         (out/"manifest.json").write_text(json.dumps(meta,indent=2,allow_nan=False),encoding="utf-8")
-        (out/"edits.json").write_text(json.dumps({"scalars":{},"textures":{}},indent=2),encoding="utf-8")
+        (out/"edits.json").write_text(json.dumps({"scalars":{},"textures":{},"leaf_meshes":{}},indent=2),encoding="utf-8")
     except Exception:shutil.rmtree(out);raise
     return meta
 
@@ -90,12 +97,19 @@ def export_project(project,output):
     changes=json.loads(read_bounded(root/"edits.json",1024*1024))
     if not isinstance(meta,dict):raise ValueError("Invalid project manifest")
     if meta.get("schema")!=SCHEMA or meta.get("source_sha256")!=digest(raw) or meta.get("source_bytes")!=len(raw):raise ValueError("Project source integrity mismatch")
-    if not isinstance(changes,dict) or set(changes)!={"scalars","textures"} or any(not isinstance(v,dict) for v in changes.values()):raise ValueError("Invalid edits schema")
+    if not isinstance(changes,dict) or not {"scalars","textures"}<=set(changes)<= {"scalars","textures","leaf_meshes"} or any(not isinstance(v,dict) for v in changes.values()):raise ValueError("Invalid edits schema")
+    mesh_edits=changes.get("leaf_meshes",{})
+    if len(mesh_edits)>128:raise ValueError("Mesh edit count limit")
     original=raw;info=inspect_source(raw)
-    if changes["scalars"] or changes["textures"]:
+    if changes["scalars"] or changes["textures"] or mesh_edits:
         if not info["parse_complete"]:raise ValueError("Opaque SPT permits unchanged export only")
         if changes["scalars"]:raw=edit_scalars(raw,changes["scalars"])
         if changes["textures"]:raw=relink(raw,changes["textures"])
+        if mesh_edits:
+            from .speedtree_mesh import replace_mesh
+            for key,mesh in mesh_edits.items():
+                if not isinstance(key,str) or not key.isascii() or not key.isdecimal() or len(key)>3 or str(int(key))!=key:raise ValueError("Invalid mesh index")
+                raw=replace_mesh(raw,int(key),mesh)
     out=Path(output)
     if out.suffix.casefold()!=".spt":raise ValueError("Expected SPT output")
     with out.open("xb") as f:f.write(raw)
