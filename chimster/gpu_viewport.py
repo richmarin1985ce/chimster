@@ -95,7 +95,12 @@ class Material:
     reflectivity:float=0.
     metallic:float=0.
     roughness:float=None
+    two_sided:bool=True
+    alpha_blend:bool=False
+    depth_test:bool=True
+    depth_write:bool=True
     def validate(self):
+        if any(type(v) is not bool for v in (self.two_sided,self.alpha_blend,self.depth_test,self.depth_write)):raise ValueError("invalid material render state")
         for image in (self.diffuse,self.normal,self.specular):
             if image is not None:image.validate()
         if len(self.tint)!=3 or any(not isfinite(x) or not 0<=x<=1 for x in self.tint):raise ValueError("invalid tint")
