@@ -30,11 +30,18 @@ def inspect(path,game):
     if p.is_symlink() or not p.is_file() or p.stat().st_size>LIMIT:raise ValueError("invalid or oversized plugin")
     data=p.read_bytes()
     if len(data)>LIMIT:raise ValueError("plugin exceeds limit")
+    result=inspect_bytes(p.name,game,data)
+    if p.read_bytes()!=data:raise ValueError("plugin changed during inspection")
+    return result
+
+def inspect_bytes(plugin,game,data):
+    game=canonical_profile(game)
+    if game not in active_profiles() or not isinstance(data,bytes) or len(data)>LIMIT:raise ValueError("unsupported profile or plugin size")
     nodes=parse(game,data)
     tes3=PROFILES[game].family=="TES3"
     if not nodes or nodes[0].signature!=(b"TES3" if tes3 else b"TES4"):raise ValueError("wrong plugin family")
     header=list(subrecords(game,nodes[0]))
-    slots=None if tes3 else Slots(p.name,[text(raw) for k,raw in header if k==b"MAST"])
+    slots=None if tes3 else Slots(plugin,[text(raw) for k,raw in header if k==b"MAST"])
     localized=not tes3 and bool(struct.unpack_from("<I",nodes[0].header,8)[0]&0x80)
     rows=[];issues=[];seen=set()
     def add(row):
@@ -57,7 +64,7 @@ def inspect(path,game):
                     row["scripts"].append({"field":i,"kind":"papyrus-binding","name":script["name"],"properties":len(script["properties"]),"opaque_tail_bytes":info["opaque_tail_bytes"]})
     if tes3:
         topic=None
-        for node in nodes[1:]:
+        for position,node in enumerate(nodes[1:],1):
             sig=node.signature
             if sig not in {b"DIAL",b"INFO",b"SCPT"}:topic=None;continue
             parts=list(subrecords(game,node));kind=sig.decode()
@@ -82,10 +89,12 @@ def inspect(path,game):
                 for i,(tag,raw) in enumerate(parts):
                     if tag==b"NAME":row["responses"].append({"field":i,"kind":"text","value":text(raw)})
                     if tag==b"BNAM" and raw.strip(b"\0\r\n "):row["scripts"].append({"field":i,"kind":"embedded-source","source":text(raw)})
+            row.update(path=[position],deleted=bool(struct.unpack_from("<I",node.header,12)[0]&0x20 or any(k==b"DELE" for k,v in parts)))
             source(row,parts);add(row)
     else:
-        def walk(items,topic=None):
-            for node in items:
+        def walk(items,topic=None,prefix=(),start=0):
+            for position,node in enumerate(items,start):
+                path=prefix+(position,)
                 sig=node.signature
                 if sig==b"GRUP":
                     role=struct.unpack_from("<i",node.header,12)[0]
@@ -94,7 +103,7 @@ def inspect(path,game):
                         identity=slots.decode(struct.unpack_from("<I",node.header,8)[0])
                         if identity is None:raise ValueError("null topic owner")
                         owner=token(game,identity)
-                    yield from walk(node.children,owner)
+                    yield from walk(node.children,owner,path)
                 elif sig in KINDS:
                     identity=slots.decode(struct.unpack_from("<I",node.header,12)[0])
                     if identity is None:raise ValueError("null quest record identity")
@@ -114,8 +123,9 @@ def inspect(path,game):
                     if sig==b"QUST" and game in LINKS:row["stages"]=[v["index"] for v in stages(game,parts)]
                     if sig==b"INFO":
                         row["responses"]=[{"field":i,"kind":k,"value":v if k!="opaque" else v.hex()} for i,k,v in response_text(parts,localized)]
+                    row.update(path=list(path),deleted=bool(struct.unpack_from("<I",node.header,8)[0]&0x20))
                     source(row,parts);yield row
-        for row in walk(nodes[1:]):add(row)
+        for row in walk(nodes[1:],start=1):add(row)
     by_key={r["key"]:r for r in rows}
     for row in rows:
         for link in row["links"]:
@@ -126,5 +136,4 @@ def inspect(path,game):
             else:link["resolution"]="indexed"
         if row["signature"]=="INFO" and row["topic"] not in by_key:
             issues.append({"key":row["key"],"message":"topic owner outside index or missing"})
-    if p.read_bytes()!=data:raise ValueError("plugin changed during inspection")
-    return {"game":game,"plugin":p.name,"sha256":hashlib.sha256(data).hexdigest(),"records":rows,"issues":issues,"scope":"read-only partial native index; outside-index links are not certified missing; no runtime validation"}
+    return {"game":game,"plugin":plugin,"sha256":hashlib.sha256(data).hexdigest(),"localized":localized,"records":rows,"issues":issues,"scope":"read-only partial native index; outside-index links are not certified missing; no runtime validation"}

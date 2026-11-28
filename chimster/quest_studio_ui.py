@@ -1,10 +1,10 @@
 """Native quest studio: shared record selection and script-source handoff."""
 import json,tkinter as tk
-from tkinter import ttk,filedialog,messagebox
-from .quest_studio_index import inspect
+from tkinter import ttk,filedialog,messagebox,simpledialog
+from .quest_studio_edit import Session
 
 def mount(parent,game,open_script):
-    state={"report":None,"path":None,"rows":[]}
+    state={"report":None,"path":None,"rows":[],"session":None}
     bar=ttk.Frame(parent);bar.pack(fill="x")
     label=tk.StringVar(value="Open a local plugin to inspect related records and embedded sources.")
     ttk.Label(parent,textvariable=label,wraplength=780).pack(fill="x")
@@ -16,6 +16,8 @@ def mount(parent,game,open_script):
     right=ttk.Frame(pane);pane.add(right,weight=2)
     details=tk.Text(right,wrap="word",state="disabled");details.pack(fill="both",expand=True)
     scripts=ttk.Combobox(right,state="readonly");scripts.pack(fill="x")
+    fields=ttk.Combobox(right,state="readonly");fields.pack(fill="x")
+    selected_fields=[]
     def selected():
         selection=tree.selection()
         return state["rows"][int(selection[0])] if selection else None
@@ -27,18 +29,22 @@ def mount(parent,game,open_script):
         scripts["values"]=[f"{s['kind']} / field {s['field']} / {s.get('name','')}" for s in row["scripts"]]
         scripts.set("")
         if row["scripts"]:scripts.current(0)
+        selected_fields[:]=state["session"].fields(row["key"])
+        fields["values"]=[f"{v['label']} / field {v['field']}" for v in selected_fields];fields.set("")
+        if selected_fields:fields.current(0)
     tree.bind("<<TreeviewSelect>>",show)
     def open_plugin(dropped=None):
         path=dropped or filedialog.askopenfilename(filetypes=[("Plugins","*.esp *.esm *.esl")])
         if not path:return
         try:
-            report=inspect(path,game.get())
+            if state["session"] is not None and state["session"].report["sha256"]!=state["session"].original and not messagebox.askyesno("Discard staged edits?","Open another plugin and discard staged changes?",parent=parent):return
+            session=Session(path,game.get());report=session.report
         except (OSError,ValueError,UnicodeError,KeyError) as exc:
             messagebox.showerror("Quest Studio",str(exc),parent=parent);return
-        state.update(report=report,path=path,rows=report["records"])
+        state.update(report=report,path=path,rows=report["records"],session=session)
         tree.delete(*tree.get_children())
         for i,row in enumerate(state["rows"]):tree.insert("","end",iid=str(i),text=row["name"],values=(row["signature"],))
-        label.set(f"{report['plugin']} — {len(state['rows'])} records, {len(report['issues'])} diagnostics. Read-only native index.")
+        label.set(f"{report['plugin']} — {len(state['rows'])} records, {len(report['issues'])} diagnostics. Staged edits only.")
     def related():
         row=selected()
         if not row:return
@@ -57,9 +63,35 @@ def mount(parent,game,open_script):
             label.set("Compiled/Papyrus binding: open matching local source in Script editor; no source fabricated.");return
         from .project import digest
         try:
-            if digest(state["path"])!=state["report"]["sha256"]:raise ValueError("Plugin changed; reopen before editing source")
+            if digest(state["path"])!=state["session"].original:raise ValueError("Plugin changed; reopen before editing source")
             open_script(binding["source"],state["report"]["game"],row["key"],binding["field"])
         except (OSError,ValueError) as exc:messagebox.showerror("Quest Studio",str(exc),parent=parent)
+    def update_report(report):
+        state.update(report=report,rows=report["records"])
+        show()
+        label.set("Staged native revision "+report["sha256"][:12]+" — original plugin unchanged.")
+    def edit_field():
+        row=selected();i=fields.current()
+        if row is None or i<0:return
+        spec=selected_fields[i]
+        prompt="normal, complete or fail" if spec["kind"]=="outcome" else spec["label"]
+        value=simpledialog.askstring("Edit native field",prompt,initialvalue=spec["value"],parent=parent)
+        if value is None:return
+        try:update_report(state["session"].edit(row["key"],spec["field"],value,state["report"]["sha256"]))
+        except (ValueError,OSError,UnicodeError) as exc:messagebox.showerror("Quest edit",str(exc),parent=parent)
+    def history(action):
+        if not state["session"]:return
+        try:update_report(getattr(state["session"],action)())
+        except ValueError as exc:messagebox.showerror("Quest history",str(exc),parent=parent)
+    def export():
+        if not state["session"]:return
+        folder=filedialog.askdirectory(title="Separate staging directory")
+        if folder:
+            try:label.set("Staged plugin: "+state["session"].export(folder))
+            except (OSError,ValueError) as exc:messagebox.showerror("Quest export",str(exc),parent=parent)
+    actions=ttk.Frame(parent);actions.pack(fill="x")
+    for name,fn in (("Edit field",edit_field),("Undo",lambda:history("undo")),("Redo",lambda:history("redo")),("Export staged plugin",export)):
+        ttk.Button(actions,text=name,command=fn).pack(side="left")
     ttk.Button(bar,text="Open plugin",command=open_plugin).pack(side="left")
     ttk.Button(bar,text="Related record",command=related).pack(side="left")
     ttk.Button(bar,text="Edit embedded source copy",command=edit).pack(side="left")

@@ -38,3 +38,33 @@ class QuestStudioIndexTests(unittest.TestCase):
             p=Path(d)/"Example.esp";r=rec(b"QUST",sub(b"EDID",b"Quest\0"),0x800)
             p.write_bytes(rec(b"TES4")+r+r)
             with self.assertRaises(ValueError):inspect(p,"newvegas")
+
+class QuestStudioEditTests(unittest.TestCase):
+    def test_staged_edit_undo_redo(self):
+        from chimster.quest_studio_edit import Session
+        with TemporaryDirectory() as d:
+            p=Path(d)/"Example.esp"
+            raw=rec(b"TES4")+rec(b"QUST",sub(b"EDID",b"Quest\0")+sub(b"FULL",b"Old\0")+sub(b"ZZZZ",b"opaque"),0x800)
+            p.write_bytes(raw)
+            s=Session(p,"newvegas");key=s.report["records"][0]["key"]
+            field=s.fields(key)[0]["field"];old=s.report["sha256"]
+            s.edit(key,field,"New title",old)
+            self.assertIn(b"New title\0",s.history.data);self.assertIn(b"opaque",s.history.data)
+            self.assertEqual(p.read_bytes(),raw)
+            with self.assertRaises(ValueError):s.edit(key,field,"stale",old)
+            s.undo();self.assertEqual(s.history.data,raw)
+            s.redo();out=Path(d)/"staging";out.mkdir()
+            self.assertEqual(Path(s.export(out)).read_bytes(),s.history.data)
+            with self.assertRaises(FileExistsError):s.export(out)
+    def test_tes3_response_and_localized_gate(self):
+        from chimster.quest_studio_edit import Session
+        with TemporaryDirectory() as d:
+            p=Path(d)/"Example.esp"
+            p.write_bytes(rec(b"TES3",header=16)+rec(b"DIAL",sub(b"NAME",b"Topic\0",True),header=16)+rec(b"INFO",sub(b"INAM",b"1\0",True)+sub(b"NAME",b"Hello\0",True),header=16))
+            s=Session(p,"morrowind");key=s.report["records"][1]["key"]
+            s.edit(key,s.fields(key)[0]["field"],"Goodbye",s.report["sha256"])
+            self.assertEqual(s.report["records"][1]["responses"][0]["value"],"Goodbye")
+            hdr=bytearray(rec(b"TES4"));struct.pack_into("<I",hdr,8,0x80)
+            p.write_bytes(bytes(hdr)+rec(b"QUST",sub(b"FULL",b"Old\0"),0x800))
+            s=Session(p,"skyrim")
+            self.assertEqual(s.fields(s.report["records"][0]["key"]),[])
