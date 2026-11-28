@@ -95,7 +95,12 @@ class Material:
     reflectivity:float=0.
     metallic:float=0.
     roughness:float=None
+    two_sided:bool=True
+    alpha_blend:bool=False
+    depth_test:bool=True
+    depth_write:bool=True
     def validate(self):
+        if any(type(v) is not bool for v in (self.two_sided,self.alpha_blend,self.depth_test,self.depth_write)):raise ValueError("invalid material render state")
         for image in (self.diffuse,self.normal,self.specular):
             if image is not None:image.validate()
         if len(self.tint)!=3 or any(not isfinite(x) or not 0<=x<=1 for x in self.tint):raise ValueError("invalid tint")
@@ -252,6 +257,12 @@ class Renderer:
         effects=(effects or Effects()).validate()
         start=perf_counter();settings=(settings or Settings()).validate();materials=materials or {}
         if not isinstance(w,int) or not isinstance(h,int) or not 1<=w<=1920 or not 1<=h<=1080:raise ValueError("viewport size out of range")
+        # Blended and custom-depth materials need ordered draws and separate picking.
+        # Refuse unsupported states instead of silently displaying incorrect geometry.
+        for material in materials.values():
+            material.validate()
+            if material.alpha_blend or not material.depth_test or not material.depth_write:
+                raise ValueError("Custom blending/depth states require the Panda3D viewport")
         self.prune(scene,materials);self.resize(w,h);a,b,surface,depth,fbo=self.targets
         if effects.shadow_size:
             if self.shadows is None:self.shadows=gpu_shadows.ShadowMaps(self)
@@ -304,6 +315,8 @@ class Renderer:
                     m=materials.get(mat,default_material(mat)).validate()
                     self.texture(m.diffuse or self.white).use(0);self.texture(m.normal or self.flat).use(1);self.texture(m.specular or self.white).use(2)
                     for key,value in {"tint":m.tint,"alpha_cut":m.cutout,"normal_strength":m.normal_strength if m.normal else 0.,"normal_y":-1. if m.directx else 1.,"spec_strength":m.spec_strength,"gloss":m.gloss,"reflectivity":m.reflectivity}.items():p[key].value=value
+                    if m.two_sided:self.ctx.disable(self.gl.CULL_FACE)
+                    else:self.ctx.enable(self.gl.CULL_FACE)
                     vao.render(self.gl.TRIANGLES,instances=len(chunk));stats["triangles"]+=count*len(chunk);stats["draw_calls"]+=1
         output=a
         if effects.ao_strength or effects.fog_density or effects.fog_volumes or effects.ssr_strength:
