@@ -434,3 +434,16 @@ def mount(frame, game):
     refresh()
     from .drop_import import editor_drop
     editor_drop(frame,[([".psc",".lua",".txt",".gek",".geck",".obscript",".mwscript"],open_source,False)])
+
+    def open_embedded_source(content,profile,key,field):
+        if source() and source()!=saved["text"] and not messagebox.askyesno("Discard unsaved edits?","Open embedded script source and discard unsaved edits?",parent=frame):return False
+        if len(content.encode("utf-8"))>512*1024:raise ValueError("embedded source exceeds editor limit")
+        from .native_profiles import canonical_profile
+        if canonical_profile(game.get())!=profile:raise ValueError("selected game differs; reopen plugin in correct profile")
+        editor.delete("1.0","end");editor.insert("1.0",content);editor.edit_reset()
+        saved.update(path=None,text=None)
+        language.set(language_for(game.get()))
+        status.set("Embedded source copy — "+key+" / field "+str(field)+"; save a new copy")
+        schedule()
+        return True
+    return open_embedded_source
