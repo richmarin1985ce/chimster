@@ -1,5 +1,8 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## Release platform policy — 2026-11-28
+Windows x64 is the sole supported desktop distribution target. Prioritize green Windows preview executables and versioned offline installers in foundation/distribution. No macOS or Linux application artifacts, installer matrix entries, or platform-specific development; retain useful Linux source-level CI without promising Linux compatibility. Prior multi-platform test results are historical evidence, not a support commitment. Preserve portable code and all applicable license terms. Windows clean-machine GUI/runtime verification remains necessary.
+
 ## User-directed remaining production order — 2026-11-28
 This order supersedes earlier priority ordering. Work on the first incomplete stage in each development pass; if blocked, record the blocker and advance independent safe work on the next stage without claiming completion.
 1. Modern NIF backend: native import/export, collision, cross-profile compatibility and regression checks.
