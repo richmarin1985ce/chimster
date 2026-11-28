@@ -9,17 +9,19 @@ TOOLS={"chimster_capabilities","project_status","project_artifacts","project_art
        "check_quest","check_interior","check_papyrus","check_legacy_script","check_navmesh_registration"}
 
 def error(msg,code,message):
-    return {"jsonrpc":"2.0","id":msg.get("id"),"error":{"code":code,"message":message}}
+    return {"jsonrpc":"2.0","id":msg.get("id") if isinstance(msg,dict) and type(msg.get("id")) in (str,int) else None,"error":{"code":code,"message":message}}
 
 def modern_request(msg):
+    if not isinstance(msg,dict):return False
     params=msg.get("params",{})
     meta=params.get("_meta",{}) if isinstance(params,dict) else {}
     return msg.get("method")=="server/discover" or isinstance(meta,dict) and meta.get(PREFIX+"protocolVersion")==VERSION
 
 def dispatch(bridge,msg):
+    if not isinstance(msg,dict):return error(msg,-32600,"Invalid request")
     method=msg.get("method")
     params=msg.get("params",{})
-    if msg.get("jsonrpc")!="2.0" or type(msg.get("id")) not in (int,str) or not isinstance(params,dict):
+    if msg.get("jsonrpc")!="2.0" or type(msg.get("id")) not in (int,str) or not isinstance(method,str) or not isinstance(params,dict):
         return error(msg,-32600,"Invalid request")
     meta=params.get("_meta",{})
     if not isinstance(meta,dict) or meta.get(PREFIX+"protocolVersion")!=VERSION:
@@ -40,6 +42,8 @@ def dispatch(bridge,msg):
         elif method=="tools/list":result={"tools":tools}
         elif method=="tools/call":
             name=params.get("name")
+            if not isinstance(name,str) or not isinstance(params.get("arguments",{}),dict):
+                return error(msg,-32602,"Invalid tool parameters")
             if name not in {d["name"] for d in tools}:return error(msg,-32602,"Tool unavailable")
             if name=="chimster_capabilities":
                 import json
@@ -50,6 +54,7 @@ def dispatch(bridge,msg):
         elif method=="resources/templates/list":result={"resourceTemplates":bridge.resource_templates()}
         else:
             uri=params.get("uri")
+            if not isinstance(uri,str) or not uri:return error(msg,-32602,"Invalid resource URI")
             if uri=="chimster://editor/context":return error(msg,-32602,"Resource unavailable")
             if uri=="chimster://capabilities":
                 import json
