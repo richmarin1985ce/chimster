@@ -47,6 +47,8 @@ def editable_fields(report,data,row):
                 section="other"
             if tag==b"QSDT" and entry:
                 result.append({"field":i,"tag":"QSDT","occurrence":occurrence,"label":f"Stage {stage} outcome flags","value":raw[0]&3,"kind":"stage_flags"})
+            if tag==b"FNAM" and section=="objective" and objective is not None and len(raw)==4 and i>0 and parts[i-1][0]==b"QOBJ":
+                result.append({"field":i,"tag":"FNAM","occurrence":occurrence,"label":f"Objective {objective} OR-with-previous flag","value":int.from_bytes(raw,"little")&1,"kind":"objective_flag"})
             if tag==b"CNAM" and not (section=="stage" and entry):continue
             if tag==b"NNAM" and not (section=="objective" and objective is not None):continue
         if tag not in allowed:continue
@@ -117,7 +119,12 @@ class Session:
         if len(matches)!=1:raise ValueError("field not editable for this native format")
         spec=matches[0];tag=spec["tag"].encode("ascii")
         parts=parts_at(self.game,self.history.data,row["path"]);old=parts[field][1]
-        if spec["kind"]=="stage_flags":
+        if spec["kind"]=="objective_flag":
+            if type(value) is str and value in ("0","1"):value=int(value)
+            if type(value) is not int or value not in (0,1) or len(old)!=4:
+                raise ValueError("invalid objective flag")
+            replacement=struct.pack("<I",(int.from_bytes(old,"little")&~1)|value)
+        elif spec["kind"]=="stage_flags":
             if type(value) is str and value in ("0","1","2","3"):value=int(value)
             if type(value) is not int or not 0<=value<=3 or len(old)!=1:
                 raise ValueError("invalid stage outcome flags")
