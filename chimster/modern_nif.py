@@ -1,10 +1,34 @@
 """MIT bridge client: typed text mesh exchange, optional separately built GPL helper."""
 from pathlib import Path
-import math,json,tempfile,subprocess,re,shutil
+import math,json,tempfile,subprocess,re,shutil,sys,hashlib
 from .flora import cross
 from .lod import validate_mesh
 GAMES={"fallout3","newvegas","skyrim","skyrimse","skyrimvr","fallout4","fallout4vr"}
 
+def bundled_helper():
+    """Resolve only the installed, release-adjacent executable; never search PATH or cwd."""
+    if not getattr(sys,"frozen",False):raise ValueError("Native helper not bundled in source checkout")
+    folder=Path(sys.executable).resolve().parent/"native"
+    exe=folder/"chimster-nifbridge.exe";checksum=folder/"SHA256.txt"
+    if folder.is_symlink() or exe.is_symlink() or checksum.is_symlink() or not exe.is_file() or not checksum.is_file():
+        raise ValueError("Bundled native helper missing; reinstall the complete Chimster package")
+    expected=checksum.read_text(encoding="ascii").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}",expected) or hashlib.sha256(exe.read_bytes()).hexdigest()!=expected:
+        raise ValueError("Bundled native helper integrity check failed")
+    return exe
+def resolve_helper(helper=None):
+    if helper is None:return bundled_helper()
+    p=Path(helper).resolve(strict=True)
+    if not p.is_file() or p.suffix.lower() in {".bat",".cmd",".ps1"}:raise ValueError("expected native helper executable")
+    return p
+def bundled_smoke():
+    from .flora import Mesh
+    from .asset_nif_import import import_modern
+    mesh=Mesh();mesh.add([(0.,0.,0.),(1.,0.,0.),(0.,1.,0.)],[(0.,0.),(1.,0.),(0.,1.)],[(0,1,2)],"smoke")
+    with tempfile.TemporaryDirectory() as directory:
+        path=Path(directory)/"smoke.nif"
+        report=export(mesh,"newvegas",path,None)
+        if report["triangles"]!=1 or len(import_modern(path,None).mesh.faces)!=1:raise ValueError("bundled native NIF roundtrip failed")
 def texture_path(value):
     if not value:return ""
     if not isinstance(value,str) or not value.isascii():raise ValueError("texture path must be ASCII")
@@ -48,7 +72,7 @@ def export(mesh,game,output,helper,materials=None,scale=1,box_collision=False,co
     if game not in GAMES:raise ValueError("unsupported modern NIF game")
     p=Path(output)
     if p.suffix.lower()!=".nif" or p.exists() or p.is_symlink():raise ValueError("expected new NIF")
-    helper=Path(helper).resolve(strict=True)
+    helper=resolve_helper(helper)
     if not helper.is_file() or helper.suffix.lower() in {".bat",".cmd",".ps1"}:raise ValueError("expected native helper executable")
     data=mesh_exchange(mesh,materials,scale)
     with tempfile.TemporaryDirectory() as d:

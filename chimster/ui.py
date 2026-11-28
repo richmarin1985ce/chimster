@@ -345,6 +345,8 @@ def launch(smoke_test=False):
   ttk.Label(f,text='Documentation unavailable: '+str(e)).pack(anchor='w')
  if smoke_test:
   import moderngl, glcontext, panda3d.core, PIL, tkinterdnd2
+  from .modern_nif import bundled_smoke
+  bundled_smoke()
   errors=[]
   def callback_error(kind,value,tb):
    errors.append(str(value))

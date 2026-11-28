@@ -1,7 +1,7 @@
 """Build one-file executable and offline installable ZIP; never publish automatically."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import subprocess,sys,os,json,platform
+import subprocess,sys,os,json,platform,shutil
 from chimster import __version__
 from chimster.app_releases import build,Installation,target_platform
 def main():
@@ -14,6 +14,10 @@ def main():
         p=Path(d);entry=root/"build_entry.py"
         stage=p/"dist"
         subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--onefile","--name","chimster","--distpath",str(stage),"--workpath",str(p/"work"),"--specpath",str(p),"--paths",str(root),"--collect-all","moderngl","--collect-all","tkinterdnd2","--collect-all","lz4","--collect-all","glcontext","--collect-all","panda3d","--exclude-module","panda3d.rocket","--copy-metadata","panda3d","--collect-all","simplepbr","--copy-metadata","panda3d-simplepbr","--collect-all","gltf","--copy-metadata","panda3d-gltf","--collect-data","chimster","--add-data",str(root/"docs")+":chimster/manual",str(entry)],check=True,cwd=root)
+        native=root/"native-package"
+        for required in ("chimster-nifbridge.exe","GPL-3.0.txt","SOURCE-NOTICE.txt","SHA256.txt","source/nifly-source.zip","source/chimster-nifbridge/main.cpp","source/chimster-nifbridge/CMakeLists.txt"):
+            if not (native/required).is_file():raise ValueError("Missing native helper or corresponding source: "+required)
+        shutil.copytree(native,stage/"native")
         archive=output/f"chimster-{version}-{target_platform()}.zip"
         report=build(stage,archive,version,name)
         install=Installation(p/"installed");install.install(archive,report["sha256"],True)
