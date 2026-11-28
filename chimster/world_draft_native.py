@@ -49,7 +49,7 @@ def export_esp(draft, output):
                     if key in wanted:source[key]=(node,local)
         walk(nodes)
 
-    def preserved(key, rename=None, title=None, environment=None, regions=None):
+    def preserved(key, rename=None, title=None, environment=None, regions=None, cell_environment=None):
         if key not in source:raise ValueError("Missing original native owner")
         node,local=source[key]
         # Opaque fields may contain FormIDs: copy only with identical disk slots.
@@ -57,7 +57,7 @@ def export_esp(draft, output):
             raise ValueError("Cannot preserve opaque record with changed master slots: "+str(key))
         flags=struct.unpack_from("<I",node.header,8)[0]
         if flags&0x20:raise ValueError("Deleted source record")
-        if rename is None and title is None and not environment and regions is None:
+        if rename is None and title is None and not environment and regions is None and not cell_environment:
             return node.header+node.payload
         if flags&0x40000:raise ValueError("Compressed native owner editing not enabled")
         parts=list(subrecords("new-vegas",node))
@@ -78,6 +78,9 @@ def export_esp(draft, output):
         if regions is not None:
             from .world_cell_regions import apply
             parts=apply(parts,regions,slots)
+        if cell_environment:
+            from .world_cell_environment import apply
+            parts=apply(parts,cell_environment,slots)
         body=b"".join(sub(t,v) for t,v in parts)
         return node.header[:4]+struct.pack("<I",len(body))+node.header[8:]+body
 
@@ -99,16 +102,19 @@ def export_esp(draft, output):
         fid=slots.encode(key)
         records+=1
         if key.origin==draft.name:
-            payload=(sub(b"EDID",cstr(row["editor_id"])) if row["editor_id"] else b"")+sub(b"DATA",b"\1" if row["world"] is None else b"\0")
-            if "grid" in row:payload+=sub(b"XCLC",struct.pack("<iiI",*row["grid"],0))
+            parts=([(b"EDID",cstr(row["editor_id"]))] if row["editor_id"] else [])+[(b"DATA",b"\1" if row["world"] is None else b"\0")]
+            if "grid" in row:parts.append((b"XCLC",struct.pack("<iiI",*row["grid"],0)))
             if row.get("regions_changed"):
                 from .world_cell_regions import apply
-                if row["regions"]:payload+=sub(b"XCLR",apply([],row["regions"],slots)[0][1])
-            raw=record(b"CELL",payload,fid)
+                parts=apply(parts,row["regions"],slots)
+            if row.get("cell_environment_changes"):
+                from .world_cell_environment import apply
+                parts=apply(parts,row["cell_environment_changes"],slots)
+            raw=record(b"CELL",b"".join(sub(t,v) for t,v in parts),fid)
         else:
             original_row=original.active.get(key,{})
             rename=row["editor_id"] if key in draft.rows and row["editor_id"]!=original_row.get("editor_id") else None
-            raw=preserved(key,rename,regions=row["regions"] if row.get("regions_changed") else None)
+            raw=preserved(key,rename,regions=row["regions"] if row.get("regions_changed") else None,cell_environment=row.get("cell_environment_changes"))
         placed=[]
         for land in lands:
             if land["cell"]!=key:continue
@@ -208,6 +214,8 @@ def export_esp(draft, output):
                 raise ValueError("Native starter terrain roundtrip mismatch")
             if row["signature"]=="WRLD" and actual.get("environment",{})!=row.get("environment",{}):
                 raise ValueError("Native environment roundtrip mismatch")
+            if row["signature"]=="CELL" and row.get("cell_environment_changes") and (actual.get("cell_environment_error") or actual.get("cell_environment")!=row["cell_environment"]):
+                raise ValueError("Native cell environment roundtrip mismatch")
             if row["signature"]=="CELL" and row.get("regions_changed") and (actual.get("region_error") or actual.get("regions")!=row["regions"]):
                 raise ValueError("Native cell region roundtrip mismatch")
             if row["signature"]=="CELL" and bool(actual.get("persistent_cell"))!=bool(row.get("persistent_cell")):
