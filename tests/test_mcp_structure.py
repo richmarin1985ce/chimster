@@ -56,6 +56,44 @@ class StructureTests(unittest.TestCase):
                 b.creation.recover("undo",4)
                 self.assertEqual(p.object("plugin").read_bytes(),src.read_bytes())
 
+    def test_same_cell_movement(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p=Project.create(root/"project","Demo","newvegas")
+            t=Terrain(tuple(tuple(0. for _ in range(65)) for _ in range(65)))
+            src=root/"World.esp"
+            build(t,src,origin=(0,0),content={"statics":[{"id":"Tree","model":"meshes/tree.nif","bounds":[0,0,0,1,1,1]}],
+                 "placements":[{"id":"TreeA","base":"Tree","x_m":0,"y_m":0,"z_m":0}]})
+            p.add("world","plugin",src,0)
+            b=Bridge(p,allow_edit=True,allow_native=True)
+            self.addCleanup(b.jobs.close)
+            _,a,s,_=native_session(p,"world")
+            ref=next(path for path in s.rows if s.node(path).signature==b"REFR")
+            ident=s.identity_token(ref)
+            old=s.node(ref)
+            args=dict(id="world",identity=ident,operation="move-reference",revision=1,
+                      sha256=a["sha256"],x=120,y=240,z=10)
+            with self.assertRaises(ValueError):b.structure.preview(**{**args,"x":4100})
+            with self.assertRaises(ValueError):b.structure.preview(**{**args,"destination":ident})
+            readonly=Bridge(p)
+            self.addCleanup(readonly.jobs.close)
+            self.assertIsNone(readonly.structure.preview(**args)["proposal_token"])
+            q=b.structure.preview(**args)
+            self.assertEqual(p.read()["revision"],1)
+            self.assertEqual(q["summary"]["source_cell"],q["summary"]["destination_cell"])
+            self.assertEqual(q["summary"]["after"],[120,240,10])
+            b.structure.apply(q["proposal_token"])
+            _,_,after,_=native_session(p,"world")
+            self.assertEqual(after.resolve_identity(ident),ref)
+            self.assertEqual(after.node(ref).header[8:],old.header[8:])
+            before_fields=dict(s.rows[ref]["parts"])
+            after_fields=dict(after.rows[ref]["parts"])
+            self.assertEqual({k:v for k,v in before_fields.items() if k!=b"DATA"},
+                             {k:v for k,v in after_fields.items() if k!=b"DATA"})
+            self.assertEqual(before_fields[b"DATA"][12:],after_fields[b"DATA"][12:])
+            self.assertEqual(struct.unpack("<3f",after_fields[b"DATA"][:12]),(120.,240.,10.))
+            b.creation.recover("undo",2)
+            self.assertEqual(p.object("world").read_bytes(),src.read_bytes())
+
     def test_exterior_relocation(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);p=Project.create(root/"project","Demo","newvegas")
