@@ -43,6 +43,15 @@ class AdvancedAssetTests(unittest.TestCase):
         before=s.mesh
         with self.assertRaises(ValueError):s.transform_uv("face",[0],(1e308,1e308),(0,0))
         self.assertEqual(s.mesh,before)
+    def test_uv_operations_preserve_vertex_colors(self):
+        m=square();m.colors=[(1,0,0,1),(0,1,0,1),(0,0,1,1),(1,1,1,1)]
+        for op in (lambda s:s.project_uv([0],"XY"),
+                   lambda s:s.transform_uv("face",[0],(2,2),(0,0))):
+            s=Session(m);op(s)
+            self.assertEqual(len(s.mesh.colors),len(s.mesh.vertices))
+            for i,point in enumerate(s.mesh.vertices):
+                self.assertEqual(s.mesh.colors[i],m.colors[m.vertices.index(point)])
+            s.undo();self.assertEqual(s.mesh,m)
     def test_weld_seams(self):
         m=square();m.vertices.append(m.vertices[0]);m.uv.append(m.uv[0])
         m.faces[1]=((4,2,3),"a")
