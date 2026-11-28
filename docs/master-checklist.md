@@ -1,5 +1,20 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## User-directed remaining production order — 2026-11-28
+This order supersedes earlier priority ordering. Work on the first incomplete stage in each development pass; if blocked, record the blocker and advance independent safe work on the next stage without claiming completion.
+1. Modern NIF backend: native import/export, collision, cross-profile compatibility and regression checks.
+2. Foundation: restore successful application builds and regression checks.
+   - Distribution: standalone executables, installers, dependency packaging and clean-machine launch.
+3. Native record editor: typed schemas, serialization, identity and master management.
+   - Cross-game validation: independent format and runtime verification across active targets.
+4. Asset Forge.
+5. Worldspace and independent native LOD, vegetation and SpeedTree compatibility.
+6. AutoNavmesh and native navigation finalization.
+7. Rendering, including Starfield planets.
+8. Content production: quests, scripts, characters, gameplay and remaining editors.
+Starfield is reopened; shared improvements apply equally to all active game targets. Asset Forge is active. Preserve earlier notes as historical context. No required or optional external end-user modding utilities; appropriately licensed free bundled libraries are permitted. Do not bypass failing checks or claim retail validation from synthetic tests.
+
+
 ## Active release scope — 2026-11-27
 Active: Morrowind, classic Oblivion, Fallout 3, New Vegas, classic Skyrim, Skyrim SE/AE, Skyrim VR, Fallout 4 and Fallout 4 VR. VR variants require explicit capability profiles and independent format/runtime verification; do not assume desktop parity.
 Deferred: Arena, Daggerfall, Oblivion Remastered (legacy and Unreal), Starfield and Fallout 76 (including offline asset replacement). Preserve existing code and documentation; no new title-specific development until explicitly reopened. Shared improvements remain in scope. Exclude deferred-only tasks from active release readiness, but retain them in the lifetime roadmap. Continue easiest-first sweeps across active sections, with testing deferred as directed.
