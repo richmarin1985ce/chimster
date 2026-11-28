@@ -25,8 +25,24 @@ class AdvancedAssetTests(unittest.TestCase):
         self.assertEqual(s.mesh.uv[:4],square().uv)
         self.assertEqual(len(s.mesh.vertices),6)
         s.transform_uv("face",[0],(2,2),(.5,.5))
-        self.assertEqual(s.mesh.uv[:4],square().uv)
+        self.assertEqual([s.mesh.uv[v] for v in s.mesh.faces[1][0]],
+                         [square().uv[v] for v in square().faces[1][0]])
+        self.assertEqual(s.mesh.uv[s.mesh.faces[0][0][1]],(2.5,.5))
         s.undo();s.undo();self.assertEqual(s.mesh,square())
+    def test_direct_face_uv_transform_isolates_seam(self):
+        original=square();s=Session(original)
+        s.transform_uv("face",[0],(2,2),(.5,.5))
+        self.assertEqual(len(s.mesh.vertices),6)
+        self.assertEqual(s.mesh.faces[1],original.faces[1])
+        self.assertEqual([s.mesh.uv[v] for v in s.mesh.faces[1][0]],
+                         [original.uv[v] for v in original.faces[1][0]])
+        self.assertEqual([s.mesh.uv[v] for v in s.mesh.faces[0][0]],
+                         [(.5,.5),(2.5,.5),(2.5,2.5)])
+        s.undo();self.assertEqual(s.mesh,original)
+        s.redo();self.assertEqual(len(s.mesh.vertices),6)
+        before=s.mesh
+        with self.assertRaises(ValueError):s.transform_uv("face",[0],(1e308,1e308),(0,0))
+        self.assertEqual(s.mesh,before)
     def test_weld_seams(self):
         m=square();m.vertices.append(m.vertices[0]);m.uv.append(m.uv[0])
         m.faces[1]=((4,2,3),"a")
