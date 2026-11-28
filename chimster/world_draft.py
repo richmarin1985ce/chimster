@@ -206,6 +206,25 @@ class Draft:
         self.operations.append({"action":"create_climate","key":key_json(key),"editor_id":name,"spec":spec})
         return key
 
+    def set_cell_environment(self,key,values):
+        from .world_cell_environment import normalize
+        index=self.index()
+        row=index.active.get(key)
+        if not row or row["signature"]!="CELL" or row.get("persistent_cell"):
+            raise ValueError("Select a normal cell")
+        if row.get("cell_environment_error"):raise ValueError(row["cell_environment_error"])
+        values=normalize(values,index)
+        if not values:return
+        env=dict(row.get("cell_environment",{"has_water":False}))
+        changes=dict(row.get("cell_environment_changes",{}))
+        for name,value in values.items():
+            if value is None:env.pop(name,None)
+            else:env[name]=value
+            changes[name]=value
+        self.checkpoint()
+        self.rows[key]={**row,"plugin":self.name,"cell_environment":env,"cell_environment_changes":changes}
+        self.operations.append({"action":"cell_environment","key":key_json(key),"values":values})
+
     def set_cell_regions(self,key,regions):
         """Stage explicit region membership; never infer it from polygon centers."""
         from .world_cell_regions import normalize
