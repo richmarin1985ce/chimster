@@ -27,3 +27,59 @@ jobs:
       - run: python -m unittest discover -s tests -p test_native_flora.py -v
         env:
           CHIMSTER_NIFBRIDGE: ${{ github.workspace }}/build/nifbridge/chimster-nifbridge
+
+  windows-native-nif:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ousnius/nifly
+          ref: 47993ec6540a09453f6d53fded6c1eec91dcf3eb
+          path: external-nifly
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Compile native Windows x64 bridge
+        shell: pwsh
+        run: |
+          cmake -S native/nifbridge -B build/nifbridge -A x64 "-DNIFLY_SOURCE=$PWD/external-nifly"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/nifbridge --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test native Windows bridge
+        shell: pwsh
+        run: |
+          $env:CHIMSTER_NIFBRIDGE = (Resolve-Path build/nifbridge/Release/chimster-nifbridge.exe).Path
+          python -m unittest discover -s tests -p test_modern_nif.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_native_flora.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage corresponding source and notices
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path native-preview/source | Out-Null
+          Copy-Item build/nifbridge/Release/chimster-nifbridge.exe native-preview/
+          Copy-Item native/nifbridge native-preview/source/chimster-nifbridge -Recurse
+          git -C external-nifly archive --format=zip --prefix=nifly/ --output="$PWD/native-preview/source/nifly-source.zip" HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item external-nifly/LICENSE native-preview/GPL-3.0.txt
+          @(
+            'Chimster native NIF helper: GPL-3.0-only'
+            'Upstream: https://github.com/ousnius/nifly'
+            'Upstream revision: 47993ec6540a09453f6d53fded6c1eec91dcf3eb'
+            "Chimster revision: ${{ github.sha }}"
+            'Source archive includes upstream tracked dependencies and notices; see source/chimster-nifbridge/README.md for build instructions.'
+            'Experimental native helper; not a standalone Chimster application or retail-game compatibility certification.'
+          ) | Set-Content native-preview/SOURCE-NOTICE.txt -Encoding utf8
+          Get-FileHash native-preview/chimster-nifbridge.exe -Algorithm SHA256 | Format-List | Out-File native-preview/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chimster-nifbridge-windows-x64-with-source
+          path: native-preview/
+          if-no-files-found: error
