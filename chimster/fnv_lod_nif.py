@@ -19,8 +19,8 @@ def av(name,props=()):
 
 def geometry(mesh):
     validate_mesh(mesh)
-    n=len(mesh.vertices);t=len(mesh.faces)
-    if not 0<n<=65535 or not 0<t<=65535:raise ValueError("NIF shape exceeds 16-bit limits")
+    n=len(mesh.vertices);triangle_count=len(mesh.faces)
+    if not 0<n<=65535 or not 0<triangle_count<=65535:raise ValueError("NIF shape exceeds 16-bit limits")
     if any(len(face)!=3 for face,_ in mesh.faces):raise ValueError("Expected triangles")
     verts=mesh.vertices
     lo=tuple(min(v[i] for v in verts) for i in range(3));hi=tuple(max(v[i] for v in verts) for i in range(3))
@@ -56,7 +56,7 @@ def geometry(mesh):
     body=pack("iHBBB",0,n,0,0,1)+b"".join(pack("3f",*v) for v in verts)
     body+=pack("HB",0x1001,1)+b"".join(pack("3f",*v) for v in ns+ts+bs)
     body+=pack("4fB",*center,radius,0)+b"".join(pack("2f",u,1-v) for u,v in mesh.uv)
-    body+=pack("HiHIB",0x4000,-1,t,t*3,1)+b"".join(pack("3H",*f) for f,_ in mesh.faces)+pack("H",0)
+    body+=pack("HiHIB",0x4000,-1,triangle_count,triangle_count*3,1)+b"".join(pack("3H",*f) for f,_ in mesh.faces)+pack("H",0)
     return body,center,tuple((b-a)/2 for a,b in zip(lo,hi))
 
 def encode_groups(groups,kind="terrain",tile_extent=None):
