@@ -4,6 +4,8 @@ on:
     paths:
       - 'chimster/**'
       - 'scripts/build_app_release.py'
+      - 'scripts/build_native_package.ps1'
+      - 'native/nifbridge/**'
       - '.github/workflows/app-installers.yml'
       - 'pyproject.toml'
       - 'docs/**'
@@ -15,11 +17,20 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ousnius/nifly
+          ref: 47993ec6540a09453f6d53fded6c1eec91dcf3eb
+          path: external-nifly
+          persist-credentials: false
+      - name: Build bundled native helper and source package
+        shell: pwsh
+        run: ./scripts/build_native_package.ps1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           architecture: x64
-      - run: python -m pip install ".[viewport,advanced-viewport]" "pyinstaller>=6.12,<7"
+      - run: python -m pip install ".[viewport,advanced-viewport,dragdrop,archives]" "pyinstaller>=6.12,<7"
       - run: python -m scripts.build_app_release
       - uses: actions/upload-artifact@v4
         with:

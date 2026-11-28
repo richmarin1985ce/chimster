@@ -1,7 +1,7 @@
 """Build one-file executable and offline installable ZIP; never publish automatically."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import subprocess,sys,os,json,platform
+import subprocess,sys,os,json,platform,shutil
 from chimster import __version__
 from chimster.app_releases import build,Installation,target_platform
 def main():
@@ -11,14 +11,31 @@ def main():
     root=Path(__file__).resolve().parents[1];output=root/"release-output";output.mkdir(exist_ok=True)
     version=__version__;name="chimster.exe"
     with TemporaryDirectory(prefix="chimster-package-") as d:
-        p=Path(d);entry=p/"launcher.py";entry.write_text("from chimster.cli import main\nmain()\n",encoding="utf-8")
+        p=Path(d);entry=root/"build_entry.py"
         stage=p/"dist"
-        subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--onefile","--name","chimster","--distpath",str(stage),"--workpath",str(p/"work"),"--specpath",str(p),"--paths",str(root),"--collect-all","glcontext","--collect-all","panda3d","--exclude-module","panda3d.rocket","--copy-metadata","panda3d","--collect-all","simplepbr","--copy-metadata","panda3d-simplepbr","--collect-all","gltf","--copy-metadata","panda3d-gltf","--collect-data","chimster","--collect-all","tkinterdnd2","--collect-submodules","fontTools","--add-data",str(root/"docs")+":chimster/manual",str(entry)],check=True,cwd=root)
+        subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--onefile","--name","chimster","--distpath",str(stage),"--workpath",str(p/"work"),"--specpath",str(p),"--paths",str(root),"--collect-all","moderngl","--collect-all","tkinterdnd2","--collect-submodules","fontTools","--collect-all","lz4","--collect-all","glcontext","--collect-all","panda3d","--exclude-module","panda3d.rocket","--copy-metadata","panda3d","--collect-all","simplepbr","--copy-metadata","panda3d-simplepbr","--collect-all","gltf","--copy-metadata","panda3d-gltf","--collect-data","chimster","--add-data",str(root/"docs")+":chimster/manual",str(entry)],check=True,cwd=root)
+        native=root/"native-package"
+        for required in ("chimster-nifbridge.exe","GPL-3.0.txt","SOURCE-NOTICE.txt","SHA256.txt","source/nifly-source.zip","source/chimster-nifbridge/main.cpp","source/chimster-nifbridge/CMakeLists.txt"):
+            if not (native/required).is_file():raise ValueError("Missing native helper or corresponding source: "+required)
+        shutil.copytree(native,stage/"native")
         archive=output/f"chimster-{version}-{target_platform()}.zip"
         report=build(stage,archive,version,name)
         install=Installation(p/"installed");install.install(archive,report["sha256"],True)
         active=install.activate(version);exe=active["entrypoint"]
+        env=dict(os.environ);env.pop("PYTHONPATH",None);env.pop("PYTHONHOME",None)
+        clean=p/"clean-launch";clean.mkdir()
+        subprocess.run([exe,"ui","--smoke-test"],cwd=clean,env=env,check=True,timeout=120)
         subprocess.run([exe,"--help"],check=True,timeout=120)
+        # Exercise installation activation/rollback with two independently verified packages.
+        # The second package is a CI fixture containing the same build, not an older release.
+        fixture_version=version+".rollbacktest"
+        fixture_archive=p/"rollback-fixture.zip"
+        fixture=build(stage,fixture_archive,fixture_version,name)
+        install.install(fixture_archive,fixture["sha256"],True)
+        if install.status()["current"]["version"]!=fixture_version:raise ValueError("Version activation failed")
+        active=install.activate(version);exe=active["entrypoint"]
+        if install.status()["current"]["version"]!=version:raise ValueError("Rollback failed")
+        subprocess.run([exe,"--help"],cwd=clean,env=env,check=True,timeout=120)
         subprocess.run([exe,"project","create",str(p/"sample"),"Sample","newvegas"],check=True,timeout=120)
         subprocess.run([exe,"project","verify",str(p/"sample")],check=True,timeout=120)
         # Exercise the actual installed MCP executable, not the source interpreter.

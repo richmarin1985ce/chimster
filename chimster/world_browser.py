@@ -109,6 +109,13 @@ def read_plugin(path, profile="new-vegas"):
                         row["grid"] = struct.unpack_from("<2i", grid)
                     data = fields.get(b"DATA", b"")
                     row["interior"] = bool(data and data[0] & 1)
+                    if profile=="new-vegas":
+                        from .world_cell_regions import decode
+                        try:row["regions"]=decode(parts,slots)
+                        except ValueError as exc:row["region_error"]=str(exc)
+                        from .world_cell_environment import decode as decode_cell_environment
+                        try:row["cell_environment"]=decode_cell_environment(parts,slots)
+                        except ValueError as exc:row["cell_environment_error"]=str(exc)
                 if profile in ("oblivion","new-vegas","fallout3","skyrim","skyrim-se","fallout4"):
                     if sig=="LTEX" and profile=="oblivion":
                         row["land_texture"]=text_field(fields.get(b"ICON",b""))

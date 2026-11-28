@@ -89,13 +89,11 @@ def mount(parent):
         path=dropped if dropped is not None else filedialog.askopenfilename(filetypes=[("Triangulated OBJ","*.obj")])
         if path:replace(load_obj(path))
     def import_nif(dropped=None):
-        if not messagebox.askyesno("Import NIF","Import static geometry only? Original shaders, collision, metadata and animation will not be preserved. A rebuilt trusted native helper is required."):return
+        if not messagebox.askyesno("Import NIF","Import static geometry only? Original shaders, collision, metadata and animation will not be preserved."):return
         path=dropped if dropped is not None else filedialog.askopenfilename(filetypes=[("Native NIF","*.nif")])
         if not path:return
-        helper=filedialog.askopenfilename(title="Select trusted Chimster native helper")
-        if helper:
-            from .asset_nif_import import import_modern
-            replace(import_modern(path,helper))
+        from .asset_nif_import import import_modern
+        replace(import_modern(path,None))
     def indices():
         return [int(x) for x in selected.get().replace(","," ").split()]
     def pick(event):
@@ -284,10 +282,6 @@ def mount(parent):
         scale=simpledialog.askfloat("Native export","Mesh-to-game unit scale",minvalue=.000001,maxvalue=100000,initialvalue=1)
         if scale is None:return
         helper=None
-        if game in GAMES:
-            if not messagebox.askyesno("Native helper","Only choose a trusted, locally built Chimster NIF helper. Continue?"):return
-            helper=filedialog.askopenfilename(title="Select trusted native NIF helper")
-            if not helper:return
         compound=game in {"fallout3","newvegas"} and s.collision is not None and messagebox.askyesno("Collision","Export authored compound collision boxes?")
         box=not compound and game in {"fallout3","newvegas"} and messagebox.askyesno("Collision","Include experimental solid bounding-box collision? Not suitable for walkable interiors.")
         path=filedialog.asksaveasfilename(defaultextension=".nif",filetypes=[("Native NIF","*.nif")])

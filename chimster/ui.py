@@ -3,7 +3,7 @@ import json, tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .core import PROFILES, catalog, inspect_plugin, plan
 
-def launch():
+def launch(smoke_test=False):
  from .drop_import import root as desktop_root, editor_drop
  root=desktop_root(); root.title('CHIMSTER | Bethesda Modding Workshop'); root.geometry('1000x650')
  root.configure(bg='#20252c'); style=ttk.Style(root); style.theme_use('clam')
@@ -15,7 +15,7 @@ def launch():
   'Project':('Project','Core management','Game compatibility','Record projects','Action planner'),
   'Records':('Native records','Record editor','Plugin inspector','Load order'),
   'World':('Worldspace browser','3D viewport','Terrain editor','Interior editor','Navmesh editor','Worldspace validator','Landscape budget'),
-  'Narrative':('Quest editor','Dialogue views','Script editor','Books & notes','Localization'),
+  'Narrative':('Quest editor','Native Quest Studio','Dialogue views','Script editor','Books & notes','Localization'),
   'Assets':('Asset Forge','Texture Forge','Font Forge','Voice containers'),
   'Gameplay':('Minigame editor',),
   'Tools':('Tool registry','Installed tools','OpenMW bridge','All development tools'),
@@ -49,7 +49,8 @@ def launch():
  mount_compatibility(f,game)
  f=tab('Script editor')
  from .script_ui import mount as mount_scripts
- mount_scripts(f,game)
+ open_embedded_source=mount_scripts(f,game)
+ script_tab=f
  f=tab('Tool registry'); bar=ttk.Frame(f); bar.pack(fill='x'); out=output(f)
  def refresh(): show(out,[x for x in catalog() if '*' in x['games'] or game.get() in x['games']])
  ttk.Button(bar,text='Refresh for selected game',command=refresh).pack(side='left'); game.trace_add('write',lambda *_:refresh()); refresh()
@@ -265,6 +266,11 @@ def launch():
  f=tab('Quest editor')
  from .quest_ui import mount as mount_quests
  mount_quests(f)
+ f=tab('Native Quest Studio')
+ from .quest_studio_ui import mount as mount_quest_studio
+ def open_quest_source(source,profile,key,field):
+  if open_embedded_source(source,profile,key,field):tabs.select(script_tab)
+ mount_quest_studio(f,game,open_quest_source)
  f=tab('Minigame editor')
  from .minigame_ui import mount as mount_minigames
  mount_minigames(f)
@@ -346,4 +352,37 @@ def launch():
   root.protocol('WM_DELETE_WINDOW',close_app)
  except (OSError,ValueError,ImportError) as e:
   ttk.Label(f,text='Documentation unavailable: '+str(e)).pack(anchor='w')
- root.mainloop()
+ if smoke_test:
+  import moderngl, glcontext, panda3d.core, PIL, tkinterdnd2
+  from .modern_nif import bundled_smoke
+  bundled_smoke()
+  errors=[]
+  def callback_error(kind,value,tb):
+   errors.append(str(value))
+  root.report_callback_exception=callback_error
+  def verify_desktop():
+   try:
+    root.update_idletasks()
+    names={tabs.tab(t,'text') for t in tabs.tabs()}
+    required={'Project','Core management','Worldspace browser','3D viewport','Local wiki'}
+    if not required<=names or not root.winfo_viewable():
+     raise RuntimeError("Desktop did not initialize expected tabs")
+    if not hasattr(root,'drop_target_register'):
+     raise RuntimeError("Bundled drag-and-drop backend unavailable")
+    if 'wiki' not in locals_wiki or not locals_wiki['wiki'].pages():
+     raise RuntimeError("Bundled desktop wiki unavailable")
+    for t in tabs.tabs():
+     tabs.select(t)
+     root.update_idletasks()
+    if errors:raise RuntimeError("; ".join(errors))
+   except Exception as exc:errors.append(str(exc))
+   finally:
+    if 'wiki' in locals_wiki:locals_wiki['wiki'].close()
+    root.destroy()
+  locals_wiki=locals().copy()
+  root.after(250,verify_desktop)
+  root.mainloop()
+  if errors:raise RuntimeError("Desktop smoke failed: "+"; ".join(errors))
+  print("Desktop smoke passed: Tk, tabs, wiki, drag-drop and rendering imports")
+ else:
+  root.mainloop()

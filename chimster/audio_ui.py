@@ -58,6 +58,7 @@ def mount(parent):
 
 
 def mount_voice_manager(parent):
+    from .drop_import import path_field
     import json
     import threading
     import queue
