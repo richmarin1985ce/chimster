@@ -16,7 +16,7 @@ def launch(smoke_test=False):
   'Records':('Native records','Record editor','Plugin inspector','Load order'),
   'World':('Worldspace browser','3D viewport','Terrain editor','Interior editor','Navmesh editor','Worldspace validator','Landscape budget'),
   'Narrative':('Quest editor','Native Quest Studio','Dialogue views','Script editor','Books & notes','Localization'),
-  'Assets':('Texture Forge','Voice containers'),
+  'Assets':('Asset Forge','Texture Forge','Font Forge','Voice containers'),
   'Gameplay':('Minigame editor',),
   'Tools':('Tool registry','Installed tools','OpenMW bridge','All development tools'),
   'Help':('Local wiki',)}
@@ -245,6 +245,9 @@ def launch(smoke_test=False):
  f=tab('Asset Forge')
  from .asset_ui import mount as mount_assets
  mount_assets(f)
+ f=tab('Font Forge')
+ from .font_ui import mount as mount_fonts
+ mount_fonts(f)
  f=tab('Terrain editor')
  from .terrain_ui import mount as mount_terrain
  mount_terrain(f)

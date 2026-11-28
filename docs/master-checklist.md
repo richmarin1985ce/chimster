@@ -275,3 +275,6 @@ PR26 merged at 4c333a74222f23283d525a42dd318b4dce9fc3d1. Observed v12 subset scr
 Section 14 follow-up: PR27 merged at 1e63b5752a24967d5d446b4fd2f670b7ed74ff1f (graph adapter); PR28 merged at 7e07aad99f8847b7111c344e68dbb1e1a8ed6a2f (branch layout). Both await regression execution. CLI generation and CLI regression fixture added in subsequent change; desktop controls and native record synchronization remain open.
 
 Section 14: PR29 merged at 87aa7a6b0883009e80c8699d5d3a273a4dce1520; CLI regression execution deferred. Follow-up adds same-topology resource-preserving template generation API and synthetic regression fixture; execution deferred. Arbitrary topology/style synthesis, desktop integration and native record synchronization remain open.
+
+### Font Forge reconciliation — 2026-11-28
+Font Forge local TTF/OTF import, drag-and-drop, quadratic TTF authoring, editable projects, freehand outlines, book preview, glyph spacing and kerning, and static TrueType outline copy are implemented on the Font Forge branch. Integration and Windows desktop testing remain gates. No standalone mod-manager or deferred game scope restored.

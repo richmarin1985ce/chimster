@@ -9,6 +9,7 @@ requires-python = ">=3.10"
 classifiers = ["Operating System :: Microsoft :: Windows"]
 license = "MIT"
 license-files = ["LICENSE"]
+dependencies = ["fonttools>=4.50,<5", "Pillow>=10,<13", "tkinterdnd2>=0.4,<1"]
 [project.optional-dependencies]
 dragdrop = ["tkinterdnd2>=0.4,<1"]
 recording = ["sounddevice>=0.4,<1"]
