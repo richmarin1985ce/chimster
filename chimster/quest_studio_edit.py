@@ -50,6 +50,11 @@ def editable_fields(report,data,row):
             if tag==b"ALID":
                 if section!="alias" or alias is None or i==0 or parts[i-1][0] not in (b"ALST",b"ALLS"):continue
                 allowed=dict(allowed) | {b"ALID":("Alias name",128)}
+            # Only literal float comparisons; preserve function and operands.
+            if tag==b"CTDA" and len(raw)==32 and section in ("stage","objective","alias"):
+                comparison=struct.unpack_from("<f",raw,4)[0]
+                if raw[0]&0x04==0 and raw[0]&0xe0 in (0,32,64,96,128,160) and math.isfinite(comparison):
+                    result.append({"field":i,"tag":"CTDA","occurrence":occurrence,"label":"Condition comparison","value":comparison,"kind":"literal_comparison"})
             if tag==b"QSDT" and entry:
                 result.append({"field":i,"tag":"QSDT","occurrence":occurrence,"label":f"Stage {stage} outcome flags","value":raw[0]&3,"kind":"stage_flags"})
             if tag==b"QSTA" and section=="objective" and objective is not None and len(raw)==8:
@@ -130,7 +135,12 @@ class Session:
         if len(matches)!=1:raise ValueError("field not editable for this native format")
         spec=matches[0];tag=spec["tag"].encode("ascii")
         parts=parts_at(self.game,self.history.data,row["path"]);old=parts[field][1]
-        if spec["kind"]=="target_alias":
+        if spec["kind"]=="literal_comparison":
+            if isinstance(value,str):value=float(value)
+            if type(value) not in (int,float) or not math.isfinite(value) or abs(value)>3.402823466e38 or len(old)!=32:
+                raise ValueError("invalid literal comparison")
+            replacement=old[:4]+struct.pack("<f",value)+old[8:]
+        elif spec["kind"]=="target_alias":
             if isinstance(value,str) and value.isascii() and value.isdecimal() and len(value)<=10:value=int(value)
             if type(value) is not int or value not in spec["choices"] or len(old)!=8:
                 raise ValueError("target must be an existing reference alias")
