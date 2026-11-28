@@ -335,7 +335,17 @@ class WorldBrowserTests(unittest.TestCase):
         region=draft.create_region("TestRegion",{"world":(world.origin,world.local),
             "areas":[{"points":[(0,0),(4096,0),(4096,4096),(0,4096)],"falloff":0}],
             "weather":[((weather.origin,weather.local),100,None)],"priority":2,"map_name":"Test"})
+        cell=next(r["key"] for r in draft.index().cells[world] if r.get("grid")== (0,0))
+        other=next(r["key"] for r in draft.index().cells[world] if r.get("grid")== (1,0))
+        membership=((region.origin,region.local),)
+        with self.assertRaises(ValueError):
+            draft.set_cell_regions(cell,[(climate.origin,climate.local)])
+        draft.set_cell_regions(cell,membership)
+        draft.undo()
+        self.assertFalse(draft.index().active[cell].get("regions"))
+        draft.redo()
         index=draft.index()
+        self.assertEqual(index.active[cell]["regions"],membership)
         self.assertEqual(at([index.active[region]["region_spec"]],world,2048,2048)[0]["priority"],2)
         self.assertEqual(at([index.active[region]["region_spec"]],world,6144,2048),[])
         out=Path(self.tmp.name)/"lod"
@@ -347,6 +357,13 @@ class WorldBrowserTests(unittest.TestCase):
         dest=Path(self.tmp.name)/draft.name
         export_esp(draft,dest)
         reopened=Browser.open([dest])
+        self.assertEqual(reopened.active[cell]["regions"],membership)
+        self.assertEqual(reopened.active[other]["regions"],())
+        patch=Draft(reopened,"ClearRegions.esp")
+        patch.set_cell_regions(cell,[])
+        cleared=Path(self.tmp.name)/patch.name
+        export_esp(patch,cleared)
+        self.assertEqual(Browser.open([dest,cleared]).active[cell]["regions"],())
         for key,field in ((weather,"weather_spec"),(climate,"climate_spec"),(region,"region_spec")):
             self.assertEqual(reopened.active[key][field],index.active[key][field])
 
