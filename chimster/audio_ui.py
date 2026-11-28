@@ -2,15 +2,17 @@
 import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
-from .formats import pack_fuz,unpack_fuz
+from .audio import pack_fuz,unpack_fuz
 
 def mount(parent):
     ttk.Label(parent,text="Voice containers — existing encoded audio and lip-sync data").pack(anchor="w")
     values={k:tk.StringVar() for k in ("FUZ source","Audio source","Lip source")}
+    from .drop_import import path_field
     for name,v in values.items():
         row=ttk.Frame(parent);row.pack(fill="x")
         ttk.Label(row,text=name,width=16).pack(side="left")
-        ttk.Entry(row,textvariable=v).pack(side="left",fill="x",expand=True)
+        field=ttk.Entry(row,textvariable=v);field.pack(side="left",fill="x",expand=True)
+        path_field(field,v,{"FUZ source":(".fuz",),"Audio source":(".xwm",),"Lip source":(".lip",)}[name])
         def choose(v=v):
             p=filedialog.askopenfilename()
             if p:v.set(p)
@@ -19,23 +21,23 @@ def mount(parent):
     def read():
         return unpack_fuz(Path(values["FUZ source"].get()).read_bytes())
     def inspect():
-        version,lip,audio=read();status.set(f"Version {version}; lip {len(lip)} bytes; audio {len(audio)} bytes")
+        lip,audio=read();status.set(f"Version 1; lip {len(lip)} bytes; audio {len(audio)} bytes")
     def pack():
         audio=Path(values["Audio source"].get()).read_bytes()
         lip=Path(values["Lip source"].get()).read_bytes() if values["Lip source"].get() else b""
-        blob=pack_fuz(lip,audio);unpack_fuz(blob)
+        blob=pack_fuz(audio,lip);unpack_fuz(blob)
         p=filedialog.asksaveasfilename(defaultextension=".fuz")
         if p:
             with Path(p).open("xb") as f:f.write(blob)
             status.set("Created "+p)
     def extract():
-        _,lip,audio=read()
+        lip,audio=read()
         folder=filedialog.askdirectory()
         if not folder:return
         target=Path(folder)/(Path(values["FUZ source"].get()).stem+"-extracted")
         target.mkdir()
-        (target/"voice.lip").write_bytes(lip)
-        (target/"audio.bin").write_bytes(audio)
+        if lip:(target/"voice.lip").write_bytes(lip)
+        (target/"voice.xwm").write_bytes(audio)
         status.set("Extracted to "+str(target))
     def guard(fn):
         def run():
@@ -45,6 +47,12 @@ def mount(parent):
     for label,fn in (("Inspect FUZ",inspect),("Pack FUZ",pack),("Extract FUZ",extract)):
         ttk.Button(parent,text=label,command=guard(fn)).pack(anchor="w")
 
+    from .audio_edit_ui import launch as launch_editor
+    ttk.Button(parent,text="Open waveform and lip-sync editor",command=lambda:launch_editor(parent)).pack(anchor="w")
+    from .voice_record_ui import launch as launch_recording
+    ttk.Button(parent,text="Record and manage takes",command=lambda:launch_recording(parent)).pack(anchor="w")
+    from .lip_ui import launch as launch_lip
+    ttk.Button(parent,text="Generate and verify native LIP",command=lambda:launch_lip(parent)).pack(anchor="w")
     ttk.Separator(parent).pack(fill="x", pady=8)
     mount_voice_manager(parent)
 
@@ -60,7 +68,9 @@ def mount_voice_manager(parent):
     for name,v in values.items():
         row=ttk.Frame(frame);row.pack(fill="x")
         ttk.Label(row,text=name,width=14).pack(side="left")
-        ttk.Entry(row,textvariable=v).pack(side="left",fill="x",expand=True)
+        field=ttk.Entry(row,textvariable=v);field.pack(side="left",fill="x",expand=True)
+        if name=="Manifest":path_field(field,v,(".json",))
+        elif name=="Voice root":path_field(field,v,directory=True)
         def choose(name=name,v=v):
             p=filedialog.askdirectory() if name in ("Voice root","Output root") else filedialog.askopenfilename()
             if p:v.set(p)

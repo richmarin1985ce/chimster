@@ -35,15 +35,27 @@ def build_parser():
  a=s.add_parser('git-branches'); a.add_argument('root'); a.add_argument('--create')
  a=s.add_parser('lod'); l=a.add_subparsers(dest='lop',required=True)
  b=l.add_parser('tree'); b.add_argument('output'); b.add_argument('--seed',type=int,default=42); b.add_argument('--size',type=int,default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2)
+ b=l.add_parser('spt-meshes'); b.add_argument('source'); b.add_argument('output')
+ b=l.add_parser('spt-mesh-obj'); b.add_argument('source'); b.add_argument('index',type=int); b.add_argument('output')
+ b=l.add_parser('spt-mesh-replace'); b.add_argument('source'); b.add_argument('index',type=int); b.add_argument('mesh'); b.add_argument('output')
+ b=l.add_parser('spt-import'); b.add_argument('source'); b.add_argument('project')
+ b=l.add_parser('spt-export'); b.add_argument('project'); b.add_argument('output')
+ b=l.add_parser('spt-inspect'); b.add_argument('source')
+ b=l.add_parser('spt-edit'); b.add_argument('source'); b.add_argument('changes'); b.add_argument('output')
+ b=l.add_parser('spt-billboard'); b.add_argument('game',choices=['oblivion','fallout3','new-vegas']); b.add_argument('model'); b.add_argument('output'); b.add_argument('--width',type=float,required=True); b.add_argument('--height',type=float,required=True); b.add_argument('--data'); b.add_argument('--archive',action='append',default=[])
+ b=l.add_parser('vegetation-source'); b.add_argument('game',choices=['oblivion','fallout3','new-vegas','skyrim','skyrim-se','fallout4']); b.add_argument('model'); b.add_argument('output'); b.add_argument('--name',default='Vegetation'); b.add_argument('--data'); b.add_argument('--archive',action='append',default=[]); b.add_argument('--size',type=int,choices=[32,64,128,256],default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2)
+ b=l.add_parser('vegetation-native'); b.add_argument('output'); b.add_argument('--name',default='Vegetation'); b.add_argument('--seed',type=int,default=42); b.add_argument('--species',choices=['tree','shrub','grass'],default='tree'); b.add_argument('--size',type=int,choices=[64,128,256],default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2); b.add_argument('--scale',type=float,default=128)
  b=l.add_parser('nif'); b.add_argument('output'); b.add_argument('--seed',type=int,default=42); b.add_argument('--level',type=int,choices=[0,1,2],default=2); b.add_argument('--scale',type=float,default=1)
  b=l.add_parser('legacy-billboard'); b.add_argument('output'); b.add_argument('--seed',type=int,default=42); b.add_argument('--size',type=int,default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2); b.add_argument('--scale',type=float,default=1)
  b=l.add_parser('terrain'); b.add_argument('heightmap'); b.add_argument('output'); b.add_argument('--step',type=int,default=2)
  b=l.add_parser('benchmark'); b.add_argument('--count',type=int,default=10); b.add_argument('--size',type=int,default=64)
  b=l.add_parser('compare-traces'); b.add_argument('baseline'); b.add_argument('changed')
  b=l.add_parser('workflow'); b.add_argument('game')
- b=l.add_parser('tool'); b.add_argument('profile'); b.add_argument('tool',choices=['xlodgen','texgen','dyndolod']); b.add_argument('executable'); b.add_argument('--execute',action='store_true')
+ b=l.add_parser('modern-tile'); b.add_argument('game',choices=['skyrim','skyrim-se','fallout4']); b.add_argument('kind',choices=['terrain','object']); b.add_argument('world'); b.add_argument('level',type=int,choices=[4,8,16,32]); b.add_argument('x',type=int); b.add_argument('y',type=int); b.add_argument('mesh'); b.add_argument('diffuse'); b.add_argument('normal'); b.add_argument('output'); b.add_argument('--cutout',action='store_true')
+ b=l.add_parser('world-native'); b.add_argument('game'); b.add_argument('world'); b.add_argument('output'); b.add_argument('plugins',nargs='+'); b.add_argument('--size',type=int,choices=[64,128,256],default=128)
+ b=l.add_parser('world-trees'); b.add_argument('game',choices=['skyrim','skyrim-se']); b.add_argument('world'); b.add_argument('output'); b.add_argument('spec'); b.add_argument('plugins',nargs='+'); b.add_argument('--data'); b.add_argument('--archive',action='append',default=[])
+ b=l.add_parser('world-objects'); b.add_argument('game'); b.add_argument('world'); b.add_argument('output'); b.add_argument('plugins',nargs='+'); b.add_argument('--data'); b.add_argument('--archive',action='append',default=[]); b.add_argument('--limit',type=int,default=512); b.add_argument('--previous'); b.add_argument('--no-atlas',action='store_true')
  b=l.add_parser('openmw-settings'); b.add_argument('--distance',type=float,default=32768); b.add_argument('--min-size',type=float,default=.023)
- b=l.add_parser('mge'); b.add_argument('game_copy')
  a=s.add_parser('localization-audit'); a.add_argument('source'); a.add_argument('target')
  a=s.add_parser('flagstaff'); f=a.add_subparsers(dest='fop',required=True)
  b=f.add_parser('fetch'); b.add_argument('recipe'); b.add_argument('dem')
@@ -89,8 +101,12 @@ def build_parser():
  a=s.add_parser('navmesh-nif'); a.add_argument('nif'); a.add_argument('output'); a.add_argument('helper'); a.add_argument('--unit-scale',type=float,required=True); a.add_argument('--spacing',type=float,required=True); a.add_argument('--radius',type=float,default=0.3); a.add_argument('--height',type=float,default=1.8); a.add_argument('--max-step',type=float,default=0.4); a.add_argument('--max-slope',type=float,default=45)
  a=s.add_parser('navmesh-simplify'); a.add_argument('project'); a.add_argument('output')
  a=s.add_parser('navmesh-route'); a.add_argument('project'); a.add_argument('start',type=int); a.add_argument('end',type=int); a.add_argument('--closed',action='append',default=[]); a.add_argument('--avoid-area',action='append',default=[])
- a=s.add_parser('navmesh-native-review'); a.add_argument('project')
+ a=s.add_parser('navmesh-native-review'); a.add_argument('project'); a.add_argument('--grid-order',choices=('xy','yx'),default='xy'); a.add_argument('--require-connections',action='store_true')
  a=s.add_parser('navmesh-verify-stage'); a.add_argument('stage'); a.add_argument('finalized'); a.add_argument('--master',action='append',default=[])
+ a=s.add_parser('navmesh-navi-candidate'); a.add_argument('project'); a.add_argument('output')
+ a=s.add_parser('navmesh-navi-reference'); a.add_argument('master'); a.add_argument('output'); a.add_argument('--mesh',type=lambda x:int(x,0),action='append',required=True)
+ a=s.add_parser('navmesh-navi-inspect'); a.add_argument('fields'); a.add_argument('--grid-order',choices=('xy','yx'),required=True)
+ a=s.add_parser('navmesh-navi-stage'); a.add_argument('stage'); a.add_argument('master'); a.add_argument('output'); a.add_argument('--reference-mesh',type=lambda x:int(x,0),action='append',default=[])
  a=s.add_parser('navmesh-registration'); a.add_argument('project')
  a=s.add_parser('navmesh-finalize'); a.add_argument('project'); a.add_argument('output'); a.add_argument('--cell',type=lambda x:int(x,0),required=True); a.add_argument('--version',type=int,required=True); a.add_argument('--divisor',type=int,required=True); a.add_argument('--count-width',type=int,choices=(2,4),required=True); a.add_argument('--bindings')
  a=s.add_parser('navmesh-grid-compare'); a.add_argument('fields'); a.add_argument('--count-width',type=int,choices=(2,4),required=True)
@@ -178,7 +194,12 @@ def build_parser():
  return p
 
 def main(argv=None):
- n=build_parser().parse_args(argv)
+ import sys
+ args=list(sys.argv[1:] if argv is None else argv)
+ if args and args[0]=='--mcp':
+  from .mcp_bridge import main as mcp_main
+  return mcp_main(args[1:])
+ n=build_parser().parse_args(args)
  try:
   if n.cmd=='ui':
    from .ui import launch
@@ -506,10 +527,38 @@ def main(argv=None):
   elif n.cmd=='navmesh-native-review':
    from .navmesh_tiles import load
    from .fnv_navmesh_review import review
-   source=load(n.project);result=review(source["meshes"],source["navi"],source.get("door_backlinks",[]))
+   source=load(n.project);result=review(source["meshes"],source["navi"],source.get("door_backlinks",[]),grid_order=n.grid_order,require_connections=n.require_connections)
   elif n.cmd=='navmesh-verify-stage':
    from .fnv_navmesh_stage import review
    result=review(n.stage,n.finalized,n.master)
+  elif n.cmd=='navmesh-navi-candidate':
+   from .navmesh_tiles import load
+   from .fnv_navi_generate import candidate
+   from pathlib import Path
+   payload=candidate(load(n.project))
+   with Path(n.output).open("x",encoding="utf-8") as stream:json.dump(payload,stream)
+   result={k:v for k,v in payload.items() if k!="fields"};result["output"]=n.output
+  elif n.cmd=='navmesh-navi-reference':
+   from .fnv_navi_reference import extract
+   from pathlib import Path
+   data=extract(n.master,n.mesh)
+   with Path(n.output).open("x",encoding="utf-8") as stream:json.dump(data,stream)
+   result={"output":n.output,"grid_order":data["grid_order"],"grid_order_warning":data["grid_order_warning"],"meshes":data["meshes"]}
+  elif n.cmd=='navmesh-navi-inspect':
+   from .navmesh_tiles import load
+   from .fnv_navi_variants import decode
+   from .fnv_navi import inspect
+   from .fnv_navmesh_review import fields
+   source=fields(load(n.fields));index,_=inspect(source)
+   decoded=[];unparsed=[]
+   for tag,raw in source:
+    if tag!=b"NVMI":continue
+    try:decoded.append(decode(raw,grid_order=n.grid_order))
+    except ValueError as exc:unparsed.append({"reason":str(exc),"prefix_hex":raw[:16].hex()})
+   result={"grid_order":n.grid_order,"entries":decoded,"unparsed":unparsed,"connections":index["connections"],"scope":"candidate native NAVI variant inspection; caller-selected coordinate convention"}
+  elif n.cmd=='navmesh-navi-stage':
+   from .fnv_navi_generate import stage_override
+   result=stage_override(n.stage,n.master,n.output,reference_meshes=n.reference_mesh)
   elif n.cmd=='navmesh-registration':
    from .navmesh_tiles import load
    from .fnv_navmesh_review import registration_manifest
@@ -666,9 +715,47 @@ def main(argv=None):
   elif n.cmd=='lod':
    from .lod import build_tree,terrain_grid,benchmark
    from .flora import Recipe,generate,write_obj
-   from .lod_tools import tool_plan,run_tool,workflow,openmw_settings,mge_plan
+   from .lod_tools import workflow,openmw_settings
    from pathlib import Path
    if n.lop=='tree':result=build_tree(Recipe(seed=n.seed),n.output,n.size,n.views)
+   elif n.lop in ('spt-meshes','spt-mesh-obj','spt-mesh-replace'):
+    from .speedtree_mesh import read_meshes,replace_mesh,export_obj
+    from .speedtree_project import read_bounded,digest
+    raw=read_bounded(n.source)
+    if n.lop=='spt-mesh-obj':result=export_obj(raw,n.index,n.output)
+    elif n.lop=='spt-meshes':
+     meshes=read_meshes(raw)
+     with Path(n.output).open('x',encoding='utf-8') as f:json.dump([{k:v for k,v in m.items() if k not in ('offset','end')} for m in meshes],f,indent=2,allow_nan=False)
+     result={"meshes":len(meshes),"output":n.output}
+    else:
+     mesh=json.loads(read_bounded(n.mesh,32*1024*1024))
+     edited=replace_mesh(raw,n.index,mesh)
+     if Path(n.output).suffix.lower()!='.spt':raise ValueError("Expected SPT output")
+     with Path(n.output).open('xb') as f:f.write(edited)
+     result={"output":n.output,"sha256":digest(edited),"runtime_verified":False}
+   elif n.lop in ('spt-import','spt-export'):
+    from .speedtree_project import import_file,export_project
+    result=import_file(n.source,n.project) if n.lop=='spt-import' else export_project(n.project,n.output)
+   elif n.lop in ('spt-inspect','spt-edit'):
+    from .speedtree import parse,edit_scalars
+    source=Path(n.source)
+    if source.stat().st_size>64*1024*1024:raise ValueError("SPT size limit")
+    raw=source.read_bytes()
+    if n.lop=='spt-edit':
+     raw=edit_scalars(raw,json.loads(n.changes))
+     with Path(n.output).open('xb') as f:f.write(raw)
+    result=parse(raw);result["token_count"]=len(result.pop("tokens"))
+   elif n.lop=='spt-billboard':
+    from .speedtree_lod import export
+    from .world_lod_object_builtin import Assets
+    result=export(n.game,Assets(n.data,n.archive),n.model,(n.width,n.height),n.output)
+   elif n.lop=='vegetation-source':
+    from .world_lod_vegetation import build_source
+    from .world_lod_object_builtin import Assets
+    result=build_source(n.game,n.model,Assets(n.data,n.archive),n.output,n.name,n.views,n.size)
+   elif n.lop=='vegetation-native':
+    from .world_lod_vegetation import build
+    result=build(Recipe(seed=n.seed,species=n.species),n.output,n.name,n.scale,n.views,n.size)
    elif n.lop=='nif':
     from .nif_export import export_legacy
     result=export_legacy(generate(Recipe(seed=n.seed),n.level),n.output,scale=n.scale)
@@ -684,11 +771,32 @@ def main(argv=None):
     result=compare(n.baseline,n.changed)
    elif n.lop=='workflow':result=workflow(n.game)
    elif n.lop=='openmw-settings':result={'settings':openmw_settings(n.distance,n.min_size)}
-   elif n.lop=='mge':result=mge_plan(n.game_copy)
-   else:
-    from .xedit import Workspace
-    ws=Workspace.load(n.profile);result=tool_plan(ws,n.tool,n.executable)
-    if n.execute:result['pid']=run_tool(ws,n.tool,n.executable).pid
+   elif n.lop=='modern-tile':
+    from .scene import load_obj
+    from .modern_lod_codec import export_tile
+    result=export_tile(n.game,n.kind,n.world,n.level,n.x,n.y,load_obj(n.mesh),n.diffuse,n.normal,n.output,n.cutout)
+   elif n.lop in ('world-native','world-objects','world-trees'):
+    from .world_browser import Browser,label
+    browser=Browser.open(n.plugins,n.game)
+    matches=[k for k,row in browser.worlds.items() if row["editor_id"].casefold()==n.world.casefold() or label(k).casefold()==n.world.casefold()]
+    if len(matches)!=1:raise ValueError("Worldspace must match one editor ID or canonical FormID")
+    if n.lop=='world-native':
+     if browser.profile=="oblivion":
+      from .world_lod_oblivion import export
+     else:
+      from .world_lod_builtin import export
+     result=export(browser,matches[0],n.output,size=n.size)
+    elif n.lop=='world-trees':
+     from .world_lod_tree_tiles import export
+     from .world_lod_object_builtin import Assets
+     spec=json.loads(Path(n.spec).read_text(encoding='utf-8'))
+     result=export(browser,matches[0],n.output,spec,Assets(n.data,n.archive))
+    else:
+     from .world_lod_object_builtin import Assets,export
+     if browser.profile=="oblivion":
+      from .world_lod_oblivion_objects import export as export_oblivion_objects
+      result=export_oblivion_objects(browser,matches[0],n.output,Assets(n.data,n.archive))
+     else:result=export(browser,matches[0],n.output,Assets(n.data,n.archive),limit=n.limit,previous=n.previous,atlas=not n.no_atlas)
   elif n.cmd=='discover-tools':
    from .tooling import discover_tools
    result=discover_tools()

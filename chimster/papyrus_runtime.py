@@ -12,6 +12,12 @@ def analyze(text):
     if len(text)>MAX_BYTES:raise ValueError("runtime log limit")
     events=[];current=None;counts=Counter()
     for raw in text.splitlines():
+        frame=FRAME.match(raw) if current else None
+        if frame:
+            f=frame.groupdict()
+            f["line"]=int(f["line"])
+            current["frames"].append(f)
+            continue
         m=STAMP.match(raw)
         if m:
             message=m["message"]
@@ -23,13 +29,7 @@ def analyze(text):
             current={"timestamp":m["time"],"severity":severity,"message":message,"frames":[]}
             events.append(current);counts[severity]+=1
         elif current:
-            frame=FRAME.match(raw)
-            if frame:
-                f=frame.groupdict()
-                f["line"]=int(f["line"])
-                current["frames"].append(f)
-            else:
-                current.setdefault("continuation",[]).append(raw)
+            current.setdefault("continuation",[]).append(raw)
         elif raw.strip():
             current={"timestamp":None,"severity":"info","message":raw,"frames":[]}
             events.append(current);counts["info"]+=1

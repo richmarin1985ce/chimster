@@ -3,8 +3,25 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox,simpledialog
 from pathlib import Path
 from .project import Project,KINDS
-def mount(parent,game):
+def mount(parent,game,viewport_control=None):
     current=None;revision=None
+    from .editor_presence import Presence
+    from .editor_commands import mailbox,consume
+    presence=None
+    try:
+        presence=Presence()
+        mailbox(presence.id,create=True)
+    except (OSError,ValueError):pass
+    def close_presence(event):
+        if event.widget is parent and presence:
+            try:
+                presence.close()
+                box=mailbox(presence.id)
+                for pattern in ("*.json","*.snapshot"):
+                    for p in box.glob(pattern):p.unlink(missing_ok=True)
+                box.rmdir()
+            except (OSError,ValueError):pass
+    parent.bind("<Destroy>",close_presence,add="+")
     label=tk.StringVar(value="Create or open a local project.")
     ttk.Label(parent,textvariable=label,wraplength=900).pack(fill="x")
     table=ttk.Treeview(parent,columns=("kind","filename","size"),show="tree headings",selectmode="browse")
@@ -18,8 +35,27 @@ def mount(parent,game):
         if not current:return
         m=current.read();revision=m["revision"];game.set(m["game"])
         label.set(f'{m["name"]} | {m["game"]} | revision {revision} | {current.root}')
+        previous=table.selection()
         table.delete(*table.get_children())
         for k,a in sorted(m["artifacts"].items()):table.insert("","end",iid=k,text=k,values=(a["kind"],a["filename"],a["size"]))
+        if previous and table.exists(previous[0]):table.selection_set(previous[0])
+    def dashboard_command(action,artifact):
+        if action.startswith("viewport-"):
+            if viewport_control:return viewport_control(action)
+            return None
+        refresh()
+        if action=="select" and table.exists(artifact):
+            table.selection_set(artifact);table.see(artifact)
+    def heartbeat():
+        if current:
+            try:
+                if current.read()["revision"]!=revision:refresh()
+                if presence:consume(current,presence.id,dashboard_command)
+                selection=table.selection()
+                if presence:presence.publish(current,selection[0] if selection else None)
+            except (OSError,ValueError,KeyError,TypeError):pass
+        parent.after(3000,heartbeat)
+    parent.after(0,heartbeat)
     def guard(fn):
         def wrapped():
             try:fn()
@@ -31,17 +67,17 @@ def mount(parent,game):
         if not d:return
         n=simpledialog.askstring("Project","Project ID",initialvalue=Path(d).name)
         if n:current=Project.create(d,n,game.get());refresh()
-    def open_project():
+    def open_project(dropped=None):
         nonlocal current
-        d=filedialog.askdirectory(title="Open project")
+        d=dropped if dropped is not None else filedialog.askdirectory(title="Open project")
         if d:current=Project(d);refresh()
     def selected():
         s=table.selection()
         if not current or not s:raise ValueError("select an artifact")
         return s[0]
-    def add():
+    def add(dropped=None):
         if not current:raise ValueError("open a project first")
-        p=filedialog.askopenfilename()
+        p=dropped if dropped is not None else filedialog.askopenfilename()
         if not p:return
         k=simpledialog.askstring("Artifact","Stable artifact ID",initialvalue=Path(p).stem)
         if not k:return
@@ -81,3 +117,5 @@ def mount(parent,game):
         refresh();messagebox.showinfo("Build",str(r))
     for t,fn in (("New",create),("Open",open_project),("Refresh",refresh),("Import",add),("Export",export),("Remove",remove),("Rollback",rollback),("Verify",verify),("Build plugin",build)):
         ttk.Button(bar,text=t,command=guard(fn)).pack(side="left")
+    from .drop_import import editor_drop
+    editor_drop(parent,[(["<directory>"],open_project,False),([".esp",".esm",".esl",".json",".nif",".dds",".psc",".wav",".fuz",".obj",".xml"],add,False)])

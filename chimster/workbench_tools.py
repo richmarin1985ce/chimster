@@ -8,7 +8,7 @@ GROUPS={
 "Compatibility":("compatibility","tes3-inventory"),
 "Records":("fnv-index","record-compare","record-build","master-reorder"),
 "Mod management":("loadorder","install-zip","fomod","stage-overlay","autopatch"),
-"World":("fnv-world","fnv-interior","navmesh-auto","navmesh-tiled","navmesh-adaptive","navmesh-areas","navmesh-nif","navmesh-fo4","navmesh-simplify","navmesh-route","navmesh-draft","navmesh-finalize","navmesh-grid-compare","navmesh-native-review","navmesh-registration","navmesh-verify-stage","building","chunk-build","chunk-load"),
+"World":("fnv-world","fnv-interior","navmesh-auto","navmesh-tiled","navmesh-adaptive","navmesh-areas","navmesh-nif","navmesh-fo4","navmesh-simplify","navmesh-route","navmesh-draft","navmesh-finalize","navmesh-grid-compare","navmesh-native-review","navmesh-registration","navmesh-verify-stage","navmesh-navi-stage","navmesh-navi-candidate","navmesh-navi-inspect","navmesh-navi-reference","building","chunk-build","chunk-load"),
 "Landscape":("landscape-budget","terrain-tile"),
 "Validation":("world-check","audit-assets","interior-check"),
 "Rendering":("render-preview","render-benchmark"),
@@ -33,6 +33,7 @@ GROUPS={
 }
 def mount(parent):
     import argparse
+    from .drop_import import path_field
     from tkinter import filedialog
     from .cli import build_parser
     parser=build_parser()
@@ -80,7 +81,12 @@ def mount(parent):
                 if flag:ttk.Checkbutton(row,variable=v).pack(side="left")
                 elif a.choices and not multi:ttk.Combobox(row,textvariable=v,values=list(a.choices),state="readonly").pack(side="left",fill="x",expand=True)
                 else:
-                    ttk.Entry(row,textvariable=v).pack(side="left",fill="x",expand=True)
+                    field=ttk.Entry(row,textvariable=v);field.pack(side="left",fill="x",expand=True)
+                    # Never drop an executable or output path into a command.
+                    if not multi and a.dest in {"source","input","plugin","manifest","scene","mesh","archive","profile","file","config","wav","lip","timeline","dictionary","model"}:
+                        path_field(field,v)
+                    elif not multi and a.dest in {"root","directory","source_root","input_dir","data_dir"}:
+                        path_field(field,v,directory=True)
                     if multi:ttk.Label(row,text="Separate values with |").pack(side="right")
                     else:
                         ttk.Button(row,text="File",command=lambda v=v:pick(v,filedialog.askopenfilename)).pack(side="right")

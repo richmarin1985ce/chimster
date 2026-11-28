@@ -6,10 +6,14 @@ No plugin writes, asset loading, or claims of engine verification.
 from collections import defaultdict
 from pathlib import Path
 import struct
-from math import isfinite
+from math import isfinite, floor
 from .native_parser import parse, subrecords
 from .record_graph import Slots
-from .loadorder import plugin_name
+from .loadorder import plugin_name, fingerprint
+from .native_profiles import canonical_profile
+
+BROWSE_PROFILES = ("oblivion","fallout3","new-vegas","skyrim","skyrim-se","fallout4")
+# Only common structural fields; localized FULL, landscape and models gated by profile.
 
 PLACED = {"REFR", "ACHR", "ACRE"}
 KINDS = {"WRLD", "CELL", "LAND", "NAVM"} | PLACED
@@ -25,18 +29,20 @@ def text_field(raw):
     return raw[:-1].decode("cp1252", errors="replace")
 
 
-def read_plugin(path):
+def read_plugin(path, profile="new-vegas"):
+    profile=canonical_profile(profile)
+    if profile not in BROWSE_PROFILES:raise ValueError("World browser profile not supported")
     path = Path(path)
-    nodes = parse("new-vegas", path.read_bytes())
+    nodes = parse(profile, path.read_bytes())
     if not nodes or nodes[0].signature != b"TES4":
         raise ValueError(f"{path.name}: expected TES4 header")
-    header = dict(subrecords("new-vegas", nodes[0]))
     # MAST is repeatable; do not derive it from the dict.
-    masters = [text_field(raw) for tag, raw in subrecords("new-vegas", nodes[0]) if tag == b"MAST"]
+    masters = [text_field(raw) for tag, raw in subrecords(profile, nodes[0]) if tag == b"MAST"]
     if any(not name for name in masters):
         raise ValueError(f"{path.name}: invalid master name")
-    if struct.unpack_from("<I", nodes[0].header, 8)[0] & 0x200:
-        raise ValueError("Light plugins are not supported by the New Vegas browser")
+    if profile in ("skyrim-se","fallout4") and (struct.unpack_from("<I", nodes[0].header, 8)[0] & 0x200 or path.suffix.casefold()==".esl"):
+        raise ValueError("Light plugins require a separate browser identity adapter")
+    localized=bool(struct.unpack_from("<I",nodes[0].header,8)[0]&0x80)
     slots = Slots(path.name, masters)
     rows = []
     seen = set()
@@ -65,18 +71,67 @@ def read_plugin(path):
                    "world": world, "cell": cell, "bucket": bucket, "editor_id": "", "name": ""}
             # Only decode browser records and base record EDIDs. Opaque fields are never rewritten.
             if not flags & 0x20:
-                parts = list(subrecords("new-vegas", node))
+                parts = list(subrecords(profile, node))
                 fields = dict(parts)
                 row["editor_id"] = text_field(fields.get(b"EDID"))
-                if sig in KINDS:
+                if sig not in KINDS and b"MODL" in fields:
+                    row["model"] = text_field(fields[b"MODL"])
+                if sig=="TREE" and profile in ("oblivion","fallout3","new-vegas"):
+                    from .speedtree import tree_fields
+                    row["speedtree"]=tree_fields(fields)
+                if sig in KINDS and (profile in ("oblivion","fallout3","new-vegas") or not localized):
                     row["name"] = text_field(fields.get(b"FULL"))
+                if sig == "REGN" and profile=="new-vegas":
+                    from .world_regions import decode as decode_region
+                    spec=decode_region(parts,slots)
+                    if spec is not None:row["region_spec"]=spec
+                if profile in ("new-vegas","fallout3") and sig in ("LIGH","WATR","CELL","LGTM","WRLD"):
+                    from .native_render_records import decode as decode_render
+                    row.update(decode_render(sig,parts,slots,profile))
+                if sig == "WTHR" and profile=="new-vegas":
+                    from .world_weather import decode as decode_weather
+                    weather_spec=decode_weather(parts,slots)
+                    if weather_spec is not None:row["weather_spec"]=weather_spec
+                    from .world_climate import weather_preview
+                    spec=weather_preview(parts)
+                    if spec is not None:row["weather_preview"]=spec
+                if sig == "CLMT" and profile=="new-vegas":
+                    from .world_climate import decode as decode_climate
+                    spec=decode_climate(parts,slots)
+                    if spec is not None:row["climate_spec"]=spec
+                if sig == "WRLD" and profile=="new-vegas":
+                    from .world_environment import decode
+                    row["environment"]=decode(parts,slots)
                 if sig == "CELL":
                     grid = fields.get(b"XCLC", b"")
-                    if len(grid) in (8, 12):
+                    row["persistent_cell"] = bool(flags & 0x400)
+                    if len(grid) in (8, 12) and not row["persistent_cell"]:
                         row["grid"] = struct.unpack_from("<2i", grid)
                     data = fields.get(b"DATA", b"")
                     row["interior"] = bool(data and data[0] & 1)
+                if profile in ("oblivion","new-vegas","fallout3","skyrim","skyrim-se","fallout4"):
+                    if sig=="LTEX" and profile=="oblivion":
+                        row["land_texture"]=text_field(fields.get(b"ICON",b""))
+                    elif sig=="LTEX" and len(fields.get(b"TNAM",b""))==4:
+                        tx=slots.decode(struct.unpack("<I",fields[b"TNAM"])[0])
+                        if tx:row["texture_set"]=(tx.origin,tx.local)
+                    elif sig=="TXST":
+                        row["texture_paths"]=tuple(text_field(fields.get(t)) for t in (b"TX00",b"TX01"))
+                    elif sig=="LAND":
+                        from .world_lod_materials import landscape
+                        try:row["land_materials"]=landscape(parts,slots)
+                        except ValueError as exc:row["land_material_error"]=str(exc)
+                if sig == "LAND" and b"VHGT" in fields and profile in ("oblivion","fallout3","new-vegas","skyrim","skyrim-se","fallout4"):
+                    if len(fields[b"VHGT"])==1096:row["height_raw"] = fields[b"VHGT"]
+                    else:row["land_height_error"]="Unsupported VHGT length"
                 if sig in PLACED:
+                    row["enable_parent"]=b"XESP" in fields
+                    row["transform_only_layout"] = [tag for tag,_ in parts] in ([b"NAME",b"DATA"],[b"NAME",b"XSCL",b"DATA"])
+                    scale = fields.get(b"XSCL", b"")
+                    if len(scale) == 4:
+                        value = struct.unpack("<f", scale)[0]
+                        if isfinite(value) and value > 0:
+                            row["scale"] = value
                     base = fields.get(b"NAME", b"")
                     if len(base) == 4:
                         row["base"] = slots.decode(struct.unpack("<I", base)[0])
@@ -93,6 +148,7 @@ def read_plugin(path):
 
 class Browser:
     def __init__(self, plugins):
+        self.profile = "new-vegas"
         self.winners = {}
         self.history = defaultdict(list)
         self.issues = []
@@ -114,6 +170,7 @@ class Browser:
         self.cells = defaultdict(list)
         self.children = defaultdict(list)
         self.coordinates = defaultdict(list)
+        self.persistent_by_grid = defaultdict(list)
         for key, row in self.active.items():
             sig = row["signature"]
             if sig == "CELL":
@@ -129,13 +186,27 @@ class Browser:
                     self.issues.append(f"Missing cell: {label(key)}")
                 else:
                     self.children[owner].append(row)
+                    parent = self.active[owner]
+                    if sig in PLACED and row.get("persistent") and row.get("position") and parent.get("world") is not None:
+                        x, y, _ = row["position"]
+                        self.persistent_by_grid[parent["world"], (floor(x/4096), floor(y/4096))].append(row)
         for (world, grid), rows in self.coordinates.items():
             if len(rows) > 1:
                 self.issues.append(f"Duplicate coordinates {label(world)} {grid}")
 
     @classmethod
-    def open(cls, paths):
-        return cls(read_plugin(path) for path in paths)
+    def open(cls, paths, profile="new-vegas"):
+        profile=canonical_profile(profile)
+        if profile not in BROWSE_PROFILES:raise ValueError("Unsupported browser profile")
+        paths = tuple(Path(p).resolve(strict=True) for p in paths)
+        hashes = tuple(fingerprint(p) for p in paths)
+        result = cls(read_plugin(path,profile) for path in paths)
+        result.profile=profile
+        if hashes != tuple(fingerprint(p) for p in paths):
+            raise ValueError('Plugin changed while building browser index')
+        result.source_paths = paths
+        result.source_hashes = hashes
+        return result
 
     def name(self, row):
         return row.get("editor_id") or row.get("name") or label(row["key"])
@@ -157,7 +228,9 @@ class Browser:
         return self.matching(self.children.get(cell, ()), query)
 
     def details(self, row):
-        result = dict(row)
+        result = {k:v for k,v in row.items() if k != "height_raw"}
+        if "height_raw" in row:
+            result["height_bytes"] = len(row["height_raw"])
         for field in ("key", "world", "cell", "base"):
             if field in result:
                 result[field] = label(result[field])
