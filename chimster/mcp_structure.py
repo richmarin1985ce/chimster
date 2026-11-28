@@ -112,12 +112,9 @@ class StructureProposals(ReferenceProposals):
                 raw=struct.pack("<f",val)
                 edits[path]=replace(node,payload=set_field(parts,b"FLTV",raw))
                 summary={"before":old,"after":struct.unpack("<f",raw)[0]}
-        elif operation=="relocate-reference":
+        elif operation in ("relocate-reference","move-reference"):
             if s.profile!="new-vegas" or node.signature!=b"REFR" or len(path)<4:
                 raise ValueError("FNV exterior reference required")
-            dest=s.resolve_identity(destination);cell=s.node(dest)
-            if cell.signature!=b"CELL" or s.rows[dest]["key"].origin!=own or struct.unpack_from("<I",cell.header,8)[0]!=0:
-                raise ValueError("owned nonpersistent destination CELL required")
             # Existing temporary child groups only; never manufacture hierarchy.
             def temporary(cellpath):
                 target=s.node(cellpath);fid=target.header[12:16]
@@ -139,8 +136,17 @@ class StructureProposals(ReferenceProposals):
                 matches=[s.node(p[:i]).header[8:12] for i in range(1,len(p)) if group_type(s.node(p[:i]))==1]
                 if len(matches)!=1:raise ValueError("exterior world required")
                 return matches[0]
+            if operation=="move-reference":
+                if destination:raise ValueError("move-reference does not accept a destination cell")
+                dest=cells[0]
+            else:
+                dest=s.resolve_identity(destination)
+            cell=s.node(dest)
+            if cell.signature!=b"CELL" or s.rows[dest]["key"].origin!=own or struct.unpack_from("<I",cell.header,8)[0]!=0:
+                raise ValueError("owned nonpersistent destination CELL required")
             target_parent=temporary(dest)
-            if target_parent==source_parent or world(path)!=world(dest):raise ValueError("different cell in same world required")
+            if world(path)!=world(dest) or (operation=="relocate-reference" and target_parent==source_parent):
+                raise ValueError("different cell in same world required for relocation")
             def grid(p):
                 values=[v for k,v in s.rows[p]["parts"] if k==b"XCLC"]
                 if len(values)!=1 or len(values[0])!=12:raise ValueError("exterior grid required")
@@ -158,17 +164,22 @@ class StructureProposals(ReferenceProposals):
             data=struct.pack("<6f",x,y,z,*old[3:]);actual=struct.unpack("<6f",data)
             if tuple(math.floor(v/4096) for v in actual[:2])!=grid(dest):raise ValueError("position outside destination cell")
             moved=replace(node,payload=set_field(parts,b"DATA",data))
-            remove=(path,);adds[target_parent]=[moved]
-            summary={"source_cell":token(s.profile,s.rows[cells[0]]["key"]),"destination_cell":destination,"before":list(old[:3]),"after":list(actual[:3])}
+            if operation=="move-reference":
+                edits[path]=moved
+            else:
+                remove=(path,);adds[target_parent]=[moved]
+            summary={"source_cell":token(s.profile,s.rows[cells[0]]["key"]),"destination_cell":token(s.profile,s.rows[dest]["key"]),"before":list(old[:3]),"after":list(actual[:3])}
         else:raise ValueError("unsupported operation")
         raw=serialize(s.profile,tree_edit(s.nodes,edits,adds,remove))
         candidate=NativeSession(s.profile,raw,s.slots)
         after=records(candidate)
         if set(after)!=set(before)|({new_key} if new_key else set()) or any(after[k]!=v for k,v in before.items() if k!=changed):
             raise ValueError("unexpected unrelated record changes")
-        if operation=="relocate-reference":
+        if operation in ("relocate-reference","move-reference"):
             p=candidate.resolve_identity(identity)
-            if candidate.node(p[:-1]).header[8:12]!=cell.header[12:16]:raise ValueError("relocation verification failed")
+            if candidate.node(p[:-1]).header[8:12]!=cell.header[12:16] or candidate.node(p).payload!=moved.payload or candidate.node(p).header[8:]!=node.header[8:]:
+                raise ValueError("reference transform verification failed")
+            if operation=="move-reference" and p!=path:raise ValueError("unexpected reference path change")
         if len(raw)>8*1024*1024 or self.project.read()["revision"]!=revision:raise ValueError("stale or oversized output")
         proposal=secrets.token_urlsafe(24) if self.enabled else None
         if proposal:self.pending=(proposal,id,name,raw,revision)
