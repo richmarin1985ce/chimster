@@ -14,8 +14,8 @@ class SkyrimQuestContextTests(unittest.TestCase):
             with patch("chimster.quest_studio_edit.parts_at",return_value=parts):
                 fields=editable_fields(report,b"",row)
                 self.assertEqual([(f["field"],f["label"]) for f in fields],
-                                 [(2,"Stage 10 log"),(4,"Objective 20 text")])
-                self.assertEqual(fields[1]["occurrence"],0)
+                                 [(1,"Stage 10 outcome flags"),(2,"Stage 10 log"),(4,"Objective 20 text")])
+                self.assertEqual(fields[2]["occurrence"],0)
                 report["localized"]=True
                 self.assertEqual(editable_fields(report,b"",row),[])
 
