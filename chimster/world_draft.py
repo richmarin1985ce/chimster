@@ -222,7 +222,18 @@ class Draft:
             else:env[name]=value
             changes[name]=value
         self.checkpoint()
-        self.rows[key]={**row,"plugin":self.name,"cell_environment":env,"cell_environment_changes":changes}
+        # Keep the staged viewport in sync with local water and lighting edits.
+        from .native_render_records import lighting as preview_lighting
+        import struct
+        preview=dict(row.get("native_cell_render",{}))
+        if "has_water" in values:preview["has_water"]=env["has_water"]
+        if "water_height" in values:preview["water_height"]=env["water_height"][0] if "water_height" in env else None
+        if "water" in values:
+            if "water" in env:preview["water"]=env["water"]
+            else:preview.pop("water",None)
+        if "lighting" in values:
+            preview["lighting"]=preview_lighting(struct.pack("<12B2f2i3f",*env["lighting"])) if "lighting" in env else {}
+        self.rows[key]={**row,"plugin":self.name,"cell_environment":env,"cell_environment_changes":changes,"native_cell_render":preview}
         self.operations.append({"action":"cell_environment","key":key_json(key),"values":values})
 
     def set_cell_regions(self,key,regions):
