@@ -298,11 +298,29 @@ class Session:
             if after["issues"]!=before["issues"]:raise ValueError("new quest diagnostics")
         self.history.commit([{"kind":"quest_dialogue_create","quest":quest,"topic":topic,"editor_id":editor_id,"prompt":prompt,"response":response,"goodbye":goodbye}],expected_revision,validate)
         return self.refresh()
+    def script_slots(self,key):
+        from .quest_script_stage import slots
+        row=self.row(key)
+        if row["deleted"] or self.report["localized"]:raise ValueError("deleted or localized record")
+        return slots(self.game,self.history.data,row["path"])
+    def stage_script(self,key,slot,source,expected_revision):
+        self.script_slots(key);row=self.row(key)
+        self.history.commit([{"kind":"quest_script_stage","path":row["path"],"slot":slot,"source":source}],expected_revision)
+        return self.refresh()
+    def attach_scripts(self,donor,expected_revision):
+        from .quest_script_stage import LIMIT
+        path=Path(donor)
+        if path.name!=self.path.name or path.is_symlink() or path.stat().st_size>LIMIT:raise ValueError("select a separate same-name compiled plugin")
+        self.history.commit([{"kind":"quest_script_attach","plugin":self.path.name,"donor":path.read_bytes()}],expected_revision)
+        return self.refresh()
     def undo(self):
         self.history.undo();return self.refresh()
     def redo(self):
         self.history.redo();return self.refresh()
-    def export(self,directory):
+    def export(self,directory,*,script_draft=False):
+        from .quest_script_stage import uncompiled
+        pending=uncompiled(self.game,self.history.data)
+        if pending and not script_draft:raise ValueError("uncompiled result scripts: export an explicit draft, not a playable plugin")
         if digest(self.path)!=self.original:raise ValueError("original plugin changed; reopen before export")
         dest=Path(directory)/self.path.name
         if dest.resolve()==self.path:raise ValueError("choose separate staging directory")

@@ -133,3 +133,20 @@ class QuestStudioEditTests(unittest.TestCase):
             self.assertEqual(snapshot,s.history.data)
             s.undo();s.undo();self.assertEqual(raw,s.history.data)
             self.assertEqual(raw,p.read_bytes())
+
+    def test_script_draft_export_and_undo(self):
+        from chimster.quest_studio_edit import Session
+        from chimster.fnv_quest import export
+        from chimster.quest_script_stage import uncompiled
+        with TemporaryDirectory() as d:
+            p=Path(d)/"Quest.esp"
+            export({"schema":1,"id":"Quest","title":"Quest","stages":[{"index":0,"log":"Start"}]},p)
+            original=p.read_bytes();s=Session(p,"new-vegas");key=s.report["records"][0]["key"]
+            self.assertTrue(s.script_slots(key)[0]["editable"])
+            s.stage_script(key,0,"SetStage Quest 0",s.report["sha256"])
+            self.assertEqual(len(uncompiled(s.game,s.history.data)),1)
+            out=Path(d)/"draft";out.mkdir()
+            with self.assertRaises(ValueError):s.export(out)
+            self.assertTrue(Path(s.export(out,script_draft=True)).exists())
+            s.undo();self.assertEqual(s.history.data,original)
+            self.assertEqual(p.read_bytes(),original)

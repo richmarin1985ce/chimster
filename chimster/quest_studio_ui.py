@@ -128,15 +128,37 @@ def mount(parent,game,open_script):
         if response is None:return
         try:update_report(state["session"].create_dialogue(row["key"],response,state["report"]["sha256"],**kwargs))
         except (ValueError,OSError,UnicodeError) as exc:messagebox.showerror("Create dialogue",str(exc),parent=parent)
+    def stage_script():
+        row=selected()
+        if row is None:return
+        try:
+            session=state["session"];slots=session.script_slots(row["key"])
+            if not slots:raise ValueError("no result-script slots")
+            slot=simpledialog.askinteger("Result script","Slot number (zero-based); "+str(len(slots))+" available",minvalue=0,maxvalue=len(slots)-1,parent=parent)
+            if slot is None:return
+            if not slots[slot]["editable"]:raise ValueError("compiled slot cannot be changed as source-only draft")
+            path=filedialog.askopenfilename(title="Select source saved by Script editor",filetypes=[("Script source","*.txt *.gek *.geck"),("All files","*")])
+            if not path:return
+            from pathlib import Path
+            source=Path(path)
+            if source.stat().st_size>65535:raise ValueError("source exceeds native field budget")
+            update_report(session.stage_script(row["key"],slot,source.read_text(encoding="utf-8-sig"),state["report"]["sha256"]))
+        except (OSError,ValueError,UnicodeError) as exc:messagebox.showerror("Stage result script",str(exc),parent=parent)
+    def attach_scripts():
+        if not state["session"]:return
+        path=filedialog.askopenfilename(title="Select separately compiled same-name plugin",filetypes=[("Plugin","*.esp *.esm")])
+        if not path:return
+        try:update_report(state["session"].attach_scripts(path,state["report"]["sha256"]))
+        except (OSError,ValueError,UnicodeError) as exc:messagebox.showerror("Attach compiled scripts",str(exc),parent=parent)
     def history(action):
         if not state["session"]:return
         try:update_report(getattr(state["session"],action)())
         except ValueError as exc:messagebox.showerror("Quest history",str(exc),parent=parent)
-    def export():
+    def export(script_draft=False):
         if not state["session"]:return
         folder=filedialog.askdirectory(title="Separate staging directory")
         if folder:
-            try:label.set("Staged plugin: "+state["session"].export(folder))
+            try:label.set("Staged plugin: "+state["session"].export(folder,script_draft=script_draft))
             except (OSError,ValueError) as exc:messagebox.showerror("Quest export",str(exc),parent=parent)
     actions=ttk.Frame(parent);actions.pack(fill="x")
     for name,fn in (("Edit field",edit_field),("Add stage",lambda:add_section("stage")),("Add objective",lambda:add_section("objective")),("Undo",lambda:history("undo")),("Redo",lambda:history("redo")),("Export staged plugin",export)):
@@ -145,6 +167,9 @@ def mount(parent,game,open_script):
     for name,kind in (("Add condition","condition"),("Add objective target","target"),("Add dialogue choice","choice")):
         ttk.Button(linkbar,text=name,command=lambda kind=kind:add_link(kind)).pack(side="left")
     ttk.Button(linkbar,text="New topic / response",command=new_dialogue).pack(side="left")
+    scriptbar=ttk.Frame(parent);scriptbar.pack(fill="x")
+    for name,fn in (("Stage result source",stage_script),("Export uncompiled draft",lambda:export(True)),("Attach compiled scripts",attach_scripts)):
+        ttk.Button(scriptbar,text=name,command=fn).pack(side="left")
     ttk.Button(bar,text="Open plugin",command=open_plugin).pack(side="left")
     ttk.Button(bar,text="Related record",command=related).pack(side="left")
     ttk.Button(bar,text="Edit embedded source copy",command=edit).pack(side="left")
