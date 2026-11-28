@@ -5,6 +5,7 @@ rewrites, localized string-table edits, master remapping or revision-stamp
 invention. Unchanged record/header bytes are retained by the payload editor.
 """
 from pathlib import Path
+import struct,math,json
 from .quest_studio_index import inspect_bytes,LIMIT
 from .native_parser import parse,subrecords
 from .native_transactions import History,revision
@@ -56,6 +57,22 @@ def editable_fields(report,data,row):
                     if stage is not None and raw in (b"\0",b"\1",b"\2"):
                         result.append({"field":i,"tag":"QSDT","occurrence":occurrence,"label":f"Stage {stage} outcome","value":{0:"normal",1:"complete",2:"fail"}[raw[0]],"kind":"outcome"})
                     occurrence+=1
+    if game=="new-vegas" and row["signature"] in ("QUST","INFO"):
+        from .quest_remap_schema import fields
+        try:fields(row["signature"].encode(),parts)
+        except (ValueError,UnicodeError,struct.error):pass
+        else:
+            occurrence=0
+            for i,(tag,raw) in enumerate(parts):
+                if tag!=b"CTDA":continue
+                op,value,func,ref,param,run_on,run_ref=struct.unpack("<B3xfIIIII",raw)
+                # Reserved bytes and operand identity are preserved, not editable.
+                if func in (59,71,72):
+                    val={"expected":bool(value)}
+                    if func==59:val["stage"]=param
+                else:val={"operator":{0:"eq",32:"ne",64:"gt",96:"ge",128:"lt",160:"le"}[op],"value":value}
+                result.append({"field":i,"tag":"CTDA","occurrence":occurrence,"label":{59:"Stage done",71:"Faction member",72:"Actor identity",574:"Reputation"}[func],"value":val,"kind":"condition","function":func})
+                occurrence+=1
     return result
 
 class Session:
@@ -85,18 +102,83 @@ class Session:
         if spec["kind"]=="outcome":
             if value not in ("normal","complete","fail"):raise ValueError("invalid stage outcome")
             replacement=bytes([("normal","complete","fail").index(value)])
+        elif spec["kind"]=="condition":
+            if isinstance(value,str):value=json.loads(value)
+            if not isinstance(value,dict):raise ValueError("expected condition object")
+            op,comparison,func,ref,param,_,_=struct.unpack("<B3xfIIIII",old)
+            replacement=bytearray(old)
+            if func in (59,71,72):
+                if set(value)!=({"expected","stage"} if func==59 else {"expected"}) or type(value["expected"]) is not bool:
+                    raise ValueError("invalid boolean condition")
+                struct.pack_into("<f",replacement,4,float(value["expected"]))
+                if func==59:
+                    # Only edit stage operands whose owning quest is indexed.
+                    link=next((x for x in row["links"] if x["field"]==field and x["offset"]==12),None)
+                    target=self.row(link["target"]) if link else None
+                    if not target or target["deleted"] or target["signature"]!="QUST" or type(value["stage"]) is not int or value["stage"] not in target["stages"]:
+                        raise ValueError("stage must exist on the referenced quest")
+                    struct.pack_into("<I",replacement,16,value["stage"])
+            else:
+                operators={"eq":0,"ne":32,"gt":64,"ge":96,"lt":128,"le":160}
+                if set(value)!={"operator","value"} or value["operator"] not in operators or type(value["value"]) not in (int,float) or not math.isfinite(value["value"]) or not 0<=value["value"]<=1:
+                    raise ValueError("invalid reputation comparison")
+                replacement[0]=operators[value["operator"]]
+                struct.pack_into("<f",replacement,4,value["value"])
+            replacement=bytes(replacement)
         else:
             if not isinstance(value,str) or "\0" in value:raise ValueError("invalid text")
             replacement=value.encode(spec["encoding"])
             if len(replacement)>spec["limit"]:raise ValueError("text exceeds native edit budget")
             if spec["nul"]:replacement+=b"\0"
+        return self.commit_fields([{"kind":"replace","path":row["path"],"tag":tag,"occurrence":spec["occurrence"],"expected":old,"replacement":replacement}],expected_revision)
+    def commit_fields(self,operations,expected_revision):
         before=self.report
         def validate(game,candidate):
             report=inspect_bytes(self.path.name,game,candidate)
-            def identities(r):return [(v["key"],v["signature"],v["topic"],v["links"],v["deleted"]) for v in r["records"]]
+            def identities(r):return [(v["key"],v["signature"],v["topic"],[(l["target"],l["expected"],l["resolution"],l["offset"]) for l in v["links"]],v["deleted"]) for v in r["records"]]
             if identities(report)!=identities(before) or report["issues"]!=before["issues"]:raise ValueError("quest identity or reference graph changed")
-        self.history.commit([{"kind":"replace","path":row["path"],"tag":tag,"occurrence":spec["occurrence"],"expected":old,"replacement":replacement}],expected_revision,validate)
+        self.history.commit(operations,expected_revision,validate)
         return self.refresh()
+    def add_stage(self,key,index,log,outcome,expected_revision):
+        if type(index) is not int or not 0<=index<=255 or outcome not in ("normal","complete","fail"):
+            raise ValueError("invalid stage number/outcome")
+        from .fnv_quest import empty_script
+        from .fnv_records import subs
+        payload=[(b"INDX",struct.pack("<H",index)),(b"QSDT",bytes([("normal","complete","fail").index(outcome)])),(b"CNAM",self.new_text(log,4096)),*subs(empty_script())]
+        return self.add_section(key,b"INDX",index,payload,expected_revision)
+    def add_objective(self,key,index,text,expected_revision):
+        if type(index) is not int or not 0<=index<=2147483647:raise ValueError("invalid objective number")
+        return self.add_section(key,b"QOBJ",index,[(b"QOBJ",struct.pack("<I",index)),(b"NNAM",self.new_text(text,1024))],expected_revision)
+    @staticmethod
+    def new_text(value,limit):
+        if not isinstance(value,str) or "\0" in value:raise ValueError("invalid text")
+        raw=value.encode("cp1252")
+        if len(raw)>limit:raise ValueError("text exceeds edit budget")
+        return raw+b"\0"
+    def add_section(self,key,tag,index,payload,expected_revision):
+        if expected_revision!=self.report["sha256"]:raise ValueError("stale quest editor revision")
+        row=self.row(key)
+        if self.game!="new-vegas" or row["signature"]!="QUST" or row["deleted"] or self.report["localized"]:
+            raise ValueError("creation currently requires a supported script-free New Vegas quest")
+        from .quest_remap_schema import fields
+        parts=parts_at(self.game,self.history.data,row["path"])
+        fields(b"QUST",parts)
+        ids=[int.from_bytes(raw,"little") for t,raw in parts if t==tag]
+        if ids!=sorted(set(ids)) or index in ids:raise ValueError("ambiguous, unsorted or duplicate section number")
+        if len(ids)>=256:raise ValueError("section count exceeds editor budget")
+        position=next((i for i,(t,raw) in enumerate(parts) if (t==tag and int.from_bytes(raw,"little")>index) or (tag==b"INDX" and t==b"QOBJ")),len(parts))
+        candidate=parts[:position]+payload+parts[position:]
+        fields(b"QUST",candidate)
+        # Insert adjacent subrecords through one structural transaction.
+        # Occurrences are recalculated after each insertion.
+        ops=[];working=list(parts)
+        for new_tag,raw in payload:
+            anchor=position-1
+            old_tag,old=working[anchor]
+            occurrence=sum(t==old_tag for t,_ in working[:anchor])
+            ops.append({"kind":"insert","path":row["path"],"tag":old_tag,"occurrence":occurrence,"expected":old,"new_tag":new_tag,"value":raw,"after":True})
+            working.insert(position,(new_tag,raw));position+=1
+        return self.commit_fields(ops,expected_revision)
     def undo(self):
         self.history.undo();return self.refresh()
     def redo(self):

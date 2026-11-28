@@ -23,3 +23,15 @@ The classic world object LOD builder reads TREE BNAM dimensions, resolves the or
 Format facts: https://github.com/anahuj/spttools/blob/master/FORMAT ; TREE subrecords: https://github.com/TES5Edit/TES5Edit ; billboard naming: https://cs.uesp.net/wiki/SpeedTree/Paintshop_Pro:_Billboards_for_Oblivion_SpeedTree_trees
 
 Outstanding: real-asset and game-runtime validation, broader legacy SPT version coverage, native authoring beyond source-template edits, and other SpeedTree container families. Exact proprietary procedural reproduction is not a project goal. No SpeedTree SDK, DLL, external application, or third-party parser implementation is bundled. Regression fixtures are synthetic; native runtime compatibility is unverified.
+
+
+## Embedded leaf mesh interchange
+
+Legacy SPT files may store reusable leaf mesh templates in their 71000 section. This does not represent the entire procedurally generated tree. Chimster reads the positions, UVs, three additional vector channels and triangle indices, validates topology, and can replace an existing template with new geometry without renumbering the mesh selections or rewriting unrelated SPT sections.
+
+- `python -m chimster lod spt-meshes Tree.spt meshes.json` — list and extract editable embedded mesh definitions.
+- `python -m chimster lod spt-mesh-obj Tree.spt 0 Leaf.obj` — extract positions, UVs and triangles as ordinary OBJ.
+- `python -m chimster lod spt-mesh-replace Tree.spt 0 EditedLeaf.json EditedTree.spt` — replace the indexed template with a single mesh definition.
+- In an imported project, use the optional `leaf_meshes` dictionary in `edits.json`, keyed by existing mesh index. Scalar and texture edits still work. Existing projects without this key remain supported.
+
+The desktop Worldspace Browser provides equivalent SPT leaf mesh operations. OBJ extraction is geometry interchange, not a full-fidelity substitute for the editable JSON representation. Numeric channel identifiers retain the original vector ordering without guessing its exact semantics. New mesh definitions can change topology and vertex count, but adding or deleting template slots, full-tree geometry reconstruction, and native SRT/SPM editing are not supported. All outputs require real-asset and engine validation.

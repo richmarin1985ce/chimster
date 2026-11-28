@@ -68,3 +68,27 @@ class QuestStudioEditTests(unittest.TestCase):
             p.write_bytes(bytes(hdr)+rec(b"QUST",sub(b"FULL",b"Old\0"),0x800))
             s=Session(p,"skyrim")
             self.assertEqual(s.fields(s.report["records"][0]["key"]),[])
+
+    def test_generated_stage_objective_and_condition_transaction(self):
+        from chimster.quest_studio_edit import Session,parts_at
+        from chimster.fnv_quest import export
+        with TemporaryDirectory() as d:
+            p=Path(d)/"Quest.esp"
+            export({"schema":1,"id":"Quest","title":"Quest","stages":[{"index":0,"log":"Start"},{"index":20,"log":"End","conditions":[{"stage":0,"done":True}]}],"objectives":[{"index":20,"text":"Finish"}],"topics":[{"id":"Talk","prompt":"Talk","responses":[{"text":"Hello","conditions":[{"stage":0,"done":True}]}]}]},p)
+            raw=p.read_bytes();s=Session(p,"newvegas");q=next(r for r in s.report["records"] if r["signature"]=="QUST");key=q["key"]
+            s.add_stage(key,10,"Middle","normal",s.report["sha256"])
+            self.assertEqual(s.row(key)["stages"],[0,10,20])
+            s.add_objective(key,10,"Continue",s.report["sha256"])
+            parts=parts_at(s.game,s.history.data,s.row(key)["path"])
+            self.assertEqual([int.from_bytes(v,"little") for t,v in parts if t==b"QOBJ"],[10,20])
+            info=next(r for r in s.report["records"] if r["signature"]=="INFO")
+            field=next(x for x in s.fields(info["key"]) if x["kind"]=="condition")
+            old=s.report["sha256"]
+            s.edit(info["key"],field["field"],{"expected":False,"stage":10},old)
+            self.assertEqual(next(x for x in s.fields(info["key"]) if x["kind"]=="condition")["value"],{"expected":False,"stage":10})
+            snapshot=s.history.data
+            with self.assertRaises(ValueError):s.edit(info["key"],field["field"],{"expected":True,"stage":99},s.report["sha256"])
+            with self.assertRaises(ValueError):s.add_stage(key,10,"Duplicate","normal",s.report["sha256"])
+            self.assertEqual(s.history.data,snapshot)
+            s.undo();s.undo();s.undo();self.assertEqual(s.history.data,raw)
+            self.assertEqual(p.read_bytes(),raw)

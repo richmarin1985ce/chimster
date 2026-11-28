@@ -110,3 +110,29 @@ class SpeedTreeTests(unittest.TestCase):
         edited=relink(raw,{"1":"Leaf.dds","2":"LongerNormal.dds"})
         self.assertEqual([r["value"] for r in inspect_source(edited)["textures"]],["bark.dds","Leaf.dds","LongerNormal.dds"])
         self.assertIn(b"LongerNormal.dds\0",edited)
+
+    def test_embedded_leaf_mesh_interchange(self):
+        from chimster.speedtree_mesh import encode_mesh,read_meshes,replace_mesh,export_obj
+        def vertex(x,y):
+            return {"71006":[x,y,0],"71007":[0,0,1],"71008":[1,0,0],"71009":[0,1,0],"71010":[x,y]}
+        mesh={"name":"Leaf","vertices":[vertex(0,0),vertex(1,0),vertex(0,1)],"indices":[0,1,2]}
+        other={**mesh,"name":"Other"}
+        prefix=fixture()+tag(71000)+tag(71001,struct.pack("<I",2))
+        tail=tag(71015)+tag(74000)+tag(74002,struct.pack("<f",.5))+tag(74001)
+        raw=prefix+encode_mesh(mesh)+encode_mesh(other)+tail
+        rows=read_meshes(raw)
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[0]["indices"],[0,1,2])
+        larger={"name":"Replacement","vertices":[*mesh["vertices"],vertex(1,1)],"indices":[0,1,2,1,3,2]}
+        edited=replace_mesh(raw,0,larger)
+        result=read_meshes(edited)
+        self.assertEqual(result[0]["indices"],larger["indices"])
+        self.assertEqual(result[1]["name"],"Other")
+        self.assertEqual(edited,prefix+encode_mesh(larger)+encode_mesh(other)+tail)
+        with self.assertRaises(ValueError):replace_mesh(raw,0,{**mesh,"indices":[0,1,99]})
+        with self.assertRaises(ValueError):read_meshes(raw[:-1])
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"leaf.obj"
+            report=export_obj(edited,0,path)
+            self.assertEqual(report["triangles"],2)
+            self.assertIn("f 2/2 4/4 3/3",path.read_text())

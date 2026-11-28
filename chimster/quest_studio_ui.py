@@ -75,10 +75,26 @@ def mount(parent,game,open_script):
         if row is None or i<0:return
         spec=selected_fields[i]
         prompt="normal, complete or fail" if spec["kind"]=="outcome" else spec["label"]
-        value=simpledialog.askstring("Edit native field",prompt,initialvalue=spec["value"],parent=parent)
+        value=simpledialog.askstring("Edit native field",prompt,initialvalue=json.dumps(spec["value"]) if spec["kind"]=="condition" else spec["value"],parent=parent)
         if value is None:return
         try:update_report(state["session"].edit(row["key"],spec["field"],value,state["report"]["sha256"]))
         except (ValueError,OSError,UnicodeError) as exc:messagebox.showerror("Quest edit",str(exc),parent=parent)
+    def add_section(kind):
+        row=selected()
+        if row is None:return
+        n=simpledialog.askinteger("New "+kind,"Native number",minvalue=0,maxvalue=255 if kind=="stage" else 2147483647,parent=parent)
+        if n is None:return
+        content=simpledialog.askstring("New "+kind,"Log text" if kind=="stage" else "Objective text",parent=parent)
+        if content is None:return
+        try:
+            session=state["session"];rev=state["report"]["sha256"]
+            if kind=="stage":
+                outcome=simpledialog.askstring("Stage outcome","normal, complete or fail",initialvalue="normal",parent=parent)
+                if outcome is None:return
+                report=session.add_stage(row["key"],n,content,outcome,rev)
+            else:report=session.add_objective(row["key"],n,content,rev)
+            update_report(report)
+        except (ValueError,OSError,UnicodeError) as exc:messagebox.showerror("Native quest section",str(exc),parent=parent)
     def history(action):
         if not state["session"]:return
         try:update_report(getattr(state["session"],action)())
@@ -90,7 +106,7 @@ def mount(parent,game,open_script):
             try:label.set("Staged plugin: "+state["session"].export(folder))
             except (OSError,ValueError) as exc:messagebox.showerror("Quest export",str(exc),parent=parent)
     actions=ttk.Frame(parent);actions.pack(fill="x")
-    for name,fn in (("Edit field",edit_field),("Undo",lambda:history("undo")),("Redo",lambda:history("redo")),("Export staged plugin",export)):
+    for name,fn in (("Edit field",edit_field),("Add stage",lambda:add_section("stage")),("Add objective",lambda:add_section("objective")),("Undo",lambda:history("undo")),("Redo",lambda:history("redo")),("Export staged plugin",export)):
         ttk.Button(actions,text=name,command=fn).pack(side="left")
     ttk.Button(bar,text="Open plugin",command=open_plugin).pack(side="left")
     ttk.Button(bar,text="Related record",command=related).pack(side="left")
