@@ -139,6 +139,7 @@ class Session:
             for v in sorted(ids & other):
                 mapping[v]=len(m.vertices)
                 m.vertices.append(m.vertices[v]);m.uv.append(m.uv[v])
+                if m.colors:m.colors.append(m.colors[v])
             m.faces=[(tuple(mapping.get(v,v) for v in t),mat) if i in selection else (t,mat)
                      for i,(t,mat) in enumerate(m.faces)]
             ids={mapping.get(v,v) for v in ids}
