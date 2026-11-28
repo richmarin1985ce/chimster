@@ -14,8 +14,9 @@ class Production:
         self.recovery=recovery
         self.enabled=enabled
         self.pending=None
+        self.audio_tools={}
 
-    def preview(self,operation,id,output_id,revision,master_ids=(),aux_id=None):
+    def preview(self,operation,id,output_id,revision,master_ids=(),aux_id=None,edits_json=None):
         self.pending=None
         identifier(output_id)
         m=self.project.read()
@@ -30,8 +31,9 @@ class Production:
             a=m["artifacts"][identifier(key)]
             if a["size"]>limit or (kind and a["kind"]!=kind):raise ValueError("invalid input artifact")
             return a,self.project._object(a)
+        if edits_json is not None and operation!="mesh-model":raise ValueError("unexpected modeling edits")
         if operation!="native-build" and master_ids:raise ValueError("unexpected masters")
-        if operation not in ("fuz","texture-material") and aux_id is not None:raise ValueError("unexpected auxiliary input")
+        if operation not in ("fuz","texture-material","lip-preview","native-lip") and aux_id is not None:raise ValueError("unexpected auxiliary input")
         with tempfile.TemporaryDirectory(prefix="chimster-production-") as d:
             root=Path(d)
             name="generated-"+output_id
@@ -84,6 +86,46 @@ class Production:
                 target=root/(name+".ttf")
                 summary=create(spec["family"],glyphs,target)
                 outputs.append((output_id,"other",target.name,target.read_bytes()))
+            elif operation in ("audio-normalize","audio-decode","audio-encode","lip-preview","native-lip"):
+                from .mcp_audio import normalize_pcm,lip_preview
+                from .audio import wav_info,xwma_info,convert
+                a,p=source(id,"audio",8*1024*1024)
+                ext=Path(a["filename"]).suffix.lower()
+                if operation=="audio-normalize":
+                    if ext!=".wav":raise ValueError("PCM WAV required")
+                    raw=normalize_pcm(p.read_bytes())
+                    outputs.append((output_id,"audio",name+".wav",raw))
+                    summary=wav_info(raw)
+                else:
+                    expected=".xwm" if operation=="audio-decode" else ".wav"
+                    if ext!=expected or operation not in self.audio_tools:raise ValueError("unsupported input or host backend unavailable")
+                    src=root/("input"+ext);src.write_bytes(p.read_bytes())
+                    if operation=="native-lip":
+                        from .audio import native_lip
+                        game={"skyrim":"Skyrim","skyrimse":"Skyrim","fallout4":"Fallout4"}.get(m["game"])
+                        if not game or aux_id is None:raise ValueError("supported game and transcript required")
+                        _,q=source(aux_id,limit=16384)
+                        transcript=q.read_text(encoding="utf-8")
+                        tool,fonix=self.audio_tools[operation]
+                        target=root/(name+".lip")
+                        native_lip(src,target,tool,Path(fonix),game,transcript)
+                        summary={"format":"backend-generated native LIP","game":game,"requires_game_testing":True}
+                        kind="audio"
+                    elif operation=="lip-preview":
+                        transcript=None
+                        if aux_id is not None:
+                            _,q=source(aux_id,limit=16384)
+                            transcript=q.read_text(encoding="utf-8")
+                        target=root/(name+".cues.json")
+                        lip_preview(src,target,self.audio_tools[operation],transcript)
+                        summary={"format":"Rhubarb mouth cues","native_lip":False}
+                        kind="other"
+                    else:
+                        target=root/(name+(".xwm" if operation=="audio-encode" else ".wav"))
+                        convert(src,target,self.audio_tools[operation],operation.split("-")[1])
+                        summary=(xwma_info if operation=="audio-encode" else wav_info)(target.read_bytes())
+                        kind="audio"
+                    outputs.append((output_id,kind,target.name,target.read_bytes()))
             elif operation=="fuz":
                 from .audio import pack_fuz,xwma_info
                 a,p=source(id,"audio")
@@ -112,6 +154,19 @@ class Production:
                         key=output_id+"."+suffix+"."+ext
                         new_key(key)
                         outputs.append((key,"texture",name+"_"+suffix+"."+ext,(target/("material_"+suffix+"."+ext)).read_bytes()))
+            elif operation=="mesh-model":
+                from .scene import load_obj
+                from .asset_forge import Session
+                from .mcp_modeling import apply_edits
+                a,p=source(id,"mesh",8*1024*1024)
+                if Path(a["filename"]).suffix.lower()!=".obj" or not isinstance(edits_json,str) or len(edits_json)>65536:
+                    raise ValueError("OBJ and bounded modeling edits required")
+                session=Session(load_obj(p));before=session.report()
+                count=apply_edits(session,edits_json)
+                target=root/(name+".obj");session.export_obj(target)
+                Session(load_obj(target))
+                outputs.append((output_id,"mesh",target.name,target.read_bytes()))
+                summary={"before":before,"after":session.report(),"edits":count,"native_export":False}
             elif operation=="scene-render":
                 from .scene import Scene,Camera,transformed
                 from .gpu_viewport import Renderer,Settings

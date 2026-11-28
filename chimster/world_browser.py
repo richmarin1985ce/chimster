@@ -76,6 +76,9 @@ def read_plugin(path, profile="new-vegas"):
                 row["editor_id"] = text_field(fields.get(b"EDID"))
                 if sig not in KINDS and b"MODL" in fields:
                     row["model"] = text_field(fields[b"MODL"])
+                if sig=="TREE" and profile in ("oblivion","fallout3","new-vegas"):
+                    from .speedtree import tree_fields
+                    row["speedtree"]=tree_fields(fields)
                 if sig in KINDS and (profile in ("oblivion","fallout3","new-vegas") or not localized):
                     row["name"] = text_field(fields.get(b"FULL"))
                 if sig == "REGN" and profile=="new-vegas":
@@ -103,8 +106,10 @@ def read_plugin(path, profile="new-vegas"):
                         row["grid"] = struct.unpack_from("<2i", grid)
                     data = fields.get(b"DATA", b"")
                     row["interior"] = bool(data and data[0] & 1)
-                if profile in ("new-vegas","fallout3"):
-                    if sig=="LTEX" and len(fields.get(b"TNAM",b""))==4:
+                if profile in ("oblivion","new-vegas","fallout3","skyrim","skyrim-se","fallout4"):
+                    if sig=="LTEX" and profile=="oblivion":
+                        row["land_texture"]=text_field(fields.get(b"ICON",b""))
+                    elif sig=="LTEX" and len(fields.get(b"TNAM",b""))==4:
                         tx=slots.decode(struct.unpack("<I",fields[b"TNAM"])[0])
                         if tx:row["texture_set"]=(tx.origin,tx.local)
                     elif sig=="TXST":
@@ -113,8 +118,9 @@ def read_plugin(path, profile="new-vegas"):
                         from .world_lod_materials import landscape
                         try:row["land_materials"]=landscape(parts,slots)
                         except ValueError as exc:row["land_material_error"]=str(exc)
-                if sig == "LAND" and b"VHGT" in fields and profile in ("oblivion","fallout3","new-vegas","skyrim","skyrim-se"):
-                    row["height_raw"] = fields[b"VHGT"]
+                if sig == "LAND" and b"VHGT" in fields and profile in ("oblivion","fallout3","new-vegas","skyrim","skyrim-se","fallout4"):
+                    if len(fields[b"VHGT"])==1096:row["height_raw"] = fields[b"VHGT"]
+                    else:row["land_height_error"]="Unsupported VHGT length"
                 if sig in PLACED:
                     row["enable_parent"]=b"XESP" in fields
                     row["transform_only_layout"] = [tag for tag,_ in parts] in ([b"NAME",b"DATA"],[b"NAME",b"XSCL",b"DATA"])

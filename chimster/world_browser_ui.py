@@ -650,6 +650,11 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
             previous=None
             if messagebox.askyesno("Incremental LOD","Reuse unchanged tiles from an earlier LOD package?",parent=parent):
                 previous=filedialog.askdirectory(title="Choose previous LOD package") or None
+            if index.profile=="oblivion":
+                from .world_lod_oblivion import export as export_oblivion
+                show(export_oblivion(index,world,out,assets=assets))
+                status.set("Oblivion native terrain candidates exported; runtime verification pending.")
+                return
             show(export(index,world,out,assets=assets,previous=previous))
             status.set("Built-in native LOD candidates exported. Runtime verification pending.")
         except (ValueError,OSError,TypeError,KeyError) as exc:messagebox.showerror("Built-in LOD",str(exc),parent=parent)
@@ -680,7 +685,10 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
             previous=None
             if messagebox.askyesno("Incremental object LOD","Reuse unchanged tiles from a previous package?",parent=parent):
                 previous=filedialog.askdirectory(title="Select previous object LOD package") or None
-            show(export(index,world,out,Assets(root,archives),previous=previous))
+            if index.profile=="oblivion":
+                from .world_lod_oblivion_objects import export as export_oblivion_objects
+                show(export_oblivion_objects(index,world,out,Assets(root,archives)))
+            else:show(export(index,world,out,Assets(root,archives),previous=previous))
             status.set("Built-in native object LOD candidates exported; review unsupported models and materials.")
         except (ValueError,OSError,TypeError,KeyError) as exc:messagebox.showerror("Object LOD",str(exc),parent=parent)
     ttk.Button(nav,text="Build object LOD",command=object_lod).pack(side="left")
@@ -703,13 +711,69 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
             status.set("Native vegetation billboard candidate exported; tree tile format pending.")
         except (ValueError,OSError,TypeError) as exc:messagebox.showerror("Vegetation LOD",str(exc),parent=parent)
     ttk.Button(nav,text="Vegetation LOD",command=vegetation_lod).pack(side="left")
+    def source_vegetation():
+        index=state["index"]
+        if index is None:return
+        model=simpledialog.askstring("Source foliage","Relative game mesh path (NIF)",parent=parent)
+        if not model:return
+        name=simpledialog.askstring("Source foliage","New asset name",initialvalue="Vegetation",parent=parent)
+        if not name:return
+        folder=filedialog.askdirectory(title="Choose output parent directory")
+        if not folder:return
+        try:
+            import re
+            from .world_lod_object_builtin import Assets
+            from .world_lod_vegetation import build_source
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name):raise ValueError("Invalid asset name")
+            loose=state.get("loose");root=loose.root if loose else None;archives=state.get("archives",())
+            if root is None and not archives:
+                root=filedialog.askdirectory(title="Select source game Data directory") or None
+                if root is None:return
+            show(build_source(index.profile,model,Assets(root,archives),Path(folder)/("source_foliage_"+name),name))
+            status.set("Source-textured vegetation candidate exported; runtime verification pending.")
+        except (ValueError,OSError,TypeError,KeyError) as exc:messagebox.showerror("Source foliage",str(exc),parent=parent)
+    ttk.Button(nav,text="Bake source foliage",command=source_vegetation).pack(side="left")
+    def speedtree_project():
+        import json
+        from .speedtree_project import import_file,export_project,read_bounded
+        action=messagebox.askyesnocancel("SpeedTree project","Import SPT into an editable project? Choose No to export an existing project.",parent=parent)
+        if action is None:return
+        try:
+            if action:
+                src=filedialog.askopenfilename(title="Import SpeedTree",filetypes=[("SpeedTree SPT","*.spt")])
+                if not src:return
+                folder=filedialog.askdirectory(title="Choose project parent directory")
+                if not folder:return
+                project=Path(folder)/(Path(src).stem+"_spt_project")
+                show(import_file(src,project))
+                status.set("SPT project imported: "+str(project))
+            else:
+                project=filedialog.askdirectory(title="Select SPT project")
+                if not project:return
+                dest=filedialog.asksaveasfilename(title="Export native SPT",defaultextension=".spt",filetypes=[("SpeedTree SPT","*.spt")])
+                if not dest:return
+                show(export_project(project,dest))
+                status.set("Native SPT exported without external tools.")
+        except (ValueError,OSError,TypeError,UnicodeError) as exc:messagebox.showerror("SpeedTree project",str(exc),parent=parent)
+    ttk.Button(nav,text="SPT import/export",command=speedtree_project).pack(side="left")
     def tree_tiles():
         index=state["index"];world=state["world"]
         if index is None or world is None:return
         if index.profile not in ("skyrim","skyrim-se"):
             messagebox.showinfo("Tree LOD","New Vegas and Fallout 3 use the object LOD builder for supported vegetation assets.",parent=parent);return
-        specfile=filedialog.askopenfilename(title="Select tree billboard specification JSON",filetypes=[("JSON","*.json")])
-        if not specfile:return
+        automatic=messagebox.askyesno("Tree LOD","Automatically bake supported TREE models? Choose No to supply a billboard catalog.",parent=parent)
+        specfile=None;spec=None
+        if automatic:
+            origin=simpledialog.askstring("Tree LOD","Southwest X,Y from the world LODSettings (cell coordinates)",parent=parent)
+            if not origin:return
+            try:
+                coords=tuple(int(v.strip()) for v in origin.split(","))
+                if len(coords)!=2:raise ValueError("Expected X,Y")
+                spec={"southwest":coords,"auto_bake":True}
+            except ValueError as exc:messagebox.showerror("Tree LOD",str(exc),parent=parent);return
+        else:
+            specfile=filedialog.askopenfilename(title="Select tree billboard specification JSON",filetypes=[("JSON","*.json")])
+            if not specfile:return
         folder=filedialog.askdirectory(title="Choose parent directory for tree LOD package")
         if not folder:return
         try:
@@ -721,7 +785,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
             if root is None and not archives:
                 root=filedialog.askdirectory(title="Select game Data for tree textures") or None
                 if root is None:return
-            spec=json.loads(Path(specfile).read_text(encoding="utf-8"))
+            if specfile:spec=json.loads(Path(specfile).read_text(encoding="utf-8"))
             out=Path(folder)/("tree_lod_"+world.origin.replace(".","_")+"_"+format(world.local,"06x"))
             show(export(index,world,out,spec,Assets(root,archives)))
             status.set("Built-in Skyrim tree LOD candidates exported; runtime validation pending.")
