@@ -84,11 +84,17 @@ def remap_fields(signature, parts, source, destination):
 
 class Graph:
     def __init__(self, records):
-        self.records=dict(records);self.incoming=defaultdict(list);self.issues=[];self.opaque=set();self.indexed=set()
+        self.records=dict(records);self.incoming=defaultdict(list);self.issues=[];self.opaque=set();self.indexed=set();self.invalid={}
     def add(self, owner, signature, parts, slots):
         from .schema_reference import inspect
         parts=list(parts)
-        extracted,opaque=inspect(signature,parts,slots)
+        # Malformed references must fail closed rather than crash deletion review.
+        error=None
+        try:
+            extracted,opaque=inspect(signature,parts,slots)
+        except (ValueError,UnicodeError,struct.error) as exc:
+            extracted,opaque=(),()
+            error=str(exc)
         # Replacing an override must not retain stale diagnostics or edges.
         for target in list(self.incoming):
             self.incoming[target]=[edge for edge in self.incoming[target] if edge[0]!=owner]
@@ -96,7 +102,9 @@ class Graph:
         self.issues=[issue for issue in self.issues if issue[0]!=owner]
         self.indexed.add(owner)
         self.opaque.discard(owner)
-        if opaque:self.opaque.add(owner)
+        self.invalid.pop(owner,None)
+        if error is not None:self.invalid[owner]=error
+        if opaque or error is not None:self.opaque.add(owner)
         edges=[]
         for edge in extracted:
             edges.append((edge.field,edge.target,edge.expected_types or None))
@@ -108,8 +116,9 @@ class Graph:
             elif kinds is not None and row["signature"] not in kinds:
                 self.issues.append((owner,i,target,"wrong-type"))
     def deletion_review(self, identity):
-        unindexed=sorted(set(self.records)-self.indexed)
+        unindexed=set(self.records)-self.indexed
         return {"incoming":list(self.incoming.get(identity,())),
                 "opaque_records":sorted(self.opaque),
-                "unindexed_records":unindexed,
+                "unindexed_records":sorted(unindexed),
+                "invalid_records":sorted(self.invalid),
                 "safe":identity in self.records and not self.records[identity].get("flags",0)&0x20 and not self.incoming.get(identity) and not self.opaque and not unindexed}

@@ -241,3 +241,126 @@ class BuiltinLODTests(unittest.TestCase):
         colored=5|(2<<8)|(3<<16)|(4<<24)|(0x2b<<44)
         self.assertEqual(read_packed_vertices(Reader(raw+bytes([255])*4),colored,1,130).vertices,mesh.vertices)
         with self.assertRaises(ValueError):read_packed_vertices(Reader(raw+bytes([128,255,255,255])),colored,1,130)
+
+    def test_oblivion_generated_far_mesh_and_placements(self):
+        from chimster.oblivion_lod_nif import encode,read_static,inspect
+        from chimster.world_lod_oblivion_objects import export,decode_cell
+        from chimster.record_graph import Identity
+        from types import SimpleNamespace
+        mesh=terrain_grid([[0.,1.],[2.,3.]])
+        raw=encode(mesh,"textures/stone.dds")
+        decoded,diffuse,cutout=read_static(raw)
+        self.assertEqual(decoded.vertices,mesh.vertices)
+        self.assertEqual(diffuse,"textures/stone.dds")
+        self.assertFalse(cutout)
+        world,cell,base,placed=(Identity("world.esp",i) for i in range(0x800,0x804))
+        browser=SimpleNamespace(profile="oblivion",worlds={world:{"editor_id":"Demo"}},
+            source_paths=[Path("Oblivion.esm"),Path("World.esp")],
+            active={cell:{"key":cell,"signature":"CELL","world":world},
+                    base:{"key":base,"signature":"STAT","flags":0x8000,"model":"Architecture/Tower.nif"},
+                    placed:{"key":placed,"signature":"REFR","flags":0,"cell":cell,"base":base,
+                            "position":(0.,0.,0.),"rotation":(0.,0.,0.)}})
+        class Assets:
+            def get(self,path):
+                if path.casefold().endswith("_far.nif"):raise FileNotFoundError(path)
+                return raw
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)/"lod"
+            result=export(browser,world,out,Assets())
+            self.assertEqual(len(result["generated_far_meshes"]),1)
+            far=out/"meshes/Architecture/Tower_far.nif"
+            self.assertEqual(inspect(far.read_bytes())["triangles"],2)
+            self.assertIn(0x01000802,decode_cell((out/"DistantLOD/Demo_0_0.lod").read_bytes()))
+            self.assertFalse(result["runtime_verified"])
+
+    def test_oblivion_multimaterial_and_color_roundtrip(self):
+        from chimster.oblivion_lod_nif import encode_groups,read_static_groups,inspect,DEFAULT_MATERIAL
+        a=terrain_grid([[0.,1.],[2.,3.]])
+        b=terrain_grid([[2.,3.],[4.,5.]])
+        a.colors=[(1.,.5,.25,1.)]*len(a.vertices)
+        tint=(.5,.75,1.)+DEFAULT_MATERIAL[3:]
+        raw=encode_groups([(a,"textures/a.dds",False,tint),(b,"textures/b.dds",True,DEFAULT_MATERIAL)])
+        groups=read_static_groups(raw)
+        self.assertEqual(len(groups),2)
+        self.assertEqual(groups[0][0].colors,a.colors)
+        self.assertEqual(groups[0][3],tint)
+        self.assertEqual(groups[1][2],True)
+        report=inspect(raw)
+        self.assertEqual(report["triangles"],4)
+        self.assertEqual(report["colored_vertices"],4)
+        self.assertEqual(report["material_groups"],2)
+        with self.assertRaises(ValueError):read_static_groups(raw[:-1])
+
+    def test_cross_profile_vertex_color_preservation(self):
+        from chimster.fnv_lod_nif import encode_groups as classic_encode,read_static_groups as classic_read
+        from chimster.modern_lod_codec import encode_groups as modern_encode,read_static_groups as modern_read,inspect
+        from chimster.lod_assets import simplify
+        mesh=terrain_grid([[0.,1.],[2.,3.]])
+        mesh.colors=[(1.,0.,0.,1.),(0.,1.,0.,1.),(0.,0.,1.,1.),(1.,1.,1.,1.)]
+        group=(mesh,"textures/a.dds","textures/a_n.dds",False)
+        raw=classic_encode([group],"companion")
+        decoded=classic_read(raw,include_cutout=True)[0][0]
+        self.assertEqual(decoded.colors,mesh.colors)
+        for profile in ("skyrim","skyrim-se","fallout4"):
+            raw=modern_encode([group],profile,"companion")
+            self.assertEqual(inspect(raw,profile)["triangles"],2)
+            decoded=modern_read(raw,profile)[0][0]
+            self.assertEqual(decoded.colors,mesh.colors)
+        result=simplify(mesh,.01)
+        self.assertEqual(set(result.colors),set(mesh.colors))
+
+    def test_paired_atlas_keeps_vertex_colors(self):
+        from chimster.world_lod_atlas import build
+        from chimster.lod_assets import dds_rgba
+        a=terrain_grid([[0.,0.],[0.,0.]])
+        b=terrain_grid([[0.,0.],[0.,0.]])
+        b.colors=[(1.,0.,0.,1.)]*len(b.vertices)
+        class Assets:
+            def get(self,path):return dds_rgba(4,4,bytes((128,128,255,255))*16)
+        result,remaining,issues=build([(a,"textures/a.dds","textures/a_n.dds"),(b,"textures/b.dds","textures/b_n.dds")],Assets(),size=32,maximum=256)
+        self.assertEqual(result["mesh"].colors,[(1.,)*4]*len(a.vertices)+b.colors)
+        self.assertFalse(remaining)
+
+    def test_source_foliage_alpha_depth_and_tint(self):
+        from chimster.flora import Mesh
+        from chimster.lod_foliage_bake import bake,atlas_billboard
+        from chimster.lod_assets import dds_rgba
+        def quad(y):
+            m=Mesh()
+            m.add([(-1,y,0),(1,y,0),(1,y,2),(-1,y,2)],[(0,0),(1,0),(1,1),(0,1)],[(0,1,2),(0,2,3)],"leaf")
+            return m
+        rear=quad(0);front=quad(1)
+        front.colors=[(.5,1.,1.,1.)]*4
+        front.lod_alpha_threshold=128
+        class Assets:
+            def get(self,path):
+                if path=="textures/bark.dds":rgba=bytes((20,40,80,255))*4
+                else:rgba=bytes((200,100,50,255,200,100,50,0))*2
+                return dds_rgba(2,2,rgba)
+        groups=[(rear,"textures/bark.dds","textures/bark_n.dds",False),(front,"textures/leaf.dds","textures/leaf_n.dds",True)]
+        image,normals,info=bake(groups,Assets(),32)
+        colors=set(zip(image[::4],image[1::4],image[2::4],image[3::4]))
+        self.assertIn((20,40,80,255),colors)
+        self.assertIn((100,100,50,255),colors)
+        self.assertIn((0,0,0,0),colors)
+        self.assertEqual(len(normals),32*32*4)
+        proxy,rgba,normal,side,layout,hashes=atlas_billboard(groups,Assets(),1,32)
+        self.assertEqual(len(proxy.faces),4)
+        self.assertEqual(len(rgba),side*side*4)
+        self.assertEqual(len(normal),len(rgba))
+        self.assertEqual(len(hashes),2)
+
+    def test_native_shader_constants_and_threshold(self):
+        from chimster.modern_lod_codec import encode_groups,read_static_groups,default_tail
+        from chimster.fnv_lod_nif import pack,encode_groups as classic_encode,read_static_groups as classic_read
+        mesh=terrain_grid([[0.,1.],[2.,3.]])
+        mesh.lod_alpha_threshold=80
+        for profile,stream in (("skyrim",83),("skyrim-se",100),("fallout4",130)):
+            tail=pack("4f",.25,.5,.75,1)+default_tail(stream)[16:]
+            mesh.lod_shader=(stream,0x00400001,16,tail.hex(),80)
+            raw=encode_groups([(mesh,"textures/a.dds","textures/a_n.dds",True)],profile,"companion")
+            decoded=read_static_groups(raw,profile)[0][0]
+            self.assertEqual(decoded.lod_alpha_threshold,80)
+            self.assertEqual(decoded.lod_shader[3],tail.hex())
+        raw=classic_encode([(mesh,"textures/a.dds","textures/a_n.dds",True)],"companion")
+        self.assertEqual(classic_read(raw,include_cutout=True)[0][0].lod_alpha_threshold,80)

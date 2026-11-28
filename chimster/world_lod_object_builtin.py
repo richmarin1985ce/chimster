@@ -28,9 +28,12 @@ class Assets:
         if self.root is None and not self.layers:raise ValueError("Select source game assets")
     def get(self,model):
         name=model.replace("\\","/")
-        if not name.lower().startswith(("meshes/","textures/")):name="meshes/"+name
+        if name.lower().endswith(".spt"):
+            from .speedtree import model_path
+            name=model_path(name)
+        elif not name.lower().startswith(("meshes/","textures/","trees/billboards/")):name="meshes/"+name
         pieces=name.split("/")
-        if any(not p or p in (".","..") or ":" in p or "\0" in p for p in pieces) or not name.lower().endswith((".nif",".dds")):raise ValueError("Unsafe asset path")
+        if any(not p or p in (".","..") or ":" in p or "\0" in p for p in pieces) or not name.lower().endswith((".nif",".dds",".spt")):raise ValueError("Unsafe asset path")
         key=normalize(name)
         if self.root is not None:
             path=self.root
@@ -89,11 +92,25 @@ def export(browser,world,output,assets,limit=512,previous=None,atlas=True):
         if manifest.get("world")!=name:raise ValueError("Previous object package belongs to another world")
         prior={tuple(t["grid"]):t for t in manifest["tiles"]}
     output=Path(output);output.mkdir(exist_ok=False)
-    report={"world":name,"profile":browser.profile,"external_tools":False,"native_runtime_assets":False,"companions":[],"tiles":[],"skipped":[],"atlas_issues":[],"reused_tiles":0,"rebuilt_tiles":0}
+    report={"world":name,"profile":browser.profile,"external_tools":False,"native_runtime_assets":False,"companions":[],"tiles":[],"skipped":[],"atlas_issues":[],"speedtree":[],"reused_tiles":0,"rebuilt_tiles":0}
     cache={};tiles=defaultdict(dict)
     try:
         for ref,base in sorted(refs,key=lambda p:p[0]["key"]):
             model=base["model"];key=model.replace("\\","/").casefold()
+            if not modern and base["signature"]=="TREE" and key.endswith(".spt"):
+                key=("speedtree",label(base["key"]))
+                if key not in cache:
+                    try:
+                        from .speedtree_lod import prepare,write_textures
+                        dimensions=base.get("speedtree",{}).get("billboard_dimensions")
+                        if dimensions is None:raise ValueError("Missing TREE BNAM dimensions")
+                        group,files,info=prepare(assets,model,dimensions)
+                        info["base"]=label(base["key"])
+                        info["files"]=write_textures(output,files)
+                        report["speedtree"].append(info)
+                        cache[key]=[group]
+                    except (ValueError,OSError,TypeError,UnicodeError) as exc:
+                        cache[key]=str(exc)[:200]
             if key not in cache:
                 try:
                     path=sibling(model)
@@ -131,15 +148,20 @@ def export(browser,world,output,assets,limit=512,previous=None,atlas=True):
             x,y=floor(px/16384)*4,floor(py/16384)*4
             groups=tiles[x,y]
             for mesh,d,n,cut in value:
-                combined=groups.setdefault((d,n,cut),Mesh())
+                metadata=getattr(mesh,"lod_shader",());threshold=getattr(mesh,"lod_alpha_threshold",128)
+                combined=groups.setdefault((d,n,cut,metadata,threshold),Mesh())
+                combined.lod_shader=metadata;combined.lod_alpha_threshold=threshold
                 if len(combined.vertices)+len(mesh.vertices)>65535 or len(combined.faces)+len(mesh.faces)>65535:
                     report["skipped"].append({"reference":label(ref["key"]),"reason":"16-bit group budget","material":d});continue
                 offset=len(combined.vertices);c,s=cos(yaw),sin(yaw)
                 combined.vertices.extend((px-x*4096+scale*(c*a-s*b),py-y*4096+scale*(s*a+c*b),pz+scale*z) for a,b,z in mesh.vertices)
+                if mesh.colors or combined.colors:
+                    if not combined.colors:combined.colors=[(1.,)*4]*offset
+                    combined.colors.extend(mesh.colors or [(1.,)*4]*len(mesh.vertices))
                 combined.uv.extend(mesh.uv)
                 combined.faces.extend((tuple(i+offset for i in f),"lod") for f,_ in mesh.faces)
         for (x,y),groups in sorted(tiles.items()):
-            active=[(m,*paths) for paths,m in sorted(groups.items()) if m.faces]
+            active=[(m,*paths[:3]) for paths,m in sorted(groups.items()) if m.faces]
             if not active:continue
             path=f"meshes/landscape/lod/{name}/blocks/{name}.level4.x{x}.y{y}.nif"
             stem=f"textures/landscape/lod/{name}/blocks/{name}.level4.x{x}.y{y}"
@@ -161,7 +183,7 @@ def export(browser,world,output,assets,limit=512,previous=None,atlas=True):
                 for p in sorted({p for _,d,n,cut in active if not cut for p in (d,n)}):
                     try:source.get(p)
                     except (ValueError,OSError):source.hashes[p]="unavailable"
-            digest=sha256(json.dumps(["object-lod-v5",browser.profile,name,x,y,atlas,[(m.vertices,m.uv,m.faces,d,n,cut) for m,d,n,cut in active],sorted(source.hashes.items())],separators=(",",":"),allow_nan=False).encode()).hexdigest()
+            digest=sha256(json.dumps(["object-lod-v8",browser.profile,name,x,y,atlas,[(m.vertices,m.uv,m.faces,m.colors,d,n,cut,getattr(m,"lod_shader",()),getattr(m,"lod_alpha_threshold",128)) for m,d,n,cut in active],sorted(source.hashes.items())],separators=(",",":"),allow_nan=False).encode()).hexdigest()
             cached=prior.get((x,y),{})
             files=cached.get("files",{})
             if (cached.get("input_sha256")==digest and set(files) in ({path},{path,*texpaths})
@@ -173,8 +195,8 @@ def export(browser,world,output,assets,limit=512,previous=None,atlas=True):
             if atlas:
                 from .world_lod_atlas import build
                 from .textures import mip_dds
-                opaque=[(m,d,n) for m,d,n,cut in active if not cut]
-                foliage=[g for g in active if g[3]]
+                opaque=[(m,d,n) for m,d,n,cut in active if not cut and not getattr(m,"lod_shader",())]
+                foliage=[g for g in active if g[3] or getattr(g[0],"lod_shader",())]
                 result,remaining,issues=build(opaque,source) if opaque else (None,[],[])
                 report["atlas_issues"].extend({"grid":[x,y],**issue} for issue in issues)
                 if result:

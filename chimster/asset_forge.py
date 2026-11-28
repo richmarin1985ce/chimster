@@ -126,11 +126,27 @@ class Session:
         ids=set(indices);self.selection_vertices("face",ids)
         self.commit(planar_uv(self.mesh,ids,plane),deepcopy(self.materials))
     def transform_uv(self,mode,indices,scale,offset):
-        ids=self.selection_vertices(mode,indices)
+        selection=set(indices)
+        ids=self.selection_vertices(mode,selection)
         if len(scale)!=2 or len(offset)!=2 or not all(isfinite(v) for v in (*scale,*offset)) or 0 in scale:
             raise ValueError("Invalid UV transform")
         m=deepcopy(self.mesh)
-        for i in ids:m.uv[i]=tuple(m.uv[i][k]*scale[k]+offset[k] for k in range(2))
+        # Face edits isolate selected corners from unselected faces.
+        # Vertex/edge edits intentionally operate on shared vertices.
+        if mode=="face":
+            other={v for i,(t,_) in enumerate(m.faces) if i not in selection for v in t}
+            mapping={}
+            for v in sorted(ids & other):
+                mapping[v]=len(m.vertices)
+                m.vertices.append(m.vertices[v]);m.uv.append(m.uv[v])
+                if m.colors:m.colors.append(m.colors[v])
+            m.faces=[(tuple(mapping.get(v,v) for v in t),mat) if i in selection else (t,mat)
+                     for i,(t,mat) in enumerate(m.faces)]
+            ids={mapping.get(v,v) for v in ids}
+        for i in ids:
+            uv=tuple(m.uv[i][k]*scale[k]+offset[k] for k in range(2))
+            if not all(isfinite(v) for v in uv):raise ValueError("UV transform overflow")
+            m.uv[i]=uv
         self.commit(m,deepcopy(self.materials))
     def gizmo(self,mode,indices,operation,axis,amount):
         from .asset_gizmo import transformed

@@ -35,6 +35,15 @@ def build_parser():
  a=s.add_parser('git-branches'); a.add_argument('root'); a.add_argument('--create')
  a=s.add_parser('lod'); l=a.add_subparsers(dest='lop',required=True)
  b=l.add_parser('tree'); b.add_argument('output'); b.add_argument('--seed',type=int,default=42); b.add_argument('--size',type=int,default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2)
+ b=l.add_parser('spt-meshes'); b.add_argument('source'); b.add_argument('output')
+ b=l.add_parser('spt-mesh-obj'); b.add_argument('source'); b.add_argument('index',type=int); b.add_argument('output')
+ b=l.add_parser('spt-mesh-replace'); b.add_argument('source'); b.add_argument('index',type=int); b.add_argument('mesh'); b.add_argument('output')
+ b=l.add_parser('spt-import'); b.add_argument('source'); b.add_argument('project')
+ b=l.add_parser('spt-export'); b.add_argument('project'); b.add_argument('output')
+ b=l.add_parser('spt-inspect'); b.add_argument('source')
+ b=l.add_parser('spt-edit'); b.add_argument('source'); b.add_argument('changes'); b.add_argument('output')
+ b=l.add_parser('spt-billboard'); b.add_argument('game',choices=['oblivion','fallout3','new-vegas']); b.add_argument('model'); b.add_argument('output'); b.add_argument('--width',type=float,required=True); b.add_argument('--height',type=float,required=True); b.add_argument('--data'); b.add_argument('--archive',action='append',default=[])
+ b=l.add_parser('vegetation-source'); b.add_argument('game',choices=['oblivion','fallout3','new-vegas','skyrim','skyrim-se','fallout4']); b.add_argument('model'); b.add_argument('output'); b.add_argument('--name',default='Vegetation'); b.add_argument('--data'); b.add_argument('--archive',action='append',default=[]); b.add_argument('--size',type=int,choices=[32,64,128,256],default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2)
  b=l.add_parser('vegetation-native'); b.add_argument('output'); b.add_argument('--name',default='Vegetation'); b.add_argument('--seed',type=int,default=42); b.add_argument('--species',choices=['tree','shrub','grass'],default='tree'); b.add_argument('--size',type=int,choices=[64,128,256],default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2); b.add_argument('--scale',type=float,default=128)
  b=l.add_parser('nif'); b.add_argument('output'); b.add_argument('--seed',type=int,default=42); b.add_argument('--level',type=int,choices=[0,1,2],default=2); b.add_argument('--scale',type=float,default=1)
  b=l.add_parser('legacy-billboard'); b.add_argument('output'); b.add_argument('--seed',type=int,default=42); b.add_argument('--size',type=int,default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2); b.add_argument('--scale',type=float,default=1)
@@ -709,6 +718,41 @@ def main(argv=None):
    from .lod_tools import workflow,openmw_settings
    from pathlib import Path
    if n.lop=='tree':result=build_tree(Recipe(seed=n.seed),n.output,n.size,n.views)
+   elif n.lop in ('spt-meshes','spt-mesh-obj','spt-mesh-replace'):
+    from .speedtree_mesh import read_meshes,replace_mesh,export_obj
+    from .speedtree_project import read_bounded,digest
+    raw=read_bounded(n.source)
+    if n.lop=='spt-mesh-obj':result=export_obj(raw,n.index,n.output)
+    elif n.lop=='spt-meshes':
+     meshes=read_meshes(raw)
+     with Path(n.output).open('x',encoding='utf-8') as f:json.dump([{k:v for k,v in m.items() if k not in ('offset','end')} for m in meshes],f,indent=2,allow_nan=False)
+     result={"meshes":len(meshes),"output":n.output}
+    else:
+     mesh=json.loads(read_bounded(n.mesh,32*1024*1024))
+     edited=replace_mesh(raw,n.index,mesh)
+     if Path(n.output).suffix.lower()!='.spt':raise ValueError("Expected SPT output")
+     with Path(n.output).open('xb') as f:f.write(edited)
+     result={"output":n.output,"sha256":digest(edited),"runtime_verified":False}
+   elif n.lop in ('spt-import','spt-export'):
+    from .speedtree_project import import_file,export_project
+    result=import_file(n.source,n.project) if n.lop=='spt-import' else export_project(n.project,n.output)
+   elif n.lop in ('spt-inspect','spt-edit'):
+    from .speedtree import parse,edit_scalars
+    source=Path(n.source)
+    if source.stat().st_size>64*1024*1024:raise ValueError("SPT size limit")
+    raw=source.read_bytes()
+    if n.lop=='spt-edit':
+     raw=edit_scalars(raw,json.loads(n.changes))
+     with Path(n.output).open('xb') as f:f.write(raw)
+    result=parse(raw);result["token_count"]=len(result.pop("tokens"))
+   elif n.lop=='spt-billboard':
+    from .speedtree_lod import export
+    from .world_lod_object_builtin import Assets
+    result=export(n.game,Assets(n.data,n.archive),n.model,(n.width,n.height),n.output)
+   elif n.lop=='vegetation-source':
+    from .world_lod_vegetation import build_source
+    from .world_lod_object_builtin import Assets
+    result=build_source(n.game,n.model,Assets(n.data,n.archive),n.output,n.name,n.views,n.size)
    elif n.lop=='vegetation-native':
     from .world_lod_vegetation import build
     result=build(Recipe(seed=n.seed,species=n.species),n.output,n.name,n.scale,n.views,n.size)

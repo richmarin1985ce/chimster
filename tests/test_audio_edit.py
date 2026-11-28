@@ -43,4 +43,4 @@ class AudioEditTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):c.export(path)
             with patch.object(ae.shutil,"which",return_value="ffplay"),patch.object(ae.subprocess,"Popen") as p:
                 ae.play(path,.25,.75)
-                self.assertEqual(p.call_args.args[0][-5:],["-ss","0.25","-t","0.5",str(path)])
+                self.assertEqual(p.call_args.args[0][-5:],["-ss","0.25","-t","0.5",str(path.resolve())])

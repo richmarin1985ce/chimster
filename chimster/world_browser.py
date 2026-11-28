@@ -76,12 +76,18 @@ def read_plugin(path, profile="new-vegas"):
                 row["editor_id"] = text_field(fields.get(b"EDID"))
                 if sig not in KINDS and b"MODL" in fields:
                     row["model"] = text_field(fields[b"MODL"])
+                if sig=="TREE" and profile in ("oblivion","fallout3","new-vegas"):
+                    from .speedtree import tree_fields
+                    row["speedtree"]=tree_fields(fields)
                 if sig in KINDS and (profile in ("oblivion","fallout3","new-vegas") or not localized):
                     row["name"] = text_field(fields.get(b"FULL"))
                 if sig == "REGN" and profile=="new-vegas":
                     from .world_regions import decode as decode_region
                     spec=decode_region(parts,slots)
                     if spec is not None:row["region_spec"]=spec
+                if profile in ("new-vegas","fallout3") and sig in ("LIGH","WATR","CELL","LGTM","WRLD"):
+                    from .native_render_records import decode as decode_render
+                    row.update(decode_render(sig,parts,slots,profile))
                 if sig == "WTHR" and profile=="new-vegas":
                     from .world_weather import decode as decode_weather
                     weather_spec=decode_weather(parts,slots)

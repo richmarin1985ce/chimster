@@ -1,4 +1,17 @@
 # Quest Studio and DialogueViews
+
+## Integrated production priority — 2026-11-28
+Treat quests, dialogue and scripts as one shared authoring workflow. Starfield-specific work is deferred; preserve existing implementations. Active targets are Morrowind, classic Oblivion, Fallout 3/New Vegas, Skyrim LE/SE/AE/VR and Fallout 4/VR. Work may proceed independently while Windows packaging CI and retail acceptance are outstanding.
+
+Ordered implementation gates:
+1. Shared quest/topic/response/script identities and revision-aware editor selection; cross-navigation, stable source bindings and atomic undo/redo.
+2. Native quest stages, objectives, journal entries, conditions, actor and location bindings; implement only verified layouts per game family.
+3. Native dialogue trees, ordering, links, filters, responses, audio/localization bindings; preserve unknown fields and distinguish TES3 journal/topic data from QUST/DIAL/INFO and modern scenes/aliases.
+4. Script editor linkage, game-specific symbols, lint, dependency graphs and diagnostics; native compiler/decompiler support with free licensed bundled implementations where feasible. External compiler bridges remain development references, not end-user requirements; do not claim native compilation without execution and fixtures.
+5. Shared cross-editor validation, reachable-state preview, missing/deleted reference checks, script attachment provenance and staged plugin roundtrip; version history and rollback follow the project transaction layer.
+6. Synthetic/public fixtures for each active format family, Windows packaged GUI verification and independent retail tests. A synthetic pass is not game certification.
+
+
 PR19 passed all seven workflows and merged. New features:
 - Native FNV QUST flags (start enabled, repeat topics/stages), delay, global/stage conditions, linked quest script and next quest references. DIAL category and rumor flag. INFO multi-line response numbering, per-line emotion, sound and animation bindings, prompt overrides, next speaker, speech challenge, linked topics and behavior flags.
 - Native GECK draft export with embedded source in stage/INFO begin/end result slots. Requires explicit --script-draft when actions are present. No fabricated bytecode. Compile a separate same-name copy in GECK, then use quest-attach-scripts to accept only script collections with identical source, master order, record identities, flags, non-script fields and valid compiled size/reference counts. Never deploy the uncompiled draft. Does not validate opcode semantics or execute the GECK. GECK may change unrelated fields or empty script collections; importer deliberately rejects such donors. Compile individual scripts, not the dangerous Recompile All Scripts operation.

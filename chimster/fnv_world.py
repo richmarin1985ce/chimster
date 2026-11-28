@@ -18,7 +18,7 @@ def encode_height(grid):
             if not -128<=d<=127:raise ValueError(f"VHGT slope overflow at {x},{y}: {d}; change scale or resample explicitly")
             deltas.append(d)
     raw=struct.pack("<f1089b3x",base,*deltas)
-    if decode_height(raw)!=grid:raise ValueError("height encoding lost precision")
+    if decode_height(raw)!=tuple(tuple(row) for row in grid):raise ValueError("height encoding lost precision")
     return raw
 
 def decode_height(raw):
