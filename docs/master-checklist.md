@@ -10,15 +10,16 @@ This order supersedes earlier priority ordering. Work on the first incomplete st
    - Distribution: standalone executables, installers, dependency packaging and clean-machine launch.
 3. Native record editor: typed schemas, serialization, identity and master management.
    - Cross-game validation: independent format and runtime verification across active targets.
-4. Asset Forge.
-5. Worldspace and independent native LOD, vegetation and SpeedTree compatibility.
-6. AutoNavmesh and native navigation finalization.
-7. Rendering, including Starfield planets.
-8. Content production: quests, scripts, characters, gameplay and remaining editors.
-Starfield is reopened; shared improvements apply equally to all active game targets. Asset Forge is active. Preserve earlier notes as historical context. No required or optional external end-user modding utilities; appropriately licensed free bundled libraries are permitted. Do not bypass failing checks or claim retail validation from synthetic tests.
+4. Integrated Quest Studio: quest, dialogue and script editors together; immediate feature-development focus during independent foundation verification.
+5. Asset Forge.
+6. Worldspace and independent native LOD, vegetation and SpeedTree compatibility.
+7. AutoNavmesh and native navigation finalization.
+8. Rendering for active Fallout and Elder Scrolls targets.
+9. Remaining content production, including characters, gameplay and other editors; integrate version history throughout.
+Starfield is tabled again, including planet-specific rendering and native formats; preserve all existing work for future reintegration. Shared improvements apply equally to the nine active Fallout and Elder Scrolls profiles. Windows packaging remains a release gate, but independent quest/dialogue/script work may continue during CI or while retail acceptance is unavailable. Asset Forge is active. Preserve earlier notes as historical context. No required or optional external end-user modding utilities; appropriately licensed free bundled libraries are permitted. Do not bypass failing checks or claim retail validation from synthetic tests.
 
 
-## Active release scope — 2026-11-27
+## Active release scope — reaffirmed 2026-11-28
 Active: Morrowind, classic Oblivion, Fallout 3, New Vegas, classic Skyrim, Skyrim SE/AE, Skyrim VR, Fallout 4 and Fallout 4 VR. VR variants require explicit capability profiles and independent format/runtime verification; do not assume desktop parity.
 Deferred: Arena, Daggerfall, Oblivion Remastered (legacy and Unreal), Starfield and Fallout 76 (including offline asset replacement). Preserve existing code and documentation; no new title-specific development until explicitly reopened. Shared improvements remain in scope. Exclude deferred-only tasks from active release readiness, but retain them in the lifetime roadmap. Continue easiest-first sweeps across active sections, with testing deferred as directed.
 
