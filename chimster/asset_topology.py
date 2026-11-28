@@ -76,6 +76,7 @@ def planar_uv(mesh,ids,plane):
         i=v
         if v in other:
             i=len(m.vertices);m.vertices.append(mesh.vertices[v]);m.uv.append(mesh.uv[v])
+            if m.colors:m.colors.append(mesh.colors[v])
         mapping[v]=i;m.uv[i]=tuple((mesh.vertices[v][k]-lo[j])/(hi[j]-lo[j]) for j,k in enumerate((a,b)))
     m.faces=[(tuple(mapping[v] for v in t),mat) if i in ids else (t,mat) for i,(t,mat) in enumerate(mesh.faces)]
     return m
