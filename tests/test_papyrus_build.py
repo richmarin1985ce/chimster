@@ -27,7 +27,7 @@ class PapyrusBuildTests(unittest.TestCase):
         return ("skyrimse", "ck", self.exe, self.source, self.flags, [], self.out)
     def test_preview(self):
         p = plan(*self.args())
-        self.assertIn("-o="+str(self.out), p["args"])
+        self.assertIn("-o="+str(self.out.resolve()), p["args"])
         self.assertFalse(self.out.exists())
         self.assertEqual(p["lint"]["script_names"], ["example"])
     def test_wrong_target_and_truncation(self):
