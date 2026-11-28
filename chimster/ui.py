@@ -358,7 +358,7 @@ def launch(smoke_test=False):
      raise RuntimeError("Desktop did not initialize expected tabs")
     if not hasattr(root,'drop_target_register'):
      raise RuntimeError("Bundled drag-and-drop backend unavailable")
-    if 'wiki' not in locals_wiki or not known:
+    if 'wiki' not in locals_wiki or not locals_wiki['wiki'].pages():
      raise RuntimeError("Bundled desktop wiki unavailable")
     for t in tabs.tabs():
      tabs.select(t)

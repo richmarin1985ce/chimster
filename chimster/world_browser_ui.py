@@ -756,6 +756,44 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                 status.set("Native SPT exported without external tools.")
         except (ValueError,OSError,TypeError,UnicodeError) as exc:messagebox.showerror("SpeedTree project",str(exc),parent=parent)
     ttk.Button(nav,text="SPT import/export",command=speedtree_project).pack(side="left")
+    def speedtree_meshes():
+        import json
+        from .speedtree_project import read_bounded
+        from .speedtree_mesh import read_meshes,replace_mesh,export_obj
+        source=filedialog.askopenfilename(title="Select SPT containing embedded leaf meshes",filetypes=[("SpeedTree SPT","*.spt")])
+        if not source:return
+        try:
+            raw=read_bounded(source);meshes=read_meshes(raw)
+            if not meshes:
+                messagebox.showinfo("SPT meshes","No embedded leaf-mesh section found.",parent=parent);return
+            show({"meshes":[{"index":i,"name":m["name"],"vertices":len(m["vertices"]),"triangles":len(m["indices"])//3} for i,m in enumerate(meshes)]})
+            index=simpledialog.askinteger("SPT meshes","Mesh index (0–"+str(len(meshes)-1)+")",minvalue=0,maxvalue=len(meshes)-1,parent=parent)
+            if index is None:return
+            action=simpledialog.askstring("SPT mesh","Enter json to export editable mesh, obj to export geometry, or replace to import edited JSON.",initialvalue="json",parent=parent)
+            if not action:return
+            action=action.strip().lower()
+            if action=="replace":
+                replacement=filedialog.askopenfilename(title="Select editable mesh JSON",filetypes=[("JSON","*.json")])
+                if not replacement:return
+                mesh=json.loads(read_bounded(replacement,32*1024*1024))
+                edited=replace_mesh(raw,index,mesh)
+                out=filedialog.asksaveasfilename(title="Export modified native SPT",defaultextension=".spt",filetypes=[("SpeedTree SPT","*.spt")])
+                if not out:return
+                if Path(out).suffix.lower()!=".spt":raise ValueError("Expected .spt output")
+                with Path(out).open("xb") as f:f.write(edited)
+            elif action=="json":
+                out=filedialog.asksaveasfilename(title="Export editable mesh JSON",defaultextension=".json",filetypes=[("JSON","*.json")])
+                if not out:return
+                with Path(out).open("x",encoding="utf-8") as f:
+                    json.dump({k:v for k,v in meshes[index].items() if k not in ("offset","end")},f,indent=2,allow_nan=False)
+            elif action=="obj":
+                out=filedialog.asksaveasfilename(title="Export leaf mesh OBJ",defaultextension=".obj",filetypes=[("OBJ","*.obj")])
+                if not out:return
+                show(export_obj(raw,index,out))
+            else:raise ValueError("Choose json, obj or replace")
+            status.set("SPT embedded mesh operation completed.")
+        except (ValueError,OSError,TypeError,UnicodeError) as exc:messagebox.showerror("SPT meshes",str(exc),parent=parent)
+    ttk.Button(nav,text="SPT leaf meshes",command=speedtree_meshes).pack(side="left")
     def tree_tiles():
         index=state["index"];world=state["world"]
         if index is None or world is None:return

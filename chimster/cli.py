@@ -35,6 +35,9 @@ def build_parser():
  a=s.add_parser('git-branches'); a.add_argument('root'); a.add_argument('--create')
  a=s.add_parser('lod'); l=a.add_subparsers(dest='lop',required=True)
  b=l.add_parser('tree'); b.add_argument('output'); b.add_argument('--seed',type=int,default=42); b.add_argument('--size',type=int,default=128); b.add_argument('--views',type=int,choices=[1,2,4],default=2)
+ b=l.add_parser('spt-meshes'); b.add_argument('source'); b.add_argument('output')
+ b=l.add_parser('spt-mesh-obj'); b.add_argument('source'); b.add_argument('index',type=int); b.add_argument('output')
+ b=l.add_parser('spt-mesh-replace'); b.add_argument('source'); b.add_argument('index',type=int); b.add_argument('mesh'); b.add_argument('output')
  b=l.add_parser('spt-import'); b.add_argument('source'); b.add_argument('project')
  b=l.add_parser('spt-export'); b.add_argument('project'); b.add_argument('output')
  b=l.add_parser('spt-inspect'); b.add_argument('source')
@@ -715,6 +718,21 @@ def main(argv=None):
    from .lod_tools import workflow,openmw_settings
    from pathlib import Path
    if n.lop=='tree':result=build_tree(Recipe(seed=n.seed),n.output,n.size,n.views)
+   elif n.lop in ('spt-meshes','spt-mesh-obj','spt-mesh-replace'):
+    from .speedtree_mesh import read_meshes,replace_mesh,export_obj
+    from .speedtree_project import read_bounded,digest
+    raw=read_bounded(n.source)
+    if n.lop=='spt-mesh-obj':result=export_obj(raw,n.index,n.output)
+    elif n.lop=='spt-meshes':
+     meshes=read_meshes(raw)
+     with Path(n.output).open('x',encoding='utf-8') as f:json.dump([{k:v for k,v in m.items() if k not in ('offset','end')} for m in meshes],f,indent=2,allow_nan=False)
+     result={"meshes":len(meshes),"output":n.output}
+    else:
+     mesh=json.loads(read_bounded(n.mesh,32*1024*1024))
+     edited=replace_mesh(raw,n.index,mesh)
+     if Path(n.output).suffix.lower()!='.spt':raise ValueError("Expected SPT output")
+     with Path(n.output).open('xb') as f:f.write(edited)
+     result={"output":n.output,"sha256":digest(edited),"runtime_verified":False}
    elif n.lop in ('spt-import','spt-export'):
     from .speedtree_project import import_file,export_project
     result=import_file(n.source,n.project) if n.lop=='spt-import' else export_project(n.project,n.output)
