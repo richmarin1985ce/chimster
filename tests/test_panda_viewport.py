@@ -43,3 +43,20 @@ class PandaViewportTests(unittest.TestCase):
             self.assertTrue(part.has_texture())
         finally:
             root.remove_node()
+
+    @unittest.skipUnless(importlib.util.find_spec("panda3d"),"optional Panda3D dependency")
+    def test_explicit_render_states(self):
+        from panda3d.core import TransparencyAttrib, AlphaTestAttrib
+        mesh=Mesh([(0,0,0),(1,0,0),(0,1,0)],[(0,0),(1,0),(0,1)],[((0,1,2),"glass")])
+        scene=Scene({"mesh":mesh},[Instance("one","mesh")])
+        root=build_scene(scene,{"glass":Material(two_sided=False,alpha_blend=True,depth_test=False,depth_write=False,cutout=.25)})
+        try:
+            part=root.find("**/+GeomNode")
+            self.assertFalse(part.is_empty())
+            self.assertFalse(part.get_two_sided())
+            self.assertFalse(part.get_depth_test())
+            self.assertFalse(part.get_depth_write())
+            self.assertEqual(part.get_transparency(),TransparencyAttrib.M_alpha)
+            self.assertIsNotNone(part.get_attrib(AlphaTestAttrib))
+        finally:
+            root.remove_node()
