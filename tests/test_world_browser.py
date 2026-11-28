@@ -134,7 +134,7 @@ class WorldBrowserTests(unittest.TestCase):
         (data/"Meshes").mkdir(parents=True)
         model=data/"Meshes"/"SIGN.NIF"
         model.write_bytes(b"test")
-        self.assertEqual(resolve_model(data,"sign.nif"),model)
+        self.assertEqual(resolve_model(data,"sign.nif"),model.resolve())
         with self.assertRaises(ValueError):
             resolve_model(data,"../outside.nif")
         browser=Browser.open([self.base])
