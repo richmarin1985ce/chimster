@@ -344,6 +344,7 @@ class WorldBrowserTests(unittest.TestCase):
         draft.undo()
         self.assertFalse(draft.index().active[cell].get("regions"))
         draft.redo()
+        draft.set_cell_environment(cell,{"has_water":True,"water_height":[100.5],"climate":[climate.origin,climate.local],"lighting":[0]*12+[0.,100.,0,0,1.,200.,1.]})
         index=draft.index()
         self.assertEqual(index.active[cell]["regions"],membership)
         self.assertEqual(at([index.active[region]["region_spec"]],world,2048,2048)[0]["priority"],2)
@@ -358,12 +359,19 @@ class WorldBrowserTests(unittest.TestCase):
         export_esp(draft,dest)
         reopened=Browser.open([dest])
         self.assertEqual(reopened.active[cell]["regions"],membership)
+        self.assertEqual(reopened.active[cell]["cell_environment"],index.active[cell]["cell_environment"])
         self.assertEqual(reopened.active[other]["regions"],())
         patch=Draft(reopened,"ClearRegions.esp")
         patch.set_cell_regions(cell,[])
+        patch.set_cell_environment(cell,{"has_water":False,"climate":None})
         cleared=Path(self.tmp.name)/patch.name
         export_esp(patch,cleared)
-        self.assertEqual(Browser.open([dest,cleared]).active[cell]["regions"],())
+        changed=Browser.open([dest,cleared]).active[cell]
+        self.assertEqual(changed["regions"],())
+        self.assertFalse(changed["cell_environment"]["has_water"])
+        self.assertNotIn("climate",changed["cell_environment"])
+        self.assertEqual(changed["cell_environment"]["water_height"],(100.5,))
+        self.assertEqual(changed["cell_environment"]["lighting"],index.active[cell]["cell_environment"]["lighting"])
         for key,field in ((weather,"weather_spec"),(climate,"climate_spec"),(region,"region_spec")):
             self.assertEqual(reopened.active[key][field],index.active[key][field])
 
