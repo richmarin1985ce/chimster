@@ -92,3 +92,22 @@ class QuestStudioEditTests(unittest.TestCase):
             self.assertEqual(s.history.data,snapshot)
             s.undo();s.undo();s.undo();self.assertEqual(s.history.data,raw)
             self.assertEqual(p.read_bytes(),raw)
+
+    def test_insert_condition_and_choice(self):
+        from chimster.quest_studio_edit import Session
+        from chimster.fnv_quest import export
+        with TemporaryDirectory() as d:
+            p=Path(d)/"Quest.esp"
+            export({"schema":1,"id":"Quest","title":"Quest","stages":[{"index":0,"log":"Start"},{"index":10,"log":"End"}],"topics":[{"id":"Talk","prompt":"Talk","responses":[{"text":"Hello"}]},{"id":"Leave","prompt":"Leave","responses":[{"text":"Bye","goodbye":True}]}]},p)
+            raw=p.read_bytes();s=Session(p,"new-vegas")
+            q=next(r for r in s.report["records"] if r["signature"]=="QUST")
+            topic=next(r for r in s.report["records"] if r["signature"]=="DIAL" and r["name"]=="Leave")
+            info=next(r for r in s.report["records"] if r["signature"]=="INFO" and r["topic"]!=topic["key"])
+            s.add_condition(info["key"],"response",q["key"],{"kind":"stage","stage":0,"expected":True},s.report["sha256"])
+            self.assertTrue(any(f["kind"]=="condition" for f in s.fields(info["key"])))
+            s.add_dialogue_choice(info["key"],topic["key"],s.report["sha256"])
+            self.assertTrue(any(l["target"]==topic["key"] for l in s.row(info["key"])["links"]))
+            snapshot=s.history.data
+            with self.assertRaises(ValueError):s.add_dialogue_choice(info["key"],topic["key"],s.report["sha256"])
+            self.assertEqual(snapshot,s.history.data)
+            s.undo();s.undo();self.assertEqual(raw,s.history.data)

@@ -95,6 +95,19 @@ def mount(parent,game,open_script):
             else:report=session.add_objective(row["key"],n,content,rev)
             update_report(report)
         except (ValueError,OSError,UnicodeError) as exc:messagebox.showerror("Native quest section",str(exc),parent=parent)
+    def add_link(kind):
+        row=selected()
+        if row is None:return
+        examples={"condition":{"scope":"stage","stage":10,"target":"native identity token","condition":{"kind":"stage","stage":0,"expected":True}},"target":{"objective":10,"target":"native identity token","ignore_locks":False},"choice":{"target":"native identity token"}}
+        raw=simpledialog.askstring("Add "+kind,"JSON parameters; use stable identity tokens from the record browser",initialvalue=json.dumps(examples[kind]),parent=parent)
+        if raw is None:return
+        try:
+            args=json.loads(raw)
+            if not isinstance(args,dict):raise ValueError("expected JSON object")
+            session=state["session"];rev=state["report"]["sha256"]
+            fn={"condition":session.add_condition,"target":session.add_objective_target,"choice":session.add_dialogue_choice}[kind]
+            update_report(fn(row["key"],expected_revision=rev,**args))
+        except (ValueError,KeyError,TypeError,OSError) as exc:messagebox.showerror("Quest link",str(exc),parent=parent)
     def history(action):
         if not state["session"]:return
         try:update_report(getattr(state["session"],action)())
@@ -108,6 +121,9 @@ def mount(parent,game,open_script):
     actions=ttk.Frame(parent);actions.pack(fill="x")
     for name,fn in (("Edit field",edit_field),("Add stage",lambda:add_section("stage")),("Add objective",lambda:add_section("objective")),("Undo",lambda:history("undo")),("Redo",lambda:history("redo")),("Export staged plugin",export)):
         ttk.Button(actions,text=name,command=fn).pack(side="left")
+    linkbar=ttk.Frame(parent);linkbar.pack(fill="x")
+    for name,kind in (("Add condition","condition"),("Add objective target","target"),("Add dialogue choice","choice")):
+        ttk.Button(linkbar,text=name,command=lambda kind=kind:add_link(kind)).pack(side="left")
     ttk.Button(bar,text="Open plugin",command=open_plugin).pack(side="left")
     ttk.Button(bar,text="Related record",command=related).pack(side="left")
     ttk.Button(bar,text="Edit embedded source copy",command=edit).pack(side="left")

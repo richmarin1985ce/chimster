@@ -131,12 +131,24 @@ class Session:
             if len(replacement)>spec["limit"]:raise ValueError("text exceeds native edit budget")
             if spec["nul"]:replacement+=b"\0"
         return self.commit_fields([{"kind":"replace","path":row["path"],"tag":tag,"occurrence":spec["occurrence"],"expected":old,"replacement":replacement}],expected_revision)
-    def commit_fields(self,operations,expected_revision):
+    def commit_fields(self,operations,expected_revision,added_links=None):
         before=self.report
         def validate(game,candidate):
             report=inspect_bytes(self.path.name,game,candidate)
             def identities(r):return [(v["key"],v["signature"],v["topic"],[(l["target"],l["expected"],l["resolution"],l["offset"]) for l in v["links"]],v["deleted"]) for v in r["records"]]
-            if identities(report)!=identities(before) or report["issues"]!=before["issues"]:raise ValueError("quest identity or reference graph changed")
+            old=identities(before);new=identities(report)
+            if added_links:
+                from collections import Counter
+                owner,expected=added_links
+                for previous,current in zip(old,new):
+                    if previous[:3]!=current[:3] or previous[4:]!=current[4:]:raise ValueError("native identity changed")
+                    normalize=lambda links:Counter((a,tuple(b),c,d) for a,b,c,d in links)
+                    want=normalize(previous[3])
+                    if previous[0]==owner:want.update(normalize(expected))
+                    if normalize(current[3])!=want:raise ValueError("unexpected native link change")
+                if len(old)!=len(new):raise ValueError("native identity count changed")
+            elif old!=new:raise ValueError("quest identity or reference graph changed")
+            if report["issues"]!=before["issues"]:raise ValueError("quest diagnostics changed")
         self.history.commit(operations,expected_revision,validate)
         return self.refresh()
     def add_stage(self,key,index,log,outcome,expected_revision):
@@ -179,6 +191,90 @@ class Session:
             ops.append({"kind":"insert","path":row["path"],"tag":old_tag,"occurrence":occurrence,"expected":old,"new_tag":new_tag,"value":raw,"after":True})
             working.insert(position,(new_tag,raw));position+=1
         return self.commit_fields(ops,expected_revision)
+    def generated_parts(self,key,expected_revision):
+        if expected_revision!=self.report["sha256"]:raise ValueError("stale quest editor revision")
+        row=self.row(key)
+        if self.game!="new-vegas" or row["deleted"] or self.report["localized"] or row["signature"] not in ("QUST","DIAL","INFO"):
+            raise ValueError("requires supported script-free New Vegas record")
+        from .quest_remap_schema import fields
+        parts=parts_at(self.game,self.history.data,row["path"])
+        fields(row["signature"].encode(),parts)
+        return row,parts
+    def native_target(self,key,kinds):
+        from .record_graph import Slots
+        from .native_identity import parse_token
+        nodes=parse(self.game,self.history.data)
+        header=list(subrecords(self.game,nodes[0]))
+        slots=Slots(self.path.name,[v.rstrip(b"\0").decode("cp1252") for t,v in header if t==b"MAST"])
+        _,identity=parse_token(key,self.game)
+        fid=slots.encode(identity);matches=[]
+        def walk(items):
+            for node in items:
+                if node.signature==b"GRUP":walk(node.children)
+                elif node.signature!=b"TES4" and struct.unpack_from("<I",node.header,12)[0]==fid:
+                    matches.append(node)
+        walk(nodes)
+        if len(matches)!=1 or matches[0].signature.decode() not in kinds or struct.unpack_from("<I",matches[0].header,8)[0]&0x20:
+            raise ValueError("target must be a unique live record of the expected type in this plugin")
+        return fid
+    def insert_link(self,row,parts,position,tag,raw,target,kinds,offset,expected_revision):
+        from .quest_remap_schema import fields
+        fields(row["signature"].encode(),parts[:position]+[(tag,raw)]+parts[position:])
+        anchor=position-1
+        if anchor<0:raise ValueError("invalid insertion position")
+        old_tag,old=parts[anchor]
+        occurrence=sum(t==old_tag for t,_ in parts[:anchor])
+        operation={"kind":"insert","path":row["path"],"tag":old_tag,"occurrence":occurrence,"expected":old,"new_tag":tag,"value":raw,"after":True}
+        resolution="indexed" if any(r["key"]==target for r in self.report["records"]) else "outside-index"
+        return self.commit_fields([operation],expected_revision,(row["key"],[(target,list(kinds),resolution,offset)]))
+    def add_condition(self,key,scope,target,condition,expected_revision,stage=None):
+        row,parts=self.generated_parts(key,expected_revision)
+        if not isinstance(condition,dict):raise ValueError("condition must be an object")
+        kind=condition.get("kind")
+        kinds={"stage":("QUST",),"actor":("NPC_","CREA"),"faction":("FACT",),"reputation":("REPU",)}.get(kind)
+        if kinds is None:raise ValueError("unsupported condition kind")
+        fid=self.native_target(target,kinds)
+        if kind=="stage":
+            if set(condition)!={"kind","stage","expected"} or type(condition["expected"]) is not bool or type(condition["stage"]) is not int or condition["stage"] not in self.row(target)["stages"]:raise ValueError("invalid stage condition")
+            op,value,func,param=0,float(condition["expected"]),59,condition["stage"]
+        elif kind in ("actor","faction"):
+            if set(condition)!={"kind","expected"} or type(condition["expected"]) is not bool:raise ValueError("invalid boolean condition")
+            op,value,func,param=0,float(condition["expected"]),72 if kind=="actor" else 71,0
+        else:
+            operators={"eq":0,"ne":32,"gt":64,"ge":96,"lt":128,"le":160}
+            if set(condition)!={"kind","operator","value","axis"} or condition["operator"] not in operators or condition["axis"] not in ("fame","infamy") or type(condition["value"]) not in (int,float) or not math.isfinite(condition["value"]) or not 0<=condition["value"]<=1:raise ValueError("invalid reputation condition")
+            op,value,func,param=operators[condition["operator"]],condition["value"],574,int(condition["axis"]=="fame")
+        if row["signature"]=="INFO" and scope=="response":
+            pos=next(i for i,(t,_) in enumerate(parts) if t in (b"TCLT",b"TCLF",b"SCHR"))
+        elif row["signature"]=="QUST" and scope=="quest":
+            pos=next(i for i,(t,_) in enumerate(parts) if t==b"INDX")
+        elif row["signature"]=="QUST" and scope=="stage":
+            starts=[i for i,(t,v) in enumerate(parts) if t==b"INDX" and int.from_bytes(v,"little")==stage]
+            if len(starts)!=1:raise ValueError("stage is missing or ambiguous")
+            pos=next(i for i in range(starts[0]+1,len(parts)) if parts[i][0]==b"CNAM")
+        else:raise ValueError("invalid condition scope")
+        raw=struct.pack("<B3xfIIIII",op,value,func,fid,param,0,0)
+        return self.insert_link(row,parts,pos,b"CTDA",raw,target,kinds,12,expected_revision)
+    def add_objective_target(self,key,objective,target,ignore_locks,expected_revision):
+        row,parts=self.generated_parts(key,expected_revision)
+        if row["signature"]!="QUST" or type(objective) is not int or type(ignore_locks) is not bool:raise ValueError("invalid objective target")
+        kinds=("REFR","ACHR","ACRE","PGRE","PMIS")
+        fid=self.native_target(target,kinds)
+        starts=[i for i,(t,v) in enumerate(parts) if t==b"QOBJ" and int.from_bytes(v,"little")==objective]
+        if len(starts)!=1:raise ValueError("objective missing or ambiguous")
+        start=starts[0];pos=next((i for i in range(start+1,len(parts)) if parts[i][0]==b"QOBJ"),len(parts))
+        if any(t==b"QSTA" and struct.unpack_from("<I",v)[0]==fid for t,v in parts[start:pos]):raise ValueError("duplicate objective target")
+        return self.insert_link(row,parts,pos,b"QSTA",struct.pack("<IB3x",fid,int(ignore_locks)),target,kinds,0,expected_revision)
+    def add_dialogue_choice(self,key,target,expected_revision):
+        row,parts=self.generated_parts(key,expected_revision)
+        if row["signature"]!="INFO":raise ValueError("select a dialogue response")
+        fid=self.native_target(target,("DIAL",))
+        if any(t==b"TCLT" and struct.unpack("<I",v)[0]==fid for t,v in parts):raise ValueError("duplicate choice")
+        info=dict(parts)
+        if struct.unpack("<BBH",info[b"DATA"])[2]&1:raise ValueError("goodbye response cannot branch")
+        if info[b"QSTI"]!=dict(parts_at(self.game,self.history.data,self.row(target)["path"]))[b"QSTI"]:raise ValueError("cross-quest choice is not supported")
+        pos=next(i for i,(t,_) in enumerate(parts) if t in (b"TCLF",b"SCHR"))
+        return self.insert_link(row,parts,pos,b"TCLT",struct.pack("<I",fid),target,("DIAL",),0,expected_revision)
     def undo(self):
         self.history.undo();return self.refresh()
     def redo(self):
