@@ -206,6 +206,50 @@ class Draft:
         self.operations.append({"action":"create_climate","key":key_json(key),"editor_id":name,"spec":spec})
         return key
 
+    def set_cell_environment(self,key,values):
+        from .world_cell_environment import normalize
+        index=self.index()
+        row=index.active.get(key)
+        if not row or row["signature"]!="CELL" or row.get("persistent_cell"):
+            raise ValueError("Select a normal cell")
+        if row.get("cell_environment_error"):raise ValueError(row["cell_environment_error"])
+        values=normalize(values,index)
+        if not values:return
+        env=dict(row.get("cell_environment",{"has_water":False}))
+        changes=dict(row.get("cell_environment_changes",{}))
+        for name,value in values.items():
+            if value is None:env.pop(name,None)
+            else:env[name]=value
+            changes[name]=value
+        self.checkpoint()
+        # Keep the staged viewport in sync with local water and lighting edits.
+        from .native_render_records import lighting as preview_lighting
+        import struct
+        preview=dict(row.get("native_cell_render",{}))
+        if "has_water" in values:preview["has_water"]=env["has_water"]
+        if "water_height" in values:preview["water_height"]=env["water_height"][0] if "water_height" in env else None
+        if "water" in values:
+            if "water" in env:preview["water"]=env["water"]
+            else:preview.pop("water",None)
+        if "lighting" in values:
+            preview["lighting"]=preview_lighting(struct.pack("<12B2f2i3f",*env["lighting"])) if "lighting" in env else {}
+        self.rows[key]={**row,"plugin":self.name,"cell_environment":env,"cell_environment_changes":changes,"native_cell_render":preview}
+        self.operations.append({"action":"cell_environment","key":key_json(key),"values":values})
+
+    def set_cell_regions(self,key,regions):
+        """Stage explicit region membership; never infer it from polygon centers."""
+        from .world_cell_regions import normalize
+        index=self.index()
+        row=index.active.get(key)
+        if not row or row["signature"]!="CELL" or row.get("persistent_cell") or row.get("world") is None:
+            raise ValueError("Select a normal exterior cell")
+        if row.get("region_error"):
+            raise ValueError("Malformed source region membership")
+        values=normalize(regions,index,row["world"])
+        self.checkpoint()
+        self.rows[key]={**row,"plugin":self.name,"regions":values,"regions_changed":True}
+        self.operations.append({"action":"cell_regions","key":key_json(key),"regions":values})
+
     def set_environment(self,key,values):
         from .world_environment import normalize, validate_parent
         index=self.index()
