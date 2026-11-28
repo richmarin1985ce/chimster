@@ -64,7 +64,7 @@ def update_header(session,next_id):
     return replace(n,payload=set_field(parts,b"HEDR",struct.pack("<fII",version,count+1,next_id)))
 
 class StructureProposals(ReferenceProposals):
-    def preview(self,id,identity,operation,revision,sha256,new_edid="",value="",destination="",x=0,y=0,z=0):
+    def preview(self,id,identity,operation,revision,sha256,new_edid="",value="",destination="",x=0,y=0,z=0,rx=None,ry=None,rz=None):
         self.pending=None
         m,a,s,_=native_session(self.project,id)
         name=a["filename"]
@@ -112,7 +112,7 @@ class StructureProposals(ReferenceProposals):
                 raw=struct.pack("<f",val)
                 edits[path]=replace(node,payload=set_field(parts,b"FLTV",raw))
                 summary={"before":old,"after":struct.unpack("<f",raw)[0]}
-        elif operation in ("relocate-reference","move-reference"):
+        elif operation in ("relocate-reference","move-reference","rotate-reference","scale-reference"):
             if s.profile!="new-vegas" or node.signature!=b"REFR" or len(path)<4:
                 raise ValueError("FNV exterior reference required")
             # Existing temporary child groups only; never manufacture hierarchy.
@@ -136,8 +136,8 @@ class StructureProposals(ReferenceProposals):
                 matches=[s.node(p[:i]).header[8:12] for i in range(1,len(p)) if group_type(s.node(p[:i]))==1]
                 if len(matches)!=1:raise ValueError("exterior world required")
                 return matches[0]
-            if operation=="move-reference":
-                if destination:raise ValueError("move-reference does not accept a destination cell")
+            if operation!="relocate-reference":
+                if destination:raise ValueError("same-cell operation does not accept a destination cell")
                 dest=cells[0]
             else:
                 dest=s.resolve_identity(destination)
@@ -160,26 +160,52 @@ class StructureProposals(ReferenceProposals):
             old=struct.unpack("<6f",fields[b"DATA"])
             if not all(math.isfinite(v) for v in old) or tuple(math.floor(v/4096) for v in old[:2])!=grid(cells[0]):
                 raise ValueError("source position disagrees with cell")
-            if not all(math.isfinite(v) and abs(v)<=1e7 for v in (x,y,z)):raise ValueError("invalid destination position")
-            data=struct.pack("<6f",x,y,z,*old[3:]);actual=struct.unpack("<6f",data)
-            if tuple(math.floor(v/4096) for v in actual[:2])!=grid(dest):raise ValueError("position outside destination cell")
-            moved=replace(node,payload=set_field(parts,b"DATA",data))
-            if operation=="move-reference":
+            summary={"source_cell":token(s.profile,s.rows[cells[0]]["key"]),"destination_cell":token(s.profile,s.rows[dest]["key"])}
+            if operation=="rotate-reference":
+                if any(type(v) is not int or abs(v)>360 for v in (rx,ry,rz)):
+                    raise ValueError("explicit integer rotation degrees in [-360,360] required")
+                data=fields[b"DATA"][:12]+struct.pack("<3f",*(math.radians(v) for v in (rx,ry,rz)))
+                moved=replace(node,payload=set_field(parts,b"DATA",data))
+                summary.update(before_radians=list(old[3:]),after_radians=list(struct.unpack("<3f",data[12:])))
+            elif operation=="scale-reference":
+                scale=float(value)
+                previous=fields.get(b"XSCL")
+                if previous is not None and len(previous)!=4:raise ValueError("unsupported scale field")
+                old_scale=1.0 if previous is None else struct.unpack("<f",previous)[0]
+                if not math.isfinite(old_scale) or old_scale<=0 or not math.isfinite(scale) or not 0.5<=scale<=2.0:
+                    raise ValueError("scale must be finite and in [0.5,2.0]")
+                encoded=struct.pack("<f",scale)
+                if previous is None:
+                    # Insert XSCL before DATA, matching the existing reference layout.
+                    revised=[]
+                    for k,v in parts:
+                        if k==b"DATA":revised.append((b"XSCL",encoded))
+                        revised.append((k,v))
+                    raw_payload=payload(revised)
+                else:raw_payload=set_field(parts,b"XSCL",encoded)
+                moved=replace(node,payload=raw_payload)
+                summary.update(before_scale=old_scale,after_scale=struct.unpack("<f",encoded)[0])
+            else:
+                if not all(math.isfinite(v) and abs(v)<=1e7 for v in (x,y,z)):raise ValueError("invalid destination position")
+                data=struct.pack("<6f",x,y,z,*old[3:]);actual=struct.unpack("<6f",data)
+                if tuple(math.floor(v/4096) for v in actual[:2])!=grid(dest):raise ValueError("position outside destination cell")
+                moved=replace(node,payload=set_field(parts,b"DATA",data))
+                summary.update(before=list(old[:3]),after=list(actual[:3]))
+            if operation!="relocate-reference":
                 edits[path]=moved
             else:
                 remove=(path,);adds[target_parent]=[moved]
-            summary={"source_cell":token(s.profile,s.rows[cells[0]]["key"]),"destination_cell":token(s.profile,s.rows[dest]["key"]),"before":list(old[:3]),"after":list(actual[:3])}
         else:raise ValueError("unsupported operation")
         raw=serialize(s.profile,tree_edit(s.nodes,edits,adds,remove))
         candidate=NativeSession(s.profile,raw,s.slots)
         after=records(candidate)
         if set(after)!=set(before)|({new_key} if new_key else set()) or any(after[k]!=v for k,v in before.items() if k!=changed):
             raise ValueError("unexpected unrelated record changes")
-        if operation in ("relocate-reference","move-reference"):
+        if operation in ("relocate-reference","move-reference","rotate-reference","scale-reference"):
             p=candidate.resolve_identity(identity)
             if candidate.node(p[:-1]).header[8:12]!=cell.header[12:16] or candidate.node(p).payload!=moved.payload or candidate.node(p).header[8:]!=node.header[8:]:
                 raise ValueError("reference transform verification failed")
-            if operation=="move-reference" and p!=path:raise ValueError("unexpected reference path change")
+            if operation!="relocate-reference" and p!=path:raise ValueError("unexpected reference path change")
         if len(raw)>8*1024*1024 or self.project.read()["revision"]!=revision:raise ValueError("stale or oversized output")
         proposal=secrets.token_urlsafe(24) if self.enabled else None
         if proposal:self.pending=(proposal,id,name,raw,revision)
