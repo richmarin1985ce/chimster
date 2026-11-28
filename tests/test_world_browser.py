@@ -377,6 +377,18 @@ class WorldBrowserTests(unittest.TestCase):
 
 
 
+    def test_missing_inherited_parent_is_not_local_fallback(self):
+        from chimster.world_draft import Draft
+        from chimster.world_environment import effective
+        draft=Draft(Browser.open([]))
+        world=draft.create_world("BrokenParentWorld","Broken parent")
+        index=draft.index()
+        index.worlds[world]["environment"]={"inheritance":(1,),"heights":(800,400)}
+        resolved=effective(index,world)
+        self.assertNotIn("heights",resolved["values"])
+        self.assertNotIn("heights",resolved["providers"])
+        self.assertIn("Missing parent for inherited heights",resolved["issues"])
+
     def test_explicit_cell_environment_preview_connections(self):
         from chimster.world_draft import Draft
         from chimster.world_preview import preview
