@@ -46,6 +46,7 @@ def compile_jobs(spec, source_dir):
             views[view]={**entry,"crop":[x*w,y*h,(x+1)*w,(y+1)*h]}
         jobs.append({"schema":"chimster.reference.v1","asset":a["asset"],"dimensions":a["dimensions"],
                      "views":views,"resolution":spec.get("resolution",32),
+                     "surface":a.get("surface",spec.get("surface","block")),
                      "texture_size":spec.get("texture_size",256),
                      "materials":{**spec.get("materials",{}),**a.get("materials",{})}})
     return jobs
