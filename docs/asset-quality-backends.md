@@ -86,3 +86,14 @@ The game-neutral construction graph (chimster.reference_structure) accepts expli
 Keep the core geometry, references, material processing and construction rules independent of native game formats. Native Bethesda packaging remains an adapter. Do not create a separate repository, product name or standalone release track at this stage. Continue proving the pipeline with the expansion mods. A standalone prototype is a later decision after repeatable image-to-kit validation, not a promised release date.
 
 The preceding revision 73232e23550face8302db408e600c8965b093bbb reported nine successful standard workflows. New tests and optional dependencies require separate verification.
+
+
+## Sketch interpretation and curved geometry completion
+
+The new game-neutral reference_curve module accepts PNG/JPEG/BMP/WebP orthographic silhouettes or dark closed line drawings. It fills enclosed contours with a flood fill, measures row intervals, estimates bilateral symmetry using mask intersection/union, and flags multi-span, gapped or sparse open sketches. Automatic mask mode is heuristic: it is not a semantic classifier, perspective solver or handwritten drawing recognition model. It can fill holes enclosed by outlines, so use filled mode where negative space is already encoded in a silhouette. Ambiguous outlines need review.
+
+The curved completion backend samples measured silhouette widths and centers using bounded monotone cubic interpolation. It constructs closed elliptical lofts with independently adjustable ring and angular tessellation, optional paired side profile, explicit height and single-view depth ratio, seam UVs and cap UVs. A single-view candidate requires at least 0.9 bilateral symmetry IoU. A second view must already correspond to the same orthographic height; the implementation does not determine camera orientation or reconcile mismatched crops. The profile method cannot recover an interior, arbitrary concavity, true cross-sections or semantic parts. All ellipse sections and end caps are inferred, even with two supplied views. Topology is audited by exact geometric edge counts.
+
+The desktop button Interpret sketch / complete curved geometry requests explicit approval of the inferred cross-section, saves an independent editable asset, OBJ, extracted masks and provenance manifest, then opens a candidate session. No texture mapping or native export is assumed. Tests cover closed-outline fill, transparent silhouettes, two-view depth, cubic bounds, ambiguous inputs, topology and portable bundle loading. No separate project or standalone product is being created.
+
+The preceding revision c85f30b3961f250e20ecaf1bcc64c1ca614cc4d6 had nine successful reported workflows; this latest sketch pass must be verified separately.
