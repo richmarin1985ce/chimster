@@ -1,5 +1,27 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## Controlling release integration board — 2026-11-28
+
+This board supersedes conflicting historical ordering and feature-expansion directions below. The target is a coherent Windows x64 desktop application, with an evidence-based 95% implementation milestone before concentrated internal alpha testing. Keep existing functionality and approved scope; pause new procedural Asset Forge expansion and deferred-title development. All nine active game profiles remain equal targets, including Fallout 4 VR. No external end-user modding utilities are required; license-compatible bundled libraries only. No automatic load-order changes.
+
+| Department (dependency order) | Acceptance gate / next work |
+|---|---|
+| 1 Integration, regression and distribution | Exact main revision tests, packaged offline desktop startup and native helper, installed/portable rollback and licensing, independent game fixtures |
+| 2 Native records, NIF and serialization | Typed native writes, stable identities and master mappings, unknown-field preservation, native mesh roundtrips, reversible history |
+| 3 Worldspace, navigation and LOD | CELL/region/climate inheritance, native placement and world serialization, path/navmesh, interior connectivity, LOD/vegetation |
+| 4 Rendering and visual compatibility | Native shader/material mapping, Panda framebuffer verification, fallback correctness, Windows GPU tests |
+| 5 Quest, dialogue and scripting | Native quest/text/condition editing, localization, script compile/bind, dialogue and voice progression; unsupported formats remain gated |
+| 6 Desktop interface and utilities | Shared project state, functional controls, Save Fixer, crash diagnostics, visual automation, game testing, Font Forge, map/UI and documentation workflows |
+| 7 AI interoperability | Native edit/undo transactions, approval/cancel/rollback, independent client sessions, desktop state synchronization |
+| 8 Asset editing maintenance | Native mesh/collision/texture/material and asset conversion integration; preserve existing generators and character/animation work without expanding procedural scope |
+
+### Evidence ledger (baseline feb182b83df17385544d7d65dc8cc64527429c4d)
+- PR #50 merged; no open PRs at inspection. Seven successful PR-head workflows were returned for 6ec120a5e2552e6b47135cf5764724e0e6022eb9 (foundation, public fixtures, legacy NIF, OpenGL, modern NIF, preview, installers). These are not exact-main or retail acceptance.
+- Exact main status checks and PR-triggered workflow results were empty in the connected API; that API does not enumerate push-triggered runs. Do not infer that Actions ran or failed. Foundation already triggers on push; preview, installers and modern NIF had PR/manual triggers only. Proposed main push triggers on this review branch require validation.
+- 50 pre-existing non-main branches compared against the baseline: 48 had no unique commits. fix/mcp-stateless-request-validation has three divergent commits, but all three changed files have identical blob SHAs in main (mcp_modern.py, test_mcp_modern_validation.py, test_mcp_sdk_client.py). No remerge needed. asset-forge-regression has one divergent commit affecting tests/test_asset_forge.py, absent at the baseline path. Review its five legacy Session tests against the current API and port only missing coverage; do not blindly merge.
+- Direct Git access in the current environment failed DNS resolution. No local full-source regression or Windows runtime execution performed. Use the authorized connector for reviewable edits; preserve main until applicable checks pass.
+- For each department distinguish source implementation, synthetic tests, packaged Windows checks, and retail acceptance. Do not assign a new completion percentage without a measured milestone audit.
+
 ## Release platform policy — 2026-11-28
 Windows x64 is the sole supported desktop distribution target. Prioritize green Windows preview executables and versioned offline installers in foundation/distribution. No macOS or Linux application artifacts, installer matrix entries, or platform-specific development; retain useful Linux source-level CI without promising Linux compatibility. Prior multi-platform test results are historical evidence, not a support commitment. Preserve portable code and all applicable license terms. Windows clean-machine GUI/runtime verification remains necessary.
 
