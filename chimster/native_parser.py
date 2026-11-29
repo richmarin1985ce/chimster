@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import struct
 import zlib
-from .native_profiles import PROFILES
+from .native_profiles import PROFILES, canonical_profile
 
 @dataclass(frozen=True)
 class Node:
@@ -12,7 +12,7 @@ class Node:
     children: tuple = ()
 
 def parse(profile, data, max_depth=64):
-    p = PROFILES[profile]
+    p = PROFILES[canonical_profile(profile)]
     def walk(start, end, depth):
         if depth > max_depth:
             raise ValueError("group nesting limit")
@@ -35,7 +35,7 @@ def parse(profile, data, max_depth=64):
     return walk(0, len(data), 0)
 
 def subrecords(profile, node, limit=64*1024*1024):
-    p = PROFILES[profile]
+    p = PROFILES[canonical_profile(profile)]
     if node.signature == b"GRUP":
         raise ValueError("group is not a record")
     data = node.payload
