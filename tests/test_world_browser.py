@@ -437,3 +437,49 @@ class WorldBrowserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_existing_transform_preserves_native_header_metadata(self):
+        from chimster.world_draft import Draft
+        from chimster.world_draft_native import export_esp
+        from chimster.native_parser import parse
+        header=record(b"TES4",0,sub(b"HEDR",struct.pack("<fII",1.34,2,0x804)),flags=1)
+        self.base.write_bytes(header+group(0,int.from_bytes(b"STAT","little"),
+            record(b"STAT",0x803,edid("RoadSign"))))
+        first=Draft(Browser.open([self.base]),"first.esp")
+        cell=first.create("TestInterior")
+        ref=first.place(cell,self.static,(100,200,300))
+        original=Path(self.tmp.name)/first.name
+        export_esp(first,original)
+        def find_ref(nodes):
+            for node in nodes:
+                if node.signature==b"REFR":return node
+                found=find_ref(node.children)
+                if found is not None:return found
+            return None
+        raw=original.read_bytes()
+        node=find_ref(parse("new-vegas",raw))
+        old=node.header+node.payload
+        metadata=struct.pack("<IHH",0x1234,15,0x42)
+        raw=raw.replace(old,node.header[:16]+metadata+node.payload,1)
+        original.write_bytes(raw)
+        second=Draft(Browser.open([self.base,original]),"second.esp")
+        second.transform(ref,(125,200,300),yaw=.25,scale=1.25)
+        out=Path(self.tmp.name)/second.name
+        export_esp(second,out)
+        changed=find_ref(parse("new-vegas",out.read_bytes()))
+        self.assertEqual(changed.header[16:24],metadata)
+        self.assertEqual(original.read_bytes(),raw)
+        self.assertEqual(Browser.open([self.base,original,out]).active[ref]["position"],(125,200,300))
+
+    def test_ambiguous_climate_and_weather_preview_fields(self):
+        from chimster.world_climate import decode,weather_preview
+        from chimster.record_graph import Slots
+        slots=Slots("base.esm")
+        weather=struct.pack("<IiI",0x804,100,0)
+        timing=bytes((36,48,108,120,0,0))
+        climate=[(b"WLST",weather),(b"TNAM",timing)]
+        self.assertIsNotNone(decode(climate,slots))
+        self.assertIsNone(decode(climate+[(b"WLST",weather)],slots))
+        preview=[(b"NAM0",bytes(240)),(b"FNAM",struct.pack("<6f",0,100,0,100,1,1))]
+        self.assertIsNotNone(weather_preview(preview))
+        self.assertIsNone(weather_preview(preview+[(b"NAM0",bytes(240))]))
