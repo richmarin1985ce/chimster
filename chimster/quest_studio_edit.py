@@ -30,9 +30,42 @@ def editable_fields(report,data,row):
     if row["deleted"] or report["localized"]:return []
     game=report["game"];parts=parts_at(game,data,row["path"])
     allowed=TEXT.get(game,{}).get(row["signature"],{})
+    modern=game in ("skyrim","skyrim-se") and row["signature"]=="QUST"
+    section=None;stage=None;objective=None;entry=False;alias=None
+    if modern:allowed=dict(allowed) | {b"CNAM":("Stage log",4096),b"NNAM":("Objective",1024)}
     result=[];occurrences={}
     for i,(tag,raw) in enumerate(parts):
         occurrence=occurrences.get(tag,0);occurrences[tag]=occurrence+1
+        if modern:
+            if tag==b"INDX":
+                section="stage";stage=int.from_bytes(raw[:2],"little") if len(raw)==4 else None;entry=False
+            elif tag==b"QSDT":
+                entry=section=="stage" and stage is not None and len(raw)==1
+            elif tag==b"QOBJ":
+                section="objective";objective=int.from_bytes(raw,"little") if len(raw)==2 else None
+            elif tag in (b"ALST",b"ALLS"):
+                section="alias";alias=int.from_bytes(raw,"little") if len(raw)==4 else None
+            elif tag in (b"ANAM",b"ALED"):
+                section="other";alias=None
+            if tag==b"ALID":
+                if section!="alias" or alias is None or i==0 or parts[i-1][0] not in (b"ALST",b"ALLS"):continue
+                allowed=dict(allowed) | {b"ALID":("Alias name",128)}
+            # Only literal float comparisons; preserve function and operands.
+            if tag==b"CTDA" and len(raw)==32 and section in ("stage","objective","alias"):
+                comparison=struct.unpack_from("<f",raw,4)[0]
+                if raw[0]&0x04==0 and raw[0]&0xe0 in (0,32,64,96,128,160) and math.isfinite(comparison):
+                    result.append({"field":i,"tag":"CTDA","occurrence":occurrence,"label":"Condition comparison","value":{"operator":{0:"eq",32:"ne",64:"gt",96:"ge",128:"lt",160:"le"}[raw[0]&0xe0],"value":comparison},"kind":"literal_comparison"})
+            if tag==b"QSDT" and entry:
+                result.append({"field":i,"tag":"QSDT","occurrence":occurrence,"label":f"Stage {stage} outcome flags","value":raw[0]&3,"kind":"stage_flags"})
+            if tag==b"QSTA" and section=="objective" and objective is not None and len(raw)==8:
+                aliases=[int.from_bytes(v,"little") for t,v in parts if t==b"ALST" and len(v)==4]
+                current=int.from_bytes(raw[:4],"little")
+                if current in aliases and len(aliases)==len(set(aliases)):
+                    result.append({"field":i,"tag":"QSTA","occurrence":occurrence,"label":f"Objective {objective} target alias","value":current,"kind":"target_alias","choices":aliases})
+            if tag==b"FNAM" and section=="objective" and objective is not None and len(raw)==4 and i>0 and parts[i-1][0]==b"QOBJ":
+                result.append({"field":i,"tag":"FNAM","occurrence":occurrence,"label":f"Objective {objective} OR-with-previous flag","value":int.from_bytes(raw,"little")&1,"kind":"objective_flag"})
+            if tag==b"CNAM" and not (section=="stage" and entry):continue
+            if tag==b"NNAM" and not (section=="objective" and objective is not None):continue
         if tag not in allowed:continue
         # Classic game text may be CP1252; modern nonlocalized UTF-8 text
         # is intentionally restricted to ASCII until encoding is calibrated.
@@ -43,6 +76,9 @@ def editable_fields(report,data,row):
         try:value=payload.decode(encoding)
         except UnicodeError:continue
         name,limit=allowed[tag]
+        if modern and tag==b"CNAM":name=f"Stage {stage} log"
+        if modern and tag==b"NNAM":name=f"Objective {objective} text"
+        if modern and tag==b"ALID":name=f"Alias {alias} name"
         if len(payload)>limit:continue
         result.append({"field":i,"tag":tag.decode(),"occurrence":occurrence,"label":name,"value":value,"encoding":encoding,"nul":nul,"limit":limit,"kind":"text"})
     if game=="new-vegas" and row["signature"]=="QUST":
@@ -99,7 +135,34 @@ class Session:
         if len(matches)!=1:raise ValueError("field not editable for this native format")
         spec=matches[0];tag=spec["tag"].encode("ascii")
         parts=parts_at(self.game,self.history.data,row["path"]);old=parts[field][1]
-        if spec["kind"]=="outcome":
+        if spec["kind"]=="literal_comparison":
+            if isinstance(value,str):value=json.loads(value)
+            operators={"eq":0,"ne":32,"gt":64,"ge":96,"lt":128,"le":160}
+            if (not isinstance(value,dict) or set(value)!={"operator","value"}
+                    or type(value["operator"]) is not str or value["operator"] not in operators):
+                raise ValueError("invalid comparison operator")
+            number=value["value"]
+            # Bound integers before converting to float: arbitrary-size JSON
+            # integers must fail validation, not raise OverflowError.
+            if type(number) not in (int,float) or abs(number)>3.402823466e38 or not math.isfinite(number) or len(old)!=32:
+                raise ValueError("invalid literal comparison")
+            replacement=bytes([(old[0]&0x1f)|operators[value["operator"]]])+old[1:4]+struct.pack("<f",number)+old[8:]
+        elif spec["kind"]=="target_alias":
+            if isinstance(value,str) and value.isascii() and value.isdecimal() and len(value)<=10:value=int(value)
+            if type(value) is not int or value not in spec["choices"] or len(old)!=8:
+                raise ValueError("target must be an existing reference alias")
+            replacement=struct.pack("<I",value)+old[4:]
+        elif spec["kind"]=="objective_flag":
+            if type(value) is str and value in ("0","1"):value=int(value)
+            if type(value) is not int or value not in (0,1) or len(old)!=4:
+                raise ValueError("invalid objective flag")
+            replacement=struct.pack("<I",(int.from_bytes(old,"little")&~1)|value)
+        elif spec["kind"]=="stage_flags":
+            if type(value) is str and value in ("0","1","2","3"):value=int(value)
+            if type(value) is not int or not 0<=value<=3 or len(old)!=1:
+                raise ValueError("invalid stage outcome flags")
+            replacement=bytes([(old[0]&~3)|value])
+        elif spec["kind"]=="outcome":
             if value not in ("normal","complete","fail"):raise ValueError("invalid stage outcome")
             replacement=bytes([("normal","complete","fail").index(value)])
         elif spec["kind"]=="condition":
