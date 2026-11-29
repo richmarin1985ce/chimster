@@ -47,6 +47,7 @@ def compile_jobs(spec, source_dir):
         jobs.append({"schema":"chimster.reference.v1","asset":a["asset"],"dimensions":a["dimensions"],
                      "views":views,"resolution":spec.get("resolution",32),
                      "surface":a.get("surface",spec.get("surface","block")),
+                     "alignment":a.get("alignment",spec.get("alignment","none")),
                      "texture_size":spec.get("texture_size",256),
                      "materials":{**spec.get("materials",{}),**a.get("materials",{})}})
     return jobs
