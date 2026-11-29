@@ -128,6 +128,22 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def import_reference_kit():
+        import json
+        from pathlib import Path
+        from .reference_kit import build_kit
+        p=filedialog.askopenfilename(title="Modular reference kit job",filetypes=[("Reference kit JSON","*.json")])
+        if not p:return
+        job=Path(p)
+        folder=filedialog.askdirectory(title="Choose parent for new modular kit")
+        if not folder:return
+        name=simpledialog.askstring("Reference Forge","New kit folder name",initialvalue="reference-kit")
+        if not name:return
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name):raise ValueError("Invalid kit folder name")
+        root=Path(folder)/name
+        reports=build_kit(json.loads(job.read_text(encoding="utf-8")),job.parent,root)
+        messagebox.showinfo("Reference Forge",f"Generated {len(reports)} editable asset bundles. Open individual .casset files from the kit folder for review.")
     def import_reference():
         import json
         from pathlib import Path
@@ -368,6 +384,7 @@ def mount(parent):
     refbar=ttk.Frame(parent);refbar.pack(fill="x")
     ttk.Button(refbar,text="Reference Forge — select images",command=guard(reference_images)).pack(side="left")
     ttk.Button(refbar,text="Import calibrated image job / sheet",command=guard(import_reference)).pack(side="left")
+    ttk.Button(refbar,text="Batch modular sheets",command=guard(import_reference_kit)).pack(side="left")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
