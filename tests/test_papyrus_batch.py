@@ -70,3 +70,9 @@ class BatchTests(unittest.TestCase):
         p=plan(*self.args())
         self.assertEqual(p["order"],["b","a"])
         self.assertEqual(p["import_cycle_or_blocked"],["a","b"])
+
+    def test_one_shot_import_iterable(self):
+        args=list(self.args());args[5]=iter(args[5])
+        with patch("chimster.papyrus_batch.build",side_effect=self.mock_build):
+            r=batch(*args,execute=True)
+        self.assertEqual(r["status"],"header-checked")
