@@ -55,3 +55,23 @@ class ProductionQualityTests(unittest.TestCase):
         self.assertEqual(r["geometry_audit"]["boundary_edges"],0)
         self.assertEqual(r["geometry_audit"]["nonmanifold_edges"],0)
         self.assertTrue(all(0<=v<=1 for uv in mesh.uv for v in uv))
+
+    @unittest.skipUnless(importlib.util.find_spec("xatlas") and importlib.util.find_spec("numpy"),"optional UV backend unavailable")
+    def test_diffuse_bundle_preserves_source(self):
+        from PIL import Image
+        from chimster.asset_forge import Session
+        from chimster.asset_project import save,load
+        from chimster.production_atlas import build
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);(root/"textures").mkdir()
+            Image.new("RGB",(16,16),(160,110,70)).save(root/"textures"/"wall.dds")
+            mesh=Mesh([(0.,0.,0.),(1.,0.,0.),(1.,1.,0.),(0.,1.,0.)],
+                      [(0.,0.),(1.,0.),(1.,1.),(0.,1.)],
+                      [((0,1,2),"wall"),((0,2,3),"wall")])
+            s=Session(mesh);s.bind("wall","textures/wall.dds");p=root/"wall.casset";save(s,p)
+            original=p.read_bytes()
+            out,r=build(p,root/"rebaked",256)
+            self.assertEqual(p.read_bytes(),original)
+            self.assertGreater(r["covered_texels"],0)
+            self.assertEqual(load(root/"rebaked"/"wall_atlas.casset").groups(),out.groups())
+            self.assertTrue((root/"rebaked"/"textures"/"reference"/"wall_atlas"/"diffuse.dds").is_file())
