@@ -52,7 +52,7 @@ def read_reference(path, background="alpha", tolerance=24, crop=None):
 
 def uv_for(name, p, dimensions):
     _,_,a,sa,b,sb=VIEWS[name]
-    u=p[a]/dimensions[a];v=p[b]/dimensions[b]
+    u=max(0.,min(1.,p[a]/dimensions[a]));v=max(0.,min(1.,p[b]/dimensions[b]))
     return (u if sa>0 else 1-u,v if sb>0 else 1-v)
 
 def reconstruct(references, dimensions, resolution=32):
@@ -134,6 +134,9 @@ def build(spec, source_dir, output):
     import re
     if not isinstance(asset,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",asset):
         raise ValueError("Invalid asset ID")
+    size=spec.get("texture_size",512)
+    if type(size) is not int or size not in (128,256,512,1024):raise ValueError("Invalid texture size")
+    if not isinstance(spec.get("views"),dict) or not 1<=len(spec["views"])<=6:raise ValueError("Expected one to six views")
     base=Path(source_dir).resolve(); refs={}; hashes={}
     for name,entry in spec["views"].items():
         if name not in VIEWS:raise ValueError("Unknown view")
@@ -149,7 +152,6 @@ def build(spec, source_dir, output):
     with TemporaryDirectory(dir=root.parent) as tmp:
         stage=Path(tmp)/"asset";stage.mkdir()
         tex=stage/"textures"/"reference"/asset;tex.mkdir(parents=True)
-        size=spec.get("texture_size",512)
         for group in s.groups():
             name=group[4:]
             image=texture(*refs[name],size=size) if name in refs else Image.new("RGB",(size,size),(128,128,128))
