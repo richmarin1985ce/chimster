@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p openmw-evidence
           python -m pip install PyFFI==2.2.3
-          python scripts/openmw_fixture.py openmw-evidence
+          python -m scripts.openmw_fixture openmw-evidence
           python -m unittest discover -s tests -p test_openmw.py -v
           python -m unittest discover -s tests -p test_native_typed_tes3.py -v
       - name: Independent TES3 reader check
@@ -69,12 +69,14 @@ jobs:
           cp "$settings" "$XDG_CONFIG_HOME/openmw/settings.cfg"
           cp -a "$(dirname "$resource_cfg")" "$RUNNER_TEMP/openmw-resources"
           cp -a "$mygui/." "$RUNNER_TEMP/openmw-resources/mygui/"
-          # Use only the official template. No retail game, no store credentials.
+          data_args=(--data "$data_dir" --data "$(dirname "$data_dir")")
+          if [[ -d "$data_dir/data" ]]; then data_args+=(--data "$data_dir/data"); fi
+          # Only free official template and original Chimster fixtures. No retail data.
           set +e
           timeout --signal=TERM --kill-after=5s 35s xvfb-run -a openmw \
             --resources "$RUNNER_TEMP/openmw-resources" \
-            --data "$data_dir" --data "$(dirname "$data_dir")" \
-            --content "$(basename "$template")" --skip-menu \
+            "${data_args[@]}" --data "$GITHUB_WORKSPACE/openmw-evidence" \
+            --content "$(basename "$template")" --content Base.esm --content Patch.esp --skip-menu \
             > openmw-evidence/engine.log 2>&1
           rc=$?
           set -e
