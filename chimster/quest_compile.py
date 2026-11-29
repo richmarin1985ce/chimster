@@ -22,6 +22,7 @@ def script_parts(parts):
     return ordinary,scripts
 def checked(collection,expected_source):
     if [k for k,v in collection[:3]]!=[b"SCHR",b"SCDA",b"SCTX"]:raise ValueError("incomplete compiled script")
+    if any(k not in {b"SLSD",b"SCVR",b"SCRO",b"SCRV"} for k,v in collection[3:]):raise ValueError("unexpected compiled script field")
     h,bytecode,source=[v for k,v in collection[:3]]
     if len(h)!=20:raise ValueError("invalid SCHR")
     refs,size,variables,typ,flags=struct.unpack_from("<IIIHH",h,4)
@@ -87,8 +88,13 @@ def attach(draft,compiled,output):
         return b"".join(result)
     result=walk(0,len(raw))
     if p.read_bytes()!=raw or d.read_bytes()!=donor:raise ValueError("source changed")
-    with q.open("xb") as f:f.write(result)
+    created=False
     try:
+        with q.open("xb") as f:
+            created=True
+            f.write(result)
         if set(index(scan(q)))!=set(x):raise ValueError("output identity mismatch")
-    except Exception:q.unlink();raise
+    except Exception:
+        if created:q.unlink(missing_ok=True)
+        raise
     return {"output":str(q),"attached_scripts":count,"scope":"structural validation of externally compiled bytecode; engine behavior unverified"}
