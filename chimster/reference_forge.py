@@ -164,6 +164,13 @@ def build(spec, source_dir, output):
     from .reference_materials import validate_settings, bake_maps
     validate_settings(settings)
     mesh,report=reconstruct(refs,spec["dimensions"],spec.get("resolution",32),spec.get("surface","block"))
+    reduction=spec.get("reduction")
+    if reduction is not None:
+        if not isinstance(reduction,dict) or set(reduction)-{"ratio","error_fraction"}:
+            raise ValueError("Invalid reduction settings")
+        from .reference_reduce import reduce_mesh
+        mesh,report["reduction"]=reduce_mesh(mesh,**reduction)
+        report.update(mesh.stats())
     from .reference_quality import audit
     report["geometry_audit"]=audit(mesh)
     report["alignment"]=alignment_report
