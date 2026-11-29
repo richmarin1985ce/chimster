@@ -47,3 +47,22 @@ class CurveTests(unittest.TestCase):
         for i in range(3):
             for j in range(11):
                 self.assertTrue(min(vals[i:i+2])-1e-9<=smooth_sample(vals,(i+j/10)/3)<=max(vals[i:i+2])+1e-9)
+
+    def test_automatic_profile_bundle(self):
+        from chimster.reference_curve import analyze,build
+        from chimster.asset_project import load
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);p=root/"urn.png"
+            im=Image.new("RGBA",(96,128),(0,0,0,0))
+            ImageDraw.Draw(im).ellipse((15,12,80,115),fill=(160,130,100,255))
+            im.save(p)
+            _,info=analyze(p)
+            self.assertTrue(info["profile_supported"])
+            self.assertGreater(info["bilateral_symmetry_iou"],.9)
+            session,r=build(p,root/"out",rings=32,sides=24)
+            self.assertEqual(len(session.mesh.faces),len(load(root/"out"/"curved_asset.casset").mesh.faces))
+            self.assertTrue((root/"out"/"front-mask.png").is_file())
+            self.assertTrue((root/"out"/"curved_asset.obj").is_file())
+            self.assertTrue(r["review_required"])
+            self.assertEqual(r["provenance"]["side_profile"],"inferred depth ratio")
+            with self.assertRaises(FileExistsError):build(p,root/"out")
