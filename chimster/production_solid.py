@@ -3,6 +3,7 @@
 New UVs are planar projections, not preserved source texture coordinates.
 """
 from math import isfinite
+from itertools import product
 from .flora import Mesh,cross
 from .lod import validate_mesh
 from .reference_quality import audit
@@ -11,6 +12,17 @@ def vector(v,positive=False):
     if not isinstance(v,(tuple,list)) or len(v)!=3 or any(type(x) not in (int,float) or not isfinite(x) or abs(x)>10000 or positive and x<=0 for x in v):
         raise ValueError("Invalid solid dimensions or position")
     return tuple(v)
+
+def chamfer_points(size,bevel):
+    """24 points defining a flat-chamfered rectangular solid, exact outer bounds."""
+    if type(bevel) not in (int,float) or not isfinite(bevel) or not 0<=bevel<min(size)/2:
+        raise ValueError("Chamfer must be less than half the smallest dimension")
+    points=set()
+    for axis in range(3):
+        for signs in product((0,1),repeat=3):
+            points.add(tuple((size[k] if signs[k] else 0) if k==axis else
+                             (size[k]-bevel if signs[k] else bevel) for k in range(3)))
+    return sorted(points)
 
 def construct(spec):
     if spec.get("schema")!="chimster.architecture-solid.v1":raise ValueError("Unknown solid schema")
@@ -21,10 +33,12 @@ def construct(spec):
     except ImportError as exc:raise RuntimeError("Optional Manifold backend not installed") from exc
     solid=None
     for row in operations:
-        if set(row)!={"op","size","origin"}:raise ValueError("Invalid box operation")
+        if not {"op","size","origin"}<=set(row) or set(row)-{"op","size","origin","bevel"}:raise ValueError("Invalid box operation")
         op=row["op"]
         size=vector(row["size"],True);origin=vector(row["origin"])
-        box=Manifold.cube(size).translate(origin)
+        bevel=row.get("bevel",0)
+        points=chamfer_points(size,bevel)
+        box=(Manifold.hull_points(points) if bevel else Manifold.cube(size)).translate(origin)
         if solid is None:
             if op!="add":raise ValueError("Start with an additive solid")
             solid=box
