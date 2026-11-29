@@ -59,22 +59,34 @@ jobs:
           template="$(cat "$RUNNER_TEMP/openmw-template-path")"
           data_dir="$(dirname "$template")"
           root="$RUNNER_TEMP/example-suite/game_template"
-          settings="$root/settings.cfg"
-          mygui="$root/resources/mygui"
-          resource_cfg="$(dpkg -L openmw-data | awk '/\/resources\/mygui\/openmw_font.xml$/ {print; exit}')"
+          test -d "$root"
+          settings="$(find "$root" -type f -name settings.cfg -print -quit)"
+          mygui="$(find "$root" -type d -name mygui -print -quit)"
+          echo "Template settings: $settings; UI: $mygui"
+          test -n "$settings"
           test -f "$settings"
-          test -d "$mygui"
-          test -n "$resource_cfg"
-          test -f "$resource_cfg"
-          resources="$(dirname "$(dirname "$resource_cfg")")"
-          [[ "$resources" == /usr/share/*/openmw/resources ]]
-          [[ "$mygui" == "$RUNNER_TEMP/example-suite/game_template/resources/mygui" ]]
+          resource_file="$(dpkg -L openmw-data | awk '/\/resources\/mygui\// {print; exit}')"
+          if [[ -n "$resource_file" ]]; then
+            resources="${resource_file%%/mygui/*}"
+          else
+            resources="$(dpkg -L openmw-data | awk '/\/resources$/ {print; exit}')"
+          fi
+          echo "System resources: $resources"
+          case "$resources" in /usr/share/*/resources) ;; *) exit 1 ;; esac
+          test -d "$resources"
           export XDG_CONFIG_HOME="$RUNNER_TEMP/openmw-config"
           export XDG_DATA_HOME="$RUNNER_TEMP/openmw-data"
           mkdir -p "$XDG_CONFIG_HOME/openmw" "$XDG_DATA_HOME"
           cp "$settings" "$XDG_CONFIG_HOME/openmw/settings.cfg"
           cp -a "$resources" "$RUNNER_TEMP/openmw-resources"
-          cp -a "$mygui/." "$RUNNER_TEMP/openmw-resources/mygui/"
+          if [[ -n "$mygui" ]]; then
+            [[ "$mygui" == "$root/"* ]]
+            test -d "$mygui"
+            mkdir -p "$RUNNER_TEMP/openmw-resources/mygui"
+            cp -a "$mygui/." "$RUNNER_TEMP/openmw-resources/mygui/"
+          else
+            echo "No template UI override directory; using installed resources."
+          fi
           data_args=(--data "$data_dir" --data "$root")
           mkdir -p openmw-evidence/meshes
           cp openmw-evidence/replacement.nif openmw-evidence/meshes/replacement.nif
