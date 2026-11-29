@@ -30,3 +30,12 @@ This table records candidate upstream licensing, not a completed legal review of
 4. Rebuild the Flagstaff motor court with original detailed artwork, wear variations, windows, recesses and trim. Compare a rendered assembly against the previous synthetic fixture, then verify in game. Repeat across the six expansion mods.
 
 No claim of in-game visual quality is supported by the initial backend tests alone. Connector-first repository access; no DNS changes or workarounds, free standard runners for public synthetic tests, preserve private data.
+
+
+## Second integration pass
+
+Manifold 3.5.4 is pinned in the isolated optional dependency group. Construct architecture solid takes a JSON job with schema chimster.architecture-solid.v1 and up to 64 ordered operations. Each operation contains op (add, subtract or intersect), size (positive XYZ) and origin (XYZ). The first must add. The backend produces new planar material groups and UVs with a closed-edge audit. It does not preserve imported material semantics, implement general arbitrary-mesh Boolean editing, bevel geometry, or generate native collision.
+
+Rebake UV atlas (diffuse) reads a saved textured asset, generates xatlas charts, samples original colors via barycentric UV correspondence, checks for inter-chart overlap and subpixel triangles, and pads unoccupied texels from neighboring chart colors. It saves a new editable asset and diffuse DDS with mipmaps. Source projects are untouched. Cutout materials are rejected; existing normal maps are explicitly omitted because tangent frames change with UVs. This is not high-to-low baking or guaranteed mip isolation. The output uses a square atlas; rectangular packing may change texel density. The desktop prompts before either operation.
+
+The optional-backend workflow requires all three imports and exercises the actual doorway volume subtraction, xatlas conversion and complete diffuse bundle, on Windows and Linux. No new library is installed in the base package. Standard workflows on the previous revision succeeded, but optional backend execution was not returned in that status response; do not equate standard test success with successful optional imports. Keep the dependency branch isolated until verified.
