@@ -55,7 +55,8 @@ def uv_for(name, p, dimensions):
     u=max(0.,min(1.,p[a]/dimensions[a]));v=max(0.,min(1.,p[b]/dimensions[b]))
     return (u if sa>0 else 1-u,v if sb>0 else 1-v)
 
-def reconstruct(references, dimensions, resolution=32):
+def reconstruct(references, dimensions, resolution=32, surface="block"):
+    # Preserve the original sharp modular block mode by default.
     """Intersect foreground silhouettes and extract outward, merged voxel faces.
 
     Dimensions describe the complete calibrated image frame (including padding).
@@ -65,6 +66,7 @@ def reconstruct(references, dimensions, resolution=32):
         raise ValueError("Specify three positive frame dimensions")
     if type(resolution) is not int or not 8<=resolution<=48:
         raise ValueError("Resolution must be 8–48")
+    if surface not in ("block","interpolated"):raise ValueError("Invalid surface mode")
     names=set(references)
     if names-set(VIEWS) or (names!={"front"} and not {"front","right","top"}<=names):
         raise ValueError("Use front only (extrusion), or at least front/right/top")
@@ -88,6 +90,12 @@ def reconstruct(references, dimensions, resolution=32):
         _,_,a,_,b,_=VIEWS[name]
         target={(x,y) for x in range(counts[a]) for y in range(counts[b]) if masks[name][x,y]}
         coverage[name]=round(len(projected & target)/len(projected | target),4)
+    if surface=="interpolated":
+        from .reference_surface import extract
+        mesh=extract(solid,counts,step,VIEWS,uv_for,names,dimensions)
+        return mesh,{"method":"front extrusion" if len(names)==1 else "orthographic visual hull",
+                     "surface":surface,"grid":counts,"occupied_voxels":len(solid),"silhouette_iou":coverage,
+                     "unobserved_views":sorted(set(VIEWS)-names),**mesh.stats()}
     mesh=Mesh()
     for name,(axis,sign,a,_,b,_) in VIEWS.items():
         for plane in range(counts[axis]):
@@ -114,7 +122,7 @@ def reconstruct(references, dimensions, resolution=32):
                 mesh.add(vertices,[uv_for(name,p,dimensions) for p in vertices],[(0,1,2),(0,2,3)],group)
                 if len(mesh.vertices)>60000:raise ValueError("Geometry budget exceeded; reduce resolution")
     return mesh,{"method":"front extrusion" if len(names)==1 else "orthographic visual hull",
-                 "grid":counts,"occupied_voxels":len(solid),"silhouette_iou":coverage,
+                 "surface":surface,"grid":counts,"occupied_voxels":len(solid),"silhouette_iou":coverage,
                  "unobserved_views":sorted(set(VIEWS)-names),**mesh.stats()}
 
 def texture(rgb, mask, size=512):
@@ -149,7 +157,7 @@ def build(spec, source_dir, output):
     if not isinstance(settings,dict) or set(settings)-{"relief_strength","roughness","metallic"}:raise ValueError("Invalid material settings")
     from .reference_materials import validate_settings, bake_maps
     validate_settings(settings)
-    mesh,report=reconstruct(refs,spec["dimensions"],spec.get("resolution",32))
+    mesh,report=reconstruct(refs,spec["dimensions"],spec.get("resolution",32),spec.get("surface","block"))
     s=Session(mesh); root=Path(output)
     if root.exists():raise FileExistsError(root)
     root.parent.mkdir(parents=True,exist_ok=True)
