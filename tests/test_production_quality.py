@@ -146,3 +146,12 @@ class ProductionQualityTests(unittest.TestCase):
         self.assertTrue(all(m is None for m,_ in levels))
         self.assertTrue(all("omitted" in r["status"] for _,r in levels))
         self.assertEqual(len(mesh.faces),2)
+
+    def test_motor_court_art_mesh(self):
+        from chimster.production_motor_court import facade,MATERIALS
+        from chimster.asset_forge import Session
+        mesh=facade();s=Session(mesh)
+        self.assertEqual(len(mesh.faces),564)
+        self.assertEqual(set(s.groups()),set(MATERIALS))
+        self.assertTrue(all(0<=v<=1 for uv in mesh.uv for v in uv))
+        self.assertGreater(max(p[2] for p in mesh.vertices),3)
