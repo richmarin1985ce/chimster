@@ -6,6 +6,7 @@ from math import sqrt,cos,sin,pi,floor,ceil,isfinite
 from PIL import Image
 from .flora import cross
 from .lod import validate_mesh
+from .production_bvh import BVH
 
 def sub(a,b):return tuple(x-y for x,y in zip(a,b))
 def add(a,b):return tuple(x+y for x,y in zip(a,b))
@@ -34,25 +35,22 @@ def ray(tri,o,d,limit):
 
 def bake(low,high,size=128,cage=.05,ao_distance=.2,ao_samples=4):
     validate_mesh(low);validate_mesh(high)
-    if type(size) is not int or size not in (64,128,256):raise ValueError("Experimental bake size must be 64,128,256")
+    if type(size) is not int or size not in (64,128,256,512):raise ValueError("Experimental bake size must be 64,128,256,512")
     if type(ao_samples) is not int or not 0<=ao_samples<=8:raise ValueError("Invalid AO sample count")
     if any(type(x) not in (int,float) or not isfinite(x) or not 1e-6<=x<=1000 for x in (cage,ao_distance)):
         raise ValueError("Invalid bake distances")
-    if len(low.faces)>2000 or len(high.faces)>2000:raise ValueError("Experimental triangle budget")
+    if len(low.faces)>12000 or len(high.faces)>60000:raise ValueError("Experimental triangle budget")
     if any(not 0<=v<=1 for uv in low.uv for v in uv):raise ValueError("Normalized destination UV required")
     src=[triangle(*(high.vertices[i] for i in ids)) for ids,_ in high.faces]
+    index=BVH(src)
     normals=Image.new("RGB",(size,size),(128,128,255));ao=Image.new("L",(size,size),255)
-    mask=Image.new("L",(size,size),0);occupied=set();covered=hits=misses=0;budget=0
+    mask=Image.new("L",(size,size),0);occupied=set();covered=hits=misses=0;budget=visits=0;raster_work=0
     def cast(o,d,limit,ignore=None):
-        nonlocal budget
-        budget+=len(src)
-        if budget>6000000:raise ValueError("Ray budget exceeded; reduce bake size or mesh complexity")
-        found=None
-        for i,t in enumerate(src):
-            if i==ignore:continue
-            h=ray(t,o,d,limit)
-            if h is not None and (found is None or h[0]<found[0]):found=(h[0],h[1],i)
-        return found
+        nonlocal budget,visits
+        hit,tests,nodes=index.nearest(o,d,limit,ray,ignore)
+        budget+=tests;visits+=nodes
+        if budget>20000000 or visits>30000000:raise ValueError("Ray work budget exceeded; reduce bake complexity")
+        return hit
     for ids,_ in low.faces:
         p,q,r=[low.vertices[i] for i in ids];e1,e2=sub(q,p),sub(r,p)
         n=unit(cross(e1,e2));u,v,w=[low.uv[i] for i in ids]
@@ -62,6 +60,8 @@ def bake(low,high,size=128,cage=.05,ao_distance=.2,ao_samples=4):
         bitangent=mul(unit(cross(n,tangent)),1 if det>0 else -1)
         a,b,c=[(uv[0]*size,(1-uv[1])*size) for uv in (u,v,w)]
         den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+        raster_work+=(min(size,ceil(max(a[0],b[0],c[0])))-max(0,floor(min(a[0],b[0],c[0]))))*(min(size,ceil(max(a[1],b[1],c[1])))-max(0,floor(min(a[1],b[1],c[1]))))
+        if raster_work>size*size*32:raise ValueError("UV raster work budget exceeded")
         for y in range(max(0,floor(min(a[1],b[1],c[1]))),min(size,ceil(max(a[1],b[1],c[1])))):
             for x in range(max(0,floor(min(a[0],b[0],c[0]))),min(size,ceil(max(a[0],b[0],c[0])))):
                 px,py=x+.5,y+.5
@@ -93,5 +93,5 @@ def bake(low,high,size=128,cage=.05,ao_distance=.2,ao_samples=4):
                     ao.putpixel((x,y),round(255*(1-blocked/ao_samples)))
     if not hits:raise ValueError("No valid high-surface hits")
     return {"normal":normals,"ao":ao,"coverage":mask},{"covered":covered,"hits":hits,"misses":misses,
-        "ray_triangle_tests":budget,"normal_basis":"flat-face DirectX convention; not MikkTSpace",
+        "ray_triangle_tests":budget,"bvh_node_visits":visits,"acceleration":"median-split BVH","normal_basis":"flat-face DirectX convention; not MikkTSpace",
         "scope":"experimental geometric bake; no padding, smoothing, or target shader validation"}
