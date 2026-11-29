@@ -11,7 +11,7 @@ from .reference_quality import audit
 from .lod import validate_mesh
 
 def silhouette(path,mode="outline",threshold=100):
-    if mode not in ("outline","filled") or type(threshold) is not int or not 10<=threshold<=245:
+    if mode not in ("outline","filled","auto") or type(threshold) is not int or not 10<=threshold<=245:
         raise ValueError("Invalid sketch mode or threshold")
     p=Path(path)
     if not p.is_file() or p.stat().st_size>32*1024*1024:raise ValueError("Expected bounded local sketch")
@@ -33,14 +33,17 @@ def silhouette(path,mode="outline",threshold=100):
         raise ValueError("No usable sketch silhouette")
     if bbox[0]==0 or bbox[1]==0 or bbox[2]==mask.width or bbox[3]==mask.height:
         raise ValueError("Sketch touches image boundary; include blank margins")
-    if mode=="outline":
+    if mode in ("outline","auto"):
         # Fill enclosed areas only. Open strokes remain open and are not healed.
         padded=ImageOps.expand(mask,border=1,fill=0)
         ImageDraw.floodfill(padded,(0,0),128)
         filled=padded.point(lambda v:0 if v==128 else 255).crop((1,1,mask.width+1,mask.height+1))
-        if sum(filled.histogram()[255:])<=mask.histogram()[255]:
+        ink=mask.histogram()[255];area=filled.histogram()[255]
+        if area<=ink and mode=="outline":
             raise ValueError("No closed outline found; use filled mode for solid silhouettes")
-        mask=filled
+        if area>ink:mask=filled
+        elif mode=="auto" and ink<.45*(bbox[2]-bbox[0])*(bbox[3]-bbox[1]):
+            raise ValueError("Ambiguous sparse or open sketch; review outline or filled mode")
     return mask
 
 def profile(mask):
@@ -125,3 +128,43 @@ def loft(front, height=1.,depth_ratio=1.,side=None,rings=64,sides=32):
         "provenance":{"front_profile":"observed silhouette","side_profile":"observed silhouette" if side_info else "inferred depth ratio",
                       "cross_sections":"inferred elliptical geometry","caps":"inferred closure"},
         "geometry_audit":quality,"review_required":True,**m.stats()}
+
+def analyze(path,mode="auto",threshold=100):
+    mask=silhouette(path,mode,threshold)
+    try:rows,info=profile(mask)
+    except ValueError as exc:
+        return mask,{"suggested_method":"manual or visual-hull reconstruction","profile_supported":False,"reason":str(exc)}
+    widths=[b-a for a,b in rows];mean=sum(widths)/len(widths)
+    variation=max(widths)-min(widths)
+    info.update({"profile_supported":True,"width_variation":round(variation,4),
+                 "shape_hint":"near_constant_width" if variation<.08 else "varying_width",
+                 "mean_normalized_width":round(mean,4),
+                 "scope":"geometry cues, not semantic object classification"})
+    return mask,info
+
+def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",threshold=100,rings=64,sides=32):
+    from tempfile import TemporaryDirectory
+    from hashlib import sha256
+    import json
+    from .asset_forge import Session
+    from .asset_project import save
+    root=Path(output)
+    if root.exists() or root.is_symlink():raise FileExistsError(root)
+    front,info=analyze(source,mode,threshold)
+    if not info.get("profile_supported"):raise ValueError(info["reason"])
+    side_mask=silhouette(side,mode,threshold) if side is not None else None
+    mesh,report=loft(front,height,depth_ratio,side_mask,rings,sides)
+    report.update({"schema":"chimster.sketch-curve.result.v1","analysis":info,
+                   "source_sha256":sha256(Path(source).read_bytes()).hexdigest(),
+                   "side_sha256":sha256(Path(side).read_bytes()).hexdigest() if side is not None else None,
+                   "status":"editable untextured inferred geometry; review required"})
+    root.parent.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=root.parent) as tmp:
+        stage=Path(tmp)/"curve";stage.mkdir()
+        front.save(stage/"front-mask.png")
+        if side_mask:side_mask.save(stage/"side-mask.png")
+        session=Session(mesh);save(session,stage/"curved_asset.casset")
+        session.export_obj(stage/"curved_asset.obj")
+        (stage/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+        stage.rename(root)
+    return session,report
