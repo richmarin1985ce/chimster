@@ -7,7 +7,7 @@ The Asset Forge tab offers "Reference Forge — select images" (guided file sele
 
     python -m chimster.reference_forge job.json output-folder
 
-The result includes editable .casset, OBJ/MTL, per-observed-direction PNG and DDS projected colors, and a manifest with source hashes, calibration, silhouette IoU, occupied voxels and geometry statistics. Original images are unchanged. Output directories must be new. The CPU-only visual hull intersects binary silhouettes, extracts outward surface quads and greedily merges coplanar regions; no native format is written by the reconstruction algorithm. Hidden directions use a neutral material.
+The result includes editable .casset, OBJ/MTL, per-direction PNG and DDS projected colors and material maps, and a manifest with source hashes, calibration, silhouette IoU, occupied voxels and geometry statistics. Original images are unchanged. Output directories must be new. The CPU-only visual hull intersects binary silhouettes, extracts outward surface quads and greedily merges coplanar regions; no native format is written by the reconstruction algorithm. Hidden directions use a neutral material.
 
 ## Reference art contract
 Generate consistent straight-on orthographic views, no perspective, drop shadows, labels, grids or other objects inside each crop. Use transparent foreground masks or a flat uniform background that differs from all parts of the object. Preserve the same world frame and scale, including padding: front looks from -Y; right from +X; top from +Z; rear and left mirror the horizontal axis. Include dimensions of the complete frame, not only the visible object. Each view may be a separate file or an explicit crop of one sheet; no automatic sheet splitting or alignment is claimed.
@@ -34,9 +34,40 @@ For a front-only design the explicit depth is extruded; no single-image hidden g
 1. Actual synthetic tests and Windows packaged UI exercise, then generated-art benchmark with known geometry. Track dimensions, silhouette agreement, triangle budget, texture coverage and visual comparison.
 2. In-app reference sheet slicing, background masks, view registration and live previews; reference and calibration edits.
 3. Smooth surface/feature-aware reconstruction, retopology and seam-aware UVs; modular sockets, dimensions and editable segmentation.
-4. Texture preview, de-lighting, seam blending, bake and texture maps (height-derived normals only when explicitly marked approximate; roughness/metalness authored or inferred with uncertainty).
+4. Texture preview, de-lighting, seam blending, improved bake and validated material adapters. Initial normal, roughness and metallic outputs implemented; target-specific packing and shader review pending.
 5. Reuse existing collision, LOD and native export stages, validating supported game profiles independently. Add engine-neutral glTF export only after interface review.
 6. Expose staged image jobs through Chimster's existing AI interoperability interface using artifact IDs and approval/rollback, with no mandatory external credentials. ChatGPT-generated artwork can be manually imported now once implementation is validated; direct ChatGPT image generation integration is not implemented.
 7. Optional future photographic multiview calibration and learned depth/reconstruction only after license, compute and offline support review. Do not require external paid services or make claims of exact unseen geometry.
 
 Run `python -m unittest discover -s tests -p test_reference_forge.py -v`. Tests added; do not mark passed without execution.
+
+## Modular sheets and materials (second production pass)
+
+Use one equal-cell grid per orthographic direction, with exactly the same module order and calibrated framing in each cell. The batch importer crops cells deterministically; it does not identify unlabeled objects or automatically align inconsistent perspectives. Keep sheet cells free of labels and shadows. Empty unused cells are allowed. Individual dimensions describe each cell's full frame, including padding.
+
+Example batch job:
+```json
+{
+  "schema": "chimster.reference-kit.v1",
+  "grid": [2, 1],
+  "sheets": {
+    "front": {"file": "front.png"},
+    "right": {"file": "right.png"},
+    "top": {"file": "top.png"}
+  },
+  "assets": [
+    {"asset": "wall_panel", "dimensions": [2.4, 0.4, 3.0]},
+    {"asset": "door_frame", "dimensions": [1.4, 0.4, 3.0], "materials": {"roughness": 0.6}}
+  ],
+  "resolution": 32,
+  "texture_size": 256,
+  "materials": {"relief_strength": 2, "roughness": 0.8, "metallic": 0}
+}
+```
+
+Run `python -m chimster.reference_kit kit.json new-kit-folder` or use Batch modular sheets in Asset Forge. Up to 24 modules; each gets an editable project, portable OBJ/MTL, textures and its own manifest. The batch fails without publishing the final folder if an input fails validation before publishing. A filesystem error during final publication can leave partial output; do not treat it as complete without checking the manifest. Output is not installed into game data automatically.
+
+Normal maps are flat by default. Optional relief_strength (0–16) derives a smoothed luminance gradient, restricted to the interior of the foreground mask to avoid false silhouette edges. It is an artistic approximation, not recovered surface relief. Roughness and metallic values (0–1) are user-authored constants, configurable per module. DDS normal paths are bound to the editable project; roughness and metallic are portable sidecars, not native Bethesda packed maps. Check target-specific conventions and color space. The neutral OBJ/MTL still references source-color PNGs only.
+
+### Infrastructure policy
+Use free standard hosted runners for public, nonconfidential synthetic tests; the existing Foundation workflow already uses ubuntu-latest. Isolate experimental dependencies on separate branches. Never upload private code, confidential images, proprietary game data or credentials to public branches, workflows or logs. Use suitable local execution or the authorized GitHub connector when direct Git/runner access fails. Keep core and showcase changes independently reviewable; do not merge on unverified tests. No additional dependency is introduced in this pass.
