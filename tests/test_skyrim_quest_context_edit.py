@@ -39,3 +39,21 @@ class SkyrimQuestContextTests(unittest.TestCase):
                 with self.subTest(value=value), self.assertRaises(ValueError):
                     session.edit("quest",0,value,"revision")
             commit.assert_not_called()
+
+    def test_literal_comparison_preserves_unedited_bytes(self):
+        import struct
+        from types import SimpleNamespace
+        from chimster.quest_studio_edit import Session
+        session=Session.__new__(Session)
+        session.game="skyrim-se"
+        session.report={"sha256":"revision"}
+        session.history=SimpleNamespace(data=b"")
+        session.row=lambda key: {"path":[1]}
+        session.fields=lambda key: [{"field":0,"tag":"CTDA","occurrence":0,"kind":"literal_comparison"}]
+        old=bytes([0x11,1,2,3])+struct.pack("<f",1.0)+bytes(range(8,32))
+        with patch("chimster.quest_studio_edit.parts_at",return_value=[(b"CTDA",old)]), patch.object(session,"commit_fields") as commit:
+            session.edit("quest",0,{"operator":"ge","value":2.5},"revision")
+            operation=commit.call_args.args[0][0]
+            self.assertEqual(operation["expected"],old)
+            self.assertEqual(operation["replacement"],bytes([0x71])+old[1:4]+struct.pack("<f",2.5)+old[8:])
+            self.assertEqual(commit.call_args.args[1],"revision")

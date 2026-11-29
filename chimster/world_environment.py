@@ -109,10 +109,13 @@ def effective(index,key):
             issues.append("Invalid inheritance chain for "+name);return None,None
         env=index.worlds[k].get("environment",{})
         parent=env.get("parent")
-        if parent and env.get("inheritance",(0,))[0]&INHERIT.get(name,0):
+        if env.get("inheritance",(0,))[0]&INHERIT.get(name,0):
+            if not parent:
+                issues.append("Missing parent for inherited "+name)
+                return None,None
             return field(Identity(*parent),name,seen|{k})
         return env.get(name),k
-    for name in set(FIELDS)|set(LINKS)|set(TEXTURES):
+    for name in sorted(set(FIELDS)|set(LINKS)|set(TEXTURES)):
         value,provider=field(key,name,set())
         if value is not None:
             values[name]=value;providers[name]=(provider.origin,provider.local)
