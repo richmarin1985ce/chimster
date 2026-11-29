@@ -48,6 +48,7 @@ def compile_jobs(spec, source_dir):
                      "views":views,"resolution":spec.get("resolution",32),
                      "surface":a.get("surface",spec.get("surface","block")),
                      "alignment":a.get("alignment",spec.get("alignment","none")),
+                     "conform":a.get("conform",spec.get("conform",False)),
                      "reduction":a.get("reduction",spec.get("reduction")),
                      "seams":a.get("seams",spec.get("seams")),
                      "sockets":a.get("sockets",spec.get("sockets")),
