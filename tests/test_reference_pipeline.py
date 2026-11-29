@@ -69,6 +69,26 @@ class ReferencePipelineTests(unittest.TestCase):
             self.assertIsNone(report["proposal_token"])
             self.assertEqual(report["summary"]["triangles"],12)
 
+    def test_ai_calibrated_depth_preview(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);project=Project.create(root/"project","Depth","newvegas")
+            Image.new("RGB",(4,4),(120,100,80)).save(root/"rgb.png")
+            Image.new("I;16",(4,4),100).save(root/"depth.png")
+            project.add("rgb","texture",root/"rgb.png",0)
+            project.add("depth","texture",root/"depth.png",1)
+            spec={"schema":"chimster.reference-depth.v1","asset":"panel",
+                  "rgb_artifact_id":"rgb","depth_artifact_id":"depth",
+                  "camera":{"fx":2,"fy":2,"cx":1.5,"cy":1.5,"depth_scale":.01}}
+            p=root/"job.json";p.write_text(json.dumps(spec))
+            project.add("job","other",p,2)
+            prod=Production(project,None,False)
+            report=prod.preview("reference-depth","job","result",3)
+            self.assertEqual(report["summary"]["triangles"],18)
+            self.assertTrue(report["summary"]["open_surface"])
+            self.assertFalse(report["summary"]["depth_inferred"])
+            self.assertIsNone(report["proposal_token"])
+            self.assertEqual(project.read()["revision"],3)
+
     def test_all_six_expansion_briefs(self):
         p=Path(__file__).resolve().parents[1]/"examples/expansions/architecture-kits.json"
         items=briefs(json.loads(p.read_text()))
