@@ -105,3 +105,44 @@ class ProductionQualityTests(unittest.TestCase):
         self.assertEqual(maps["normal"].getpixel((8,56)),(128,128,255))
         self.assertEqual(maps["ao"].getpixel((8,56)),255)
         self.assertEqual(maps["coverage"].getpixel((8,56)),255)
+
+    def test_spatial_index_matches_bruteforce(self):
+        from chimster.production_high_bake import triangle,ray
+        from chimster.production_bvh import BVH
+        triangles=[triangle((i*3.,0.,0.),(i*3.+1.,0.,0.),(i*3.,1.,0.)) for i in range(100)]
+        index=BVH(triangles)
+        for i in (0,19,50,99):
+            origin=(i*3.+.2,.2,1.)
+            direction=(0.,0.,-1.)
+            expected=min((h[0],j) for j,t in enumerate(triangles)
+                         if (h:=ray(t,origin,direction,2)) is not None)
+            hit,tests,visits=index.nearest(origin,direction,2,ray)
+            self.assertEqual((hit[0],hit[2]),expected)
+            self.assertLess(tests,20)
+            self.assertIsNone(index.nearest(origin,direction,2,ray,ignore=i)[0])
+        self.assertIsNone(index.nearest((-2.,0.,1.),(0.,0.,-1.),2,ray)[0])
+
+    def test_collision_preserves_door_opening(self):
+        from chimster.production_collision import collision
+        spec={"schema":"chimster.architecture-solid.v1","operations":[
+            {"op":"add","size":[4,.4,3],"origin":[0,0,0]},
+            {"op":"subtract","size":[1.2,1,2.2],"origin":[1.4,-.3,-.1]}]}
+        recipe=collision(spec,"stone")
+        boxes=recipe["boxes"]
+        self.assertEqual(len(boxes),3)
+        volume=sum((b["max"][0]-b["min"][0])*(b["max"][1]-b["min"][1])*(b["max"][2]-b["min"][2]) for b in boxes)
+        self.assertAlmostEqual(volume,4*.4*3-1.2*.4*2.1)
+        self.assertFalse(any(all(a<v<c for a,v,c in zip(b["min"],(2.,.2,1.),b["max"])) for b in boxes))
+        spec["operations"][0]["bevel"]=.01
+        with self.assertRaises(ValueError):collision(spec)
+
+    def test_lod_ladder_omits_unsafe_or_redundant_tiers(self):
+        from chimster.production_lod import ladder
+        mesh=Mesh([(0.,0.,0.),(1.,0.,0.),(1.,1.,0.),(0.,1.,0.)],
+                  [(0.,0.),(1.,0.),(1.,1.),(0.,1.)],
+                  [((0,1,2),"wall"),((0,2,3),"wall")])
+        levels=ladder(mesh)
+        self.assertEqual(len(levels),3)
+        self.assertTrue(all(m is None for m,_ in levels))
+        self.assertTrue(all("omitted" in r["status"] for _,r in levels))
+        self.assertEqual(len(mesh.faces),2)
