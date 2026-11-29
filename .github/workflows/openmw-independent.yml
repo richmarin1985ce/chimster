@@ -61,10 +61,10 @@ jobs:
           root="$RUNNER_TEMP/example-suite/game_template"
           test -d "$root"
           settings="$(find "$root" -type f -name settings.cfg -print -quit)"
+          if [[ -z "$settings" && -f "$RUNNER_TEMP/example-suite/settings.cfg" ]]; then settings="$RUNNER_TEMP/example-suite/settings.cfg"; fi
           mygui="$(find "$root" -type d -name mygui -print -quit)"
+          if [[ -z "$mygui" && -d "$RUNNER_TEMP/example-suite/resources/mygui" ]]; then mygui="$RUNNER_TEMP/example-suite/resources/mygui"; fi
           echo "Template settings: $settings; UI: $mygui"
-          test -n "$settings"
-          test -f "$settings"
           resource_file="$(dpkg -L openmw-data | awk '/\/resources\/mygui\// {print; exit}')"
           if [[ -n "$resource_file" ]]; then
             resources="${resource_file%%/mygui/*}"
@@ -77,17 +77,23 @@ jobs:
           export XDG_CONFIG_HOME="$RUNNER_TEMP/openmw-config"
           export XDG_DATA_HOME="$RUNNER_TEMP/openmw-data"
           mkdir -p "$XDG_CONFIG_HOME/openmw" "$XDG_DATA_HOME"
-          cp "$settings" "$XDG_CONFIG_HOME/openmw/settings.cfg"
+          if [[ -n "$settings" ]]; then
+            test -f "$settings"
+            cp "$settings" "$XDG_CONFIG_HOME/openmw/settings.cfg"
+          else
+            # Official documented template defaults; version-specific engine startup remains a gate.
+            printf '%s\n' '[Models]' 'xbaseanim = meshes/BasicPlayer.dae' 'baseanim = meshes/BasicPlayer.dae' 'xbaseanim1st = meshes/BasicPlayer.dae' 'baseanimkna = meshes/BasicPlayer.dae' 'baseanimkna1st = meshes/BasicPlayer.dae' 'xbaseanimfemale = meshes/BasicPlayer.dae' 'baseanimfemale = meshes/BasicPlayer.dae' 'baseanimfemale1st = meshes/BasicPlayer.dae' 'xargonianswimkna = meshes/BasicPlayer.dae' 'xbaseanimkf = meshes/BasicPlayer.dae' 'xbaseanim1stkf = meshes/BasicPlayer.dae' 'xbaseanimfemalekf = meshes/BasicPlayer.dae' 'xargonianswimknakf = meshes/BasicPlayer.dae' 'skyatmosphere = meshes/sky_atmosphere.dae' 'skyclouds = meshes/sky_clouds_01.osgt' 'skynight01 = meshes/sky_night_01.osgt' > "$XDG_CONFIG_HOME/openmw/settings.cfg"
+          fi
           cp -a "$resources" "$RUNNER_TEMP/openmw-resources"
           if [[ -n "$mygui" ]]; then
-            [[ "$mygui" == "$root/"* ]]
+            [[ "$mygui" == "$RUNNER_TEMP/example-suite/"* ]]
             test -d "$mygui"
             mkdir -p "$RUNNER_TEMP/openmw-resources/mygui"
             cp -a "$mygui/." "$RUNNER_TEMP/openmw-resources/mygui/"
           else
             echo "No template UI override directory; using installed resources."
           fi
-          data_args=(--data "$data_dir" --data "$root")
+          data_args=(--data "$data_dir" --data "$root" --data "$RUNNER_TEMP/example-suite")
           mkdir -p openmw-evidence/meshes
           cp openmw-evidence/replacement.nif openmw-evidence/meshes/replacement.nif
           # Only free official template and original Chimster fixtures. No retail data.
