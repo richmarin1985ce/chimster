@@ -7,7 +7,7 @@ import json,re,shutil
 from .asset_project import load
 from .modern_nif import GAMES
 
-def package(source,output,game,scale,legacy_diffuse_only=False):
+def package(source,output,game,scale,legacy_diffuse_only=False,helper=None):
     source=Path(source).resolve();root=Path(output)
     if source.suffix.lower()!=".casset" or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",source.stem):
         raise ValueError("Expected named reference asset project")
@@ -36,7 +36,8 @@ def package(source,output,game,scale,legacy_diffuse_only=False):
             q=stage/name;q.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,q)
         rel="meshes/reference/"+source.stem+".nif"
         nif=stage/rel;nif.parent.mkdir(parents=True)
-        native=session.export_nif(nif,game,scale)
+        if legacy and helper is not None:raise ValueError("Legacy export does not use a modern helper")
+        native=session.export_nif(nif,game,scale) if helper is None else session.export_nif(nif,game,scale,helper=helper)
         if not nif.is_file() or native.get("triangles")!=len(session.mesh.faces):
             raise ValueError("Native export did not return expected geometry")
         files={p.relative_to(stage).as_posix():sha256(p.read_bytes()).hexdigest() for p in sorted(stage.rglob("*")) if p.is_file()}
@@ -55,5 +56,6 @@ def main():
     p.add_argument("asset",type=Path);p.add_argument("output",type=Path)
     p.add_argument("game");p.add_argument("--scale",required=True,type=float)
     p.add_argument("--legacy-diffuse-only",action="store_true")
-    a=p.parse_args();print(json.dumps(package(a.asset,a.output,a.game,a.scale,a.legacy_diffuse_only),indent=2))
+    p.add_argument("--helper",type=Path,help="Explicit trusted local native bridge for source checkout")
+    a=p.parse_args();print(json.dumps(package(a.asset,a.output,a.game,a.scale,a.legacy_diffuse_only,a.helper),indent=2))
 if __name__=="__main__":main()
