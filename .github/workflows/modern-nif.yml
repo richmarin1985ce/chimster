@@ -48,6 +48,14 @@ jobs:
           path: flagstaff-art-output/
           if-no-files-found: error
 
+      - name: Build detailed modular Last Resort kit
+        run: python -m chimster.production_motor_court_kit flagstaff-kit-output --size 256 --helper "${{ github.workspace }}/build/nifbridge/chimster-nifbridge"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flagstaff-motor-court-art-pass-02
+          path: flagstaff-kit-output/
+          if-no-files-found: error
+
   windows-native-nif:
     runs-on: windows-latest
     timeout-minutes: 25
