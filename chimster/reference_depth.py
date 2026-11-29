@@ -43,3 +43,45 @@ def reconstruct_depth(rgb,depth,fx,fy,cx,cy,depth_scale=1.,stride=1,max_jump=.1)
     validate_mesh(m)
     return m,{"method":"calibrated RGB-D visible surface","skipped_triangles":skipped,
               "open_surface":True,"depth_inferred":False,**m.stats()}
+
+def build(spec,source_dir,output):
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    import json,re
+    from .asset_forge import Session
+    from .asset_project import save
+    if spec.get("schema")!="chimster.reference-depth.v1":raise ValueError("Unknown depth job schema")
+    asset=spec["asset"]
+    if not isinstance(asset,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",asset):raise ValueError("Invalid asset ID")
+    base=Path(source_dir).resolve()
+    def read(key):
+        p=(base/spec[key]).resolve()
+        if not p.is_relative_to(base) or not p.is_file() or p.stat().st_size>16*1024*1024:raise ValueError("Invalid local image")
+        with Image.open(p) as im:
+            if im.format not in ("PNG","TIFF") or max(im.size)>1024:raise ValueError("Use bounded PNG or TIFF RGB-D frames")
+            return im.copy()
+    rgb=read("rgb").convert("RGB");depth=read("depth")
+    mesh,report=reconstruct_depth(rgb,depth,**spec["camera"])
+    session=Session(mesh);root=Path(output)
+    if root.exists():raise FileExistsError(root)
+    root.parent.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=root.parent) as temp:
+        stage=Path(temp)/"depth";stage.mkdir()
+        tex=stage/"textures"/"reference"/asset;tex.mkdir(parents=True)
+        rgb.save(tex/"perspective.png");rgb.save(tex/"perspective.dds")
+        session.bind("ref_perspective",f"textures/reference/{asset}/perspective.dds")
+        save(session,stage/(asset+".casset"))
+        report["status"]="open visible surface; not a completed solid or inferred hidden geometry"
+        (stage/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+        root.mkdir()
+        for p in stage.iterdir():p.rename(root/p.name)
+    return session,report
+
+def main():
+    from pathlib import Path
+    import argparse,json
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("job",type=Path);p.add_argument("output",type=Path)
+    a=p.parse_args();_,r=build(json.loads(a.job.read_text(encoding="utf-8")),a.job.parent,a.output)
+    print(json.dumps(r,indent=2))
+if __name__=="__main__":main()
