@@ -94,6 +94,40 @@ def mount(parent):
         if not path:return
         from .asset_nif_import import import_modern
         replace(import_modern(path,None))
+    def reference_images():
+        from pathlib import Path
+        from os.path import commonpath
+        from .reference_forge import build
+        types=[("Reference images","*.png *.jpg *.jpeg *.webp")]
+        front=filedialog.askopenfilename(title="Select calibrated FRONT view",filetypes=types)
+        if not front:return
+        views={"front":Path(front).resolve()}
+        multi=messagebox.askyesno("Reference Forge","Use multiple aligned orthographic views? No = front-only extrusion with explicit depth.")
+        if multi:
+            for name in ("right","top"):
+                path=filedialog.askopenfilename(title="Select "+name.upper()+" view",filetypes=types)
+                if not path:return
+                views[name]=Path(path).resolve()
+            if messagebox.askyesno("Reference Forge","Add optional back, left and bottom views?"):
+                for name in ("back","left","bottom"):
+                    path=filedialog.askopenfilename(title="Select "+name.upper()+" view (Cancel to skip)",filetypes=types)
+                    if path:views[name]=Path(path).resolve()
+        dims=simpledialog.askstring("Reference calibration","Full image-frame width depth height (including padding), in model units",initialvalue="1 1 1")
+        if dims is None:return
+        dimensions=list(map(float,dims.split()))
+        mode="alpha" if messagebox.askyesno("Foreground","Use transparent alpha as foreground mask? No = remove uniform corner background.") else "corner"
+        asset=simpledialog.askstring("Reference Forge","Asset ID (letters, digits, underscores or hyphens)",initialvalue="reference_asset")
+        if not asset:return
+        folder=filedialog.askdirectory(title="Choose parent for the new asset folder")
+        if not folder:return
+        import re
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",asset):raise ValueError("Invalid asset ID")
+        base=Path(commonpath([str(p.parent) for p in views.values()]))
+        spec={"schema":"chimster.reference.v1","asset":asset,"dimensions":dimensions,
+              "views":{n:{"file":p.relative_to(base).as_posix(),"background":mode} for n,p in views.items()}}
+        candidate,report=build(spec,base,Path(folder)/asset)
+        replace(candidate)
+        messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
     def import_reference():
         import json
         from pathlib import Path
@@ -331,7 +365,9 @@ def mount(parent):
                     (("Open asset",open_project),("Save new asset",save_project),("Simplify LOD",simplify),("Undo",undo),("Export OBJ",export_obj),("Export NIF",export_nif))):
         bar=ttk.Frame(parent);bar.pack(fill="x")
         for label,fn in actions:ttk.Button(bar,text=label,command=guard(fn)).pack(side="left")
-    ttk.Button(parent,text="Reference Forge — import image job",command=guard(import_reference)).pack(anchor="w")
+    refbar=ttk.Frame(parent);refbar.pack(fill="x")
+    ttk.Button(refbar,text="Reference Forge — select images",command=guard(reference_images)).pack(side="left")
+    ttk.Button(refbar,text="Import calibrated image job / sheet",command=guard(import_reference)).pack(side="left")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
