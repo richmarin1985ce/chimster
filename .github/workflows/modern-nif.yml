@@ -30,6 +30,16 @@ jobs:
         env:
           CHIMSTER_NIFBRIDGE: ${{ github.workspace }}/build/nifbridge/chimster-nifbridge
 
+      - name: Install existing image dependency for reference fixture
+        run: python -m pip install "Pillow>=10,<13"
+      - name: Exercise Flagstaff motor court reference-to-native pipeline
+        run: python -m chimster.reference_motor_court reference-motor-court-output --helper "${{ github.workspace }}/build/nifbridge/chimster-nifbridge"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flagstaff-motor-court-synthetic-fixture
+          path: reference-motor-court-output/
+          if-no-files-found: error
+
   windows-native-nif:
     runs-on: windows-latest
     timeout-minutes: 25
