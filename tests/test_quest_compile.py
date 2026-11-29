@@ -38,3 +38,12 @@ class CompileTests(unittest.TestCase):
         for name in ("../Quest.esp","..\\\\Quest.esp","C:Quest.esp","Quest.txt",""):
             with self.subTest(name=name),self.assertRaisesRegex(ValueError,"invalid plugin name"):
                 attach_bytes("new-vegas",raw,revision(raw),plugin=name,donor=b"")
+
+    def test_compiled_collection_rejects_duplicate_fields(self):
+        code=b"fixture";source=b"SetStage Quest 10"
+        header=struct.pack("<4xIIIHH",0,len(code),0,0,1)
+        valid=[(b"SCHR",header),(b"SCDA",code),(b"SCTX",source)]
+        self.assertEqual(checked(valid,source),valid)
+        for field in valid:
+            with self.subTest(field=field[0]),self.assertRaisesRegex(ValueError,"unexpected compiled script field"):
+                checked(valid+[field],source)
