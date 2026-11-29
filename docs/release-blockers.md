@@ -1,14 +1,14 @@
 # Release blockers — internal alpha
 
-Evidence snapshot: main b7446abab1d52d02b2b1af07a748d42b9d0f44a4; PR #50 head 454b2207f2f379d943cbe992449b350012142234.
-No public release authorized.
+Evidence snapshot: main `feb182b83df17385544d7d65dc8cc64527429c4d`; merged PR #50 tested head `6ec120a5e2552e6b47135cf5764724e0e6022eb9`. No public release authorized.
 
 | Gate | Evidence | Remaining |
 |---|---|---|
-| Main regression | Connector returns no PR-triggered runs or combined statuses for main; push runs not visible | Obtain exact-main regression results; no merge until applicable checks pass |
-| Quest Studio | PR #50: four successful workflows, three running at snapshot; 11 ahead / 13 behind main | Revalidate reconciled head; synthetic byte preservation tests; native retail roundtrip |
-| Windows runtime | Earlier PR packaging success is not independent installation evidence | Clean Windows install, launch, upgrade, uninstall and helper checks |
-| Native records / NIF | Synthetic and public-format fixture checks are not retail certification | Cross-profile native roundtrip and dependency/identity verification |
+| Main regression | No PR-triggered runs or combined statuses returned for exact main; push runs not visible through connector | Obtain exact-main regression evidence before further merges |
+| Quest Studio | PR #50 merged after seven successful workflows; synthetic condition byte-preservation coverage in tests/test_skyrim_quest_context_edit.py | Independent native retail roundtrip; localized and VR writes remain gated |
+| Windows preview | [Run 46207493781](https://github.com/richmarin1985ce/chimster/actions/runs/46207493781), job 141173431542: native helper build, unittest discovery, package build, manual check, PyInstaller, helper bundling, offline manual and portable desktop verification all passed | Exact-main repeat; independent clean-machine launch and helper execution |
+| Windows installer | [Run 46207493809](https://github.com/richmarin1985ce/chimster/actions/runs/46207493809), job 141173431686: bundled helper, release build and artifact upload passed | Exact-main repeat; independent offline install, launch, upgrade, uninstall and helper checks |
+| Native records / NIF | PR #50 foundation, public fixtures, legacy NIF, modern NIF and OpenGL workflows passed | Cross-profile native roundtrip and dependency/identity verification; retail certification |
 | Worldspace / materials / UI | Not certified by this pass | End-to-end native workspace, transaction, undo and rendering validation |
 
-Implementation, synthetic tests, packaged runtime and retail verification are separate gates. No percentage assigned without audited inventory.
+Implementation, synthetic tests, packaged runtime and retail verification are separate gates. No percentage assigned without audited inventory. Historical branches dev/native-worldspace, dev/modern-nif-viewport, dev/record-editor-completion and dev/integration-quick-wins have zero commits ahead of this main snapshot; no reconciliation needed for those four branches.
