@@ -140,6 +140,34 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def generate_architecture_collision():
+        import json
+        from pathlib import Path
+        from .production_collision import collision
+        from .production_solid import construct
+        from .asset_forge import Session
+        p=filedialog.askopenfilename(title="Choose unchamfered architecture job",filetypes=[("Solid JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>128*1024:raise ValueError("Solid job too large")
+        spec=json.loads(path.read_text(encoding="utf-8"))
+        material=simpledialog.askstring("Collision","FO3/FNV Havok material",initialvalue="stone")
+        if not material:return
+        recipe=collision(spec,material)
+        mesh,_=construct(spec);candidate=Session(mesh)
+        candidate.set_collision(recipe)
+        if messagebox.askyesno("Collision candidate",f"Replace editing session with matching solid and {len(recipe['boxes'])} collision boxes? Review before native export."):
+            replace(candidate)
+    def generate_production_lods():
+        from pathlib import Path
+        from .production_lod import build
+        p=filedialog.askopenfilename(title="Choose original editable asset",filetypes=[("Asset project","*.casset")])
+        if not p:return
+        folder=filedialog.askdirectory(title="Choose parent for new LOD bundle")
+        if not folder:return
+        report=build(p,Path(folder)/(Path(p).stem+"-lods"))
+        count=sum("file" in r for r in report["tiers"])
+        messagebox.showinfo("LOD candidates",f"{count} reduced tiers produced. Protected geometry can cause tiers to be omitted. Review before native registration.")
     def bake_high_detail_maps():
         from pathlib import Path
         from .asset_project import load
@@ -158,11 +186,13 @@ def mount(parent):
         if not folder:return
         dest=Path(folder)/(Path(low).stem+"-detail-bake")
         if dest.exists():raise ValueError("Bake output already exists")
-        maps,report=bake(load(low).mesh,load(high).mesh,64,cage,radius)
+        size=simpledialog.askinteger("High-detail bake","Resolution: 64, 128, 256 or 512",initialvalue=128,minvalue=64,maxvalue=512)
+        if size is None:return
+        maps,report=bake(load(low).mesh,load(high).mesh,size,cage,radius)
         dest.mkdir()
         for name,image in maps.items():
             image.save(dest/(name+".png"))
-            (dest/(name+".dds")).write_bytes(mip_dds(64,64,image.convert("RGBA").tobytes(),normal=name=="normal"))
+            (dest/(name+".dds")).write_bytes(mip_dds(size,size,image.convert("RGBA").tobytes(),normal=name=="normal"))
         (dest/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
         messagebox.showinfo("High-detail bake",f"{report['hits']} valid projections; {report['misses']} misses. Experimental maps, not automatically bound.")
     def construct_architecture_solid():
@@ -519,6 +549,8 @@ def mount(parent):
     ttk.Button(parent,text="Construct architecture solid",command=guard(construct_architecture_solid)).pack(anchor="w")
     ttk.Button(parent,text="Rebake UV atlas (diffuse)",command=guard(rebake_production_atlas)).pack(anchor="w")
     ttk.Button(parent,text="Bake high-detail normal / AO",command=guard(bake_high_detail_maps)).pack(anchor="w")
+    ttk.Button(parent,text="Generate architecture collision",command=guard(generate_architecture_collision)).pack(anchor="w")
+    ttk.Button(parent,text="Generate optimized LOD tiers",command=guard(generate_production_lods)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
