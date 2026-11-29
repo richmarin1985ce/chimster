@@ -20,19 +20,20 @@ def box(mesh,origin,size,group):
     for ids in ((3,2,1,0),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)):
         mesh.add([pts[i] for i in ids],[(0,0),(1,0),(1,1),(0,1)],[(0,1,2),(0,2,3)],group)
 
-def facade():
+def facade(include_door=True):
     m=Mesh()
     # Main wall segments around genuine door and window apertures.
     for x,z,w,h in ((0,0,.65,3),(1.8,0,.65,3),(4.4,0,1.6,3),
                     (.65,2.25,1.15,.75),(2.45,0,1.95,.95),(2.45,2.25,1.95,.75)):
         box(m,(x,0,z),(w,.32,h),"stucco")
-    # Door, recessed behind masonry plane. Separate wood panels, trim and lock.
-    box(m,(.73,.23,.05),(.99,.075,2.12),"timber")
+    # Keep frame in the shell; the door can be supplied as a separate asset.
     for x in (.66,1.73):box(m,(x,-.045,.02),(.075,.12,2.25),"timber")
     box(m,(.66,-.045,2.18),(1.145,.12,.075),"timber")
-    for z in (.25,1.22):
-        box(m,(.84,.18,z),(.77,.04,.76),"paint")
-    box(m,(1.53,.12,1.02),(.055,.08,.10),"steel")
+    if include_door:
+        box(m,(.73,.23,.05),(.99,.075,2.12),"timber")
+        for z in (.25,1.22):
+            box(m,(.84,.18,z),(.77,.04,.76),"paint")
+        box(m,(1.53,.12,1.02),(.055,.08,.10),"steel")
     # Window: opaque dusty glass approximation, deeply set in opening.
     box(m,(2.50,.21,1.00),(1.85,.035,1.20),"glass")
     for x in (2.43,4.34,3.37):
