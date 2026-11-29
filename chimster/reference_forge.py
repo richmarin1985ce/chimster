@@ -145,6 +145,10 @@ def build(spec, source_dir, output):
             raise ValueError("Expected bounded local reference file")
         refs[name]=read_reference(path,entry.get("background","alpha"),entry.get("tolerance",24),entry.get("crop"))
         hashes[name]=sha256(path.read_bytes()).hexdigest()
+    settings=spec.get("materials",{})
+    if not isinstance(settings,dict) or set(settings)-{"relief_strength","roughness","metallic"}:raise ValueError("Invalid material settings")
+    from .reference_materials import validate_settings, bake_maps
+    validate_settings(settings)
     mesh,report=reconstruct(refs,spec["dimensions"],spec.get("resolution",32))
     s=Session(mesh); root=Path(output)
     if root.exists():raise FileExistsError(root)
@@ -157,7 +161,13 @@ def build(spec, source_dir, output):
             image=texture(*refs[name],size=size) if name in refs else Image.new("RGB",(size,size),(128,128,128))
             image.save(tex/(name+".png"))
             image.save(tex/(name+".dds"))
-            s.bind(group,f"textures/reference/{asset}/{name}.dds")
+            mask=refs[name][1].resize((size,size),Image.Resampling.NEAREST) if name in refs else Image.new("L",(size,size),0)
+            maps=bake_maps(image,mask,settings)
+            for suffix,map_image in maps.items():
+                map_image.save(tex/(name+suffix+".png"))
+                map_image.save(tex/(name+suffix+".dds"))
+            s.bind(group,f"textures/reference/{asset}/{name}.dds",
+                   f"textures/reference/{asset}/{name}_n.dds")
         save(s,stage/(asset+".casset"))
         # Neutral OBJ/MTL output with relative PNGs for other engines.
         obj=stage/(asset+".obj");s.export_obj(obj)
@@ -166,9 +176,11 @@ def build(spec, source_dir, output):
             f"newmtl {g}\nKd 1 1 1\nmap_Kd textures/reference/{asset}/{g[4:]}.png\n\n" for g in s.groups()),encoding="utf-8")
         report.update({"asset":asset,"input_sha256":hashes,"calibration":spec,
                        "status":"editable approximate geometry; projected color, not de-lit albedo",
+                       "material_settings":settings,"material_maps":"normal (DirectX convention), roughness and metallic; approximate/author-controlled",
                        "warnings":["Occluded cavities and hidden surfaces cannot be inferred from silhouettes.",
                                    "Review alignment, stair-step geometry, UV seams, lighting, topology and collision before export.",
-                                   "No native NIF, inferred normals, or retail validation."]})
+                                   "Normal maps use optional luminance-based relief, not measured geometry. Roughness and metallic are authored constants.",
+                                   "No native NIF or retail validation."]})
         (stage/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
         root.mkdir()
         for entry in stage.iterdir():entry.rename(root/entry.name)
