@@ -127,6 +127,12 @@ def mount(parent):
         alignment="translate" if multi and messagebox.askyesno("Reference alignment","Correct moderate translation differences? Images must already share scale and orientation.") else "none"
         spec={"schema":"chimster.reference.v1","asset":asset,"dimensions":dimensions,"surface":surface,"alignment":alignment,
               "views":{n:{"file":p.relative_to(base).as_posix(),"background":mode} for n,p in views.items()}}
+        if messagebox.askyesno("Polygon reduction","Try bounded polygon reduction while protecting sharp edges and texture seams?"):
+            ratio=simpledialog.askfloat("Polygon reduction","Target fraction of original triangles",initialvalue=.5,minvalue=.1,maxvalue=1)
+            if ratio is None:return
+            error=simpledialog.askfloat("Polygon reduction","Maximum vertex displacement as fraction of asset diagonal",initialvalue=.02,minvalue=.0001,maxvalue=.1)
+            if error is None:return
+            spec["reduction"]={"ratio":ratio,"error_fraction":error}
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
