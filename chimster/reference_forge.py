@@ -174,18 +174,36 @@ def build(spec, source_dir, output):
     from .reference_quality import audit
     report["geometry_audit"]=audit(mesh)
     report["alignment"]=alignment_report
+    socket_settings=spec.get("sockets")
+    if socket_settings is not None:
+        if not isinstance(socket_settings,dict) or set(socket_settings)-{"min_coverage"}:
+            raise ValueError("Invalid socket settings")
+        from .reference_sockets import propose
+        report["socket_candidates"]=propose(mesh,**socket_settings)
+    seam_settings=spec.get("seams")
+    if seam_settings is not None and (not isinstance(seam_settings,dict) or set(seam_settings)-{"radius","strength"}):
+        raise ValueError("Invalid seam settings")
     s=Session(mesh); root=Path(output)
     if root.exists():raise FileExistsError(root)
     root.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=root.parent) as tmp:
         stage=Path(tmp)/"asset";stage.mkdir()
         tex=stage/"textures"/"reference"/asset;tex.mkdir(parents=True)
+        images={};masks={}
         for group in s.groups():
             name=group[4:]
-            image=texture(*refs[name],size=size) if name in refs else Image.new("RGB",(size,size),(128,128,128))
+            images[group]=texture(*refs[name],size=size) if name in refs else Image.new("RGB",(size,size),(128,128,128))
+            masks[group]=refs[name][1].resize((size,size),Image.Resampling.NEAREST) if name in refs else Image.new("L",(size,size),0)
+        if seam_settings is not None:
+            from .reference_seams import blend
+            observed={g:im for g,im in images.items() if g[4:] in refs}
+            blended,report["texture_seams"]=blend(mesh,observed,masks,**seam_settings)
+            images.update(blended)
+        for group in s.groups():
+            name=group[4:]
+            image=images[group];mask=masks[group]
             image.save(tex/(name+".png"))
             image.save(tex/(name+".dds"))
-            mask=refs[name][1].resize((size,size),Image.Resampling.NEAREST) if name in refs else Image.new("L",(size,size),0)
             maps=bake_maps(image,mask,settings)
             for suffix,map_image in maps.items():
                 map_image.save(tex/(name+suffix+".png"))
