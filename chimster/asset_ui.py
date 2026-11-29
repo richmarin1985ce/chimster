@@ -140,6 +140,21 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def assemble_reference_kit():
+        import json
+        from pathlib import Path
+        from .reference_assembly import build
+        p=filedialog.askopenfilename(title="Socket assembly job",filetypes=[("Assembly JSON","*.json")])
+        if not p:return
+        folder=filedialog.askdirectory(title="Choose parent for new assembly")
+        if not folder:return
+        name=simpledialog.askstring("Reference Forge","New assembly folder",initialvalue="reference-assembly")
+        if not name:return
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name):raise ValueError("Invalid assembly folder name")
+        job=Path(p);root=Path(folder)/name
+        scene,report=build(json.loads(job.read_text(encoding="utf-8")),job.parent,root)
+        messagebox.showinfo("Reference Forge",f"Planned {len(scene.instances)} instances. Open assembly.json in the portable scene workbench for review. Native placement, textures and collision require separate verification.")
     def import_reference_kit():
         import json
         from pathlib import Path
@@ -397,6 +412,7 @@ def mount(parent):
     ttk.Button(refbar,text="Reference Forge — select images",command=guard(reference_images)).pack(side="left")
     ttk.Button(refbar,text="Import calibrated image job / sheet",command=guard(import_reference)).pack(side="left")
     ttk.Button(refbar,text="Batch modular sheets",command=guard(import_reference_kit)).pack(side="left")
+    ttk.Button(parent,text="Assemble reference modules",command=guard(assemble_reference_kit)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
