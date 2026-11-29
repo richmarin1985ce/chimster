@@ -98,7 +98,7 @@ def mount(parent):
         from pathlib import Path
         from os.path import commonpath
         from .reference_forge import build
-        types=[("Reference images","*.png *.jpg *.jpeg *.webp")]
+        types=[("Reference images","*.png *.jpg *.jpeg *.bmp *.webp")]
         front=filedialog.askopenfilename(title="Select calibrated FRONT view",filetypes=types)
         if not front:return
         views={"front":Path(front).resolve()}
@@ -284,6 +284,35 @@ def mount(parent):
         job=Path(p);root=Path(folder)/name
         scene,report=build(json.loads(job.read_text(encoding="utf-8")),job.parent,root)
         messagebox.showinfo("Reference Forge",f"Planned {len(scene.instances)} instances. Open assembly.json in the portable scene workbench for review. Native placement, textures and collision require separate verification.")
+    def sketch_curve():
+        from pathlib import Path
+        from .reference_curve import analyze,build
+        types=[("Sketch images","*.png *.jpg *.jpeg *.bmp *.webp")]
+        source=filedialog.askopenfilename(title="Front orthographic sketch or silhouette",filetypes=types)
+        if not source:return
+        mode=simpledialog.askstring("Sketch interpretation","Mask mode: auto, outline or filled",initialvalue="auto")
+        if not mode:return
+        _,info=analyze(source,mode)
+        if not info.get("profile_supported"):
+            messagebox.showinfo("Sketch interpretation",info["reason"]+"; use multi-view or reviewed construction graph instead.")
+            return
+        side=None
+        if messagebox.askyesno("Curved completion","Add a matching orthographic side sketch?"):
+            side=filedialog.askopenfilename(title="Matching side orthographic sketch",filetypes=types)
+            if not side:return
+        height=simpledialog.askfloat("Sketch calibration","Object height in model units",initialvalue=1.,minvalue=.0001,maxvalue=10000)
+        if height is None:return
+        ratio=1.
+        if side is None:
+            ratio=simpledialog.askfloat("Inferred depth","Depth/width ratio (1 = circular section)",initialvalue=1.,minvalue=.05,maxvalue=4.)
+            if ratio is None:return
+        if not messagebox.askyesno("Review curved completion",f"Measured silhouette symmetry: {info['bilateral_symmetry_iou']:.1%}. Generate an elliptical loft with inferred cross-sections and closed ends? Not semantic object recognition."):
+            return
+        folder=filedialog.askdirectory(title="Choose parent for editable curve bundle")
+        if not folder:return
+        candidate,report=build(source,Path(folder)/(Path(source).stem+"-curve"),height=height,depth_ratio=ratio,side=side,mode=mode)
+        replace(candidate)
+        messagebox.showinfo("Curved asset",f"Saved {report['triangles']} triangles, OBJ, masks and provenance. Inspect inferred surfaces before texturing.")
     def build_described_board():
         import json
         from pathlib import Path
@@ -587,6 +616,7 @@ def mount(parent):
     ttk.Button(parent,text="Bake high-detail normal / AO",command=guard(bake_high_detail_maps)).pack(anchor="w")
     ttk.Button(parent,text="Generate architecture collision",command=guard(generate_architecture_collision)).pack(anchor="w")
     ttk.Button(parent,text="Generate optimized LOD tiers",command=guard(generate_production_lods)).pack(anchor="w")
+    ttk.Button(parent,text="Interpret sketch / complete curved geometry",command=guard(sketch_curve)).pack(anchor="w")
     ttk.Button(parent,text="Generate described concept-board kit",command=guard(build_described_board)).pack(anchor="w")
     ttk.Button(parent,text="Import reviewed construction graph",command=guard(import_construction_graph)).pack(anchor="w")
     from .font_picker import text_asset_dialog
