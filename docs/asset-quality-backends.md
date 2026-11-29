@@ -1,0 +1,32 @@
+# Asset Forge production-quality backends
+
+This isolated dependency-review branch builds on Reference Forge PR #61. Keep the default installation working without optional geometry packages. Do not publish proprietary artwork or game assets to public CI.
+
+## Implemented in this branch
+
+* Optional MIT-licensed xatlas Python binding (0.0.11) and NumPy in the asset-quality extra; public Windows/Linux CPython 3.12 wheel tests. The adapter validates original triangle winding, material groups, and source vertex correspondence. It returns the new UV mesh and the original UV per remapped vertex. It deliberately does not replace the UVs of a textured asset in place. Texture rebaking, chart-aware dilation, atlas resolution and texel-density validation are required before production binding.
+* Native procedural architectural material generation (weathered stucco, rusted steel, aged timber, concrete) using the existing Pillow and texture engine. Deterministic seed, weather amount, color, height, normal, roughness, metallic and specular maps; PNG and uncompressed DDS with full mip chains. Optional explicit specular-in-normal-alpha authoring; do not assume all Bethesda shader profiles use that channel. Material parameters are artistic approximations, not measured physical properties. No geometric AO or high-to-low baking yet.
+* Desktop material generation controls and original synthetic regression fixtures. CI generates example stucco/timber/steel material bundles as artifacts. No automatic installation or external API calls.
+
+## Candidate dependency review
+
+| Project | Upstream license | Proposed scope |
+| --- | --- | --- |
+| https://github.com/jpcy/xatlas and https://github.com/mworchel/xatlas-python | MIT | UV charts and packing; optional adapter now |
+| https://github.com/elalish/manifold | Apache-2.0 | Solid Boolean geometry, openings, architecture; validate watertight inputs and attribute transfer |
+| https://github.com/zeux/meshoptimizer | MIT | Mesh simplification, optimized indices, LOD with error budgets |
+| https://github.com/mikedh/trimesh | MIT | Mesh inspection and interchange; avoid duplicating existing operations |
+| https://github.com/AcademySoftwareFoundation/MaterialX | Apache-2.0 | Material graph interchange; shader/baking adapter required |
+| https://github.com/AcademySoftwareFoundation/OpenImageIO | Apache-2.0 plus legacy BSD portions | Optional advanced image and texture conversion |
+| https://www.blender.org/about/license/ | GPL | Optional separate advanced worker; Blender API scripts GPL-compatible, redistribution/source obligations and third-party notices reviewed before bundling |
+
+This table records candidate upstream licensing, not a completed legal review of transitive dependencies or binaries. Before shipping any optional library, verify exact versions, licenses, wheel architecture, notices and redistribution obligations. Do not embed Blender in the MIT core or bundle its runtime by default. Keep optional native features capability-detected. Prefer existing native tools where adequate.
+
+## Next production gates
+
+1. UV source-to-atlas color rebake, padding and mip-safe chart isolation; validate before rebinding.
+2. Manifold CSG candidate with original beveled architecture fixtures and explicit material reassignment.
+3. High-to-low normal/AO bake and shader profile validation, geometry/collision and LOD.
+4. Rebuild the Flagstaff motor court with original detailed artwork, wear variations, windows, recesses and trim. Compare a rendered assembly against the previous synthetic fixture, then verify in game. Repeat across the six expansion mods.
+
+No claim of in-game visual quality is supported by the initial backend tests alone. Connector-first repository access; no DNS changes or workarounds, free standard runners for public synthetic tests, preserve private data.
