@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install --only-binary=:all: ".[asset-quality]"
-      - run: python -c "import numpy, xatlas; print('Optional geometry backend imported')"
+      - run: python -c "import numpy, xatlas, manifold3d; print('Optional geometry backend imported')"
       - run: python -m unittest discover -s tests -p test_production_quality.py -v
       - run: python -c "from chimster.production_material import build; build('weathered_stucco','quality-output/stucco',512,7,.9); build('aged_timber','quality-output/timber',512,7,.9); build('rusted_steel','quality-output/steel',512,7,.9)"
       - uses: actions/upload-artifact@v4
