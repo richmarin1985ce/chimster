@@ -164,6 +164,12 @@ def build(spec, source_dir, output):
     from .reference_materials import validate_settings, bake_maps
     validate_settings(settings)
     mesh,report=reconstruct(refs,spec["dimensions"],spec.get("resolution",32),spec.get("surface","block"))
+    conform=spec.get("conform",False)
+    if type(conform) is not bool:raise ValueError("Invalid conform option")
+    if conform:
+        from .reference_conform import conform as conform_mesh
+        mesh,report["conform"]=conform_mesh(mesh)
+        report.update(mesh.stats())
     reduction=spec.get("reduction")
     if reduction is not None:
         if not isinstance(reduction,dict) or set(reduction)-{"ratio","error_fraction"}:
