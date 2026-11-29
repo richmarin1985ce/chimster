@@ -138,6 +138,38 @@ class Production:
                     lip=q.read_bytes()
                 summary={**xwma_info(raw),"lip_bytes":len(lip),"lip_validated":False}
                 outputs.append((output_id,"audio",name+".fuz",pack_fuz(raw,lip)))
+            elif operation=="reference-reconstruct":
+                from .reference_forge import build as reconstruct_reference
+                from zipfile import ZipFile, ZIP_DEFLATED
+                _,p=source(id,limit=128*1024)
+                spec=read_json(p,128*1024)
+                if spec.get("schema")!="chimster.reference.v1" or not isinstance(spec.get("views"),dict):
+                    raise ValueError("Expected reference job with artifact IDs")
+                if not 1<=len(spec["views"])<=6:raise ValueError("Reference view budget")
+                if type(spec.get("texture_size",256)) is not int or spec.get("texture_size",256)>512:
+                    raise ValueError("AI reference texture size limit")
+                spec["texture_size"]=spec.get("texture_size",256)
+                total=0;staged=root/"inputs";staged.mkdir()
+                for i,(view,entry) in enumerate(spec["views"].items()):
+                    if not isinstance(entry,dict) or "file" in entry:raise ValueError("Artifact IDs required, not paths")
+                    a,q=source(entry.pop("artifact_id"),"texture",4*1024*1024)
+                    total+=a["size"]
+                    if total>12*1024*1024:raise ValueError("Reference image budget")
+                    ext=Path(a["filename"]).suffix.lower()
+                    if ext not in (".png",".jpg",".jpeg",".webp"):raise ValueError("Unsupported reference image")
+                    filename=str(i)+ext
+                    (staged/filename).write_bytes(q.read_bytes());entry["file"]=filename
+                target=root/"reference"
+                _,summary=reconstruct_reference(spec,staged,target)
+                # Archive is a portable local artifact, never installed or extracted here.
+                archive=root/(name+".zip")
+                with ZipFile(archive,"x",compression=ZIP_DEFLATED) as z:
+                    for item in sorted(target.rglob("*")):
+                        if item.is_file():z.write(item,item.relative_to(target).as_posix())
+                if archive.stat().st_size>LIMIT:raise ValueError("Reference package size limit")
+                outputs.append((output_id,"package",archive.name,archive.read_bytes()))
+                summary={"triangles":summary["triangles"],"geometry_audit":summary["geometry_audit"],
+                         "scope":"editable reference bundle; no native export or automatic installation"}
             elif operation=="texture-material":
                 from PIL import Image
                 from .textures import build_material
