@@ -9,8 +9,10 @@ from .quest_studio_index import LIMIT
 
 def slots(profile,data,path):
     if profile!="new-vegas":raise ValueError("only New Vegas result-script staging supported")
+    if not path or any(type(i) is not int or i<0 for i in path):raise ValueError("invalid record path")
     nodes=parse(profile,data)
     for i in path:
+        if i>=len(nodes):raise ValueError("record path not found")
         node=nodes[i];nodes=node.children
     if node.signature not in (b"QUST",b"INFO"):raise ValueError("select a quest or response")
     parts=list(subrecords(profile,node))
@@ -19,6 +21,7 @@ def slots(profile,data,path):
     for i,c in enumerate(collections):
         if [t for t,_ in c[:3]]!=[b"SCHR",b"SCDA",b"SCTX"]:raise ValueError("unsupported script collection")
         header,bytecode,source=[v for _,v in c[:3]]
+        if sum(t==b"SCTX" for t,_ in c)!=1:raise ValueError("ambiguous script source")
         editable=len(c)==3 and header==bytes(20) and not bytecode
         result.append({"slot":i,"editable":editable,"source":source.rstrip(b"\0").decode("cp1252"),"compiled":bool(bytecode)})
     return result
@@ -55,7 +58,7 @@ def uncompiled(profile,data):
 def attach_bytes(profile,data,expected_revision,*,plugin,donor):
     if profile!="new-vegas" or revision(data)!=expected_revision:raise ValueError("unsupported or stale compiled script attachment")
     if not isinstance(donor,bytes) or len(donor)>LIMIT:raise ValueError("invalid compiled donor")
-    if Path(plugin).name!=plugin:raise ValueError("invalid plugin name")
+    if not isinstance(plugin,str) or not plugin or any(c in plugin for c in "\\/:") or Path(plugin).suffix.lower() not in (".esp",".esm") or Path(plugin).name!=plugin:raise ValueError("invalid plugin name")
     if not uncompiled(profile,data):raise ValueError("no uncompiled result-script slots")
     with TemporaryDirectory() as d:
         root=Path(d)

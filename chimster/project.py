@@ -141,10 +141,7 @@ class Project:
             current=self.read()
             if m["game"]!=current["game"] or m["name"]!=current["name"]:raise ValueError("wrong project snapshot")
             for a in m["artifacts"].values():
-                h=a["sha256"]
-                if not re.fullmatch(r"[0-9a-f]{64}",h):raise ValueError("invalid snapshot")
-                p=self.meta/"objects"/h
-                if p.is_symlink() or not p.is_file() or digest(p)!=h:raise ValueError("corrupt snapshot object")
+                self._object(a,verify=True)
             return self.commit(m,expected)
     def verify(self):
         m=self.read();issues=[]

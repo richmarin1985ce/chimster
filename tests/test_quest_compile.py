@@ -25,3 +25,25 @@ class CompileTests(unittest.TestCase):
             self.assertEqual(attach(p,q,b/p.name)["attached_scripts"],1)
             self.assertEqual(p.read_bytes(),raw)
             with self.assertRaises(ValueError):checked([(b"SCHR",h),(b"SCDA",code),(b"SCTX",b"wrong")],source)
+
+    def test_native_script_selector_guards(self):
+        from chimster.quest_script_stage import slots,attach_bytes
+        from chimster.native_transactions import revision
+        def record(body):
+            return struct.pack("<4sIIIII",b"QUST",len(body),0,1,0,0)+body
+        raw=record(sub(b"SCHR",bytes(20))+sub(b"SCDA",b"")+sub(b"SCTX",b"")+sub(b"SCTX",b""))
+        for path in ([],[-1],[True],[1],[0,0],[0]):
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                slots("new-vegas",raw,path)
+        for name in ("../Quest.esp","..\\\\Quest.esp","C:Quest.esp","Quest.txt",""):
+            with self.subTest(name=name),self.assertRaisesRegex(ValueError,"invalid plugin name"):
+                attach_bytes("new-vegas",raw,revision(raw),plugin=name,donor=b"")
+
+    def test_compiled_collection_rejects_duplicate_fields(self):
+        code=b"fixture";source=b"SetStage Quest 10"
+        header=struct.pack("<4xIIIHH",0,len(code),0,0,1)
+        valid=[(b"SCHR",header),(b"SCDA",code),(b"SCTX",source)]
+        self.assertEqual(checked(valid,source),valid)
+        for field in valid:
+            with self.subTest(field=field[0]),self.assertRaisesRegex(ValueError,"unexpected compiled script field"):
+                checked(valid+[field],source)
