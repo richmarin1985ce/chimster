@@ -58,19 +58,26 @@ jobs:
           set -euo pipefail
           template="$(cat "$RUNNER_TEMP/openmw-template-path")"
           data_dir="$(dirname "$template")"
-          root="$RUNNER_TEMP/example-suite"
-          settings="$(find "$root" -name settings.cfg -type f -print -quit)"
-          mygui="$(find "$root" -type d -path '*/resources/mygui' -print -quit)"
-          resource_cfg="$(dpkg -L openmw-data | grep '/resources/mygui$' | head -1)"
-          test -n "$settings" && test -n "$mygui" && test -n "$resource_cfg"
+          root="$RUNNER_TEMP/example-suite/game_template"
+          settings="$root/settings.cfg"
+          mygui="$root/resources/mygui"
+          resource_cfg="$(dpkg -L openmw-data | awk '/\/resources\/mygui\/openmw_font.xml$/ {print; exit}')"
+          test -f "$settings"
+          test -d "$mygui"
+          test -n "$resource_cfg"
+          test -f "$resource_cfg"
+          resources="$(dirname "$(dirname "$resource_cfg")")"
+          [[ "$resources" == /usr/share/*/openmw/resources ]]
+          [[ "$mygui" == "$RUNNER_TEMP/example-suite/game_template/resources/mygui" ]]
           export XDG_CONFIG_HOME="$RUNNER_TEMP/openmw-config"
           export XDG_DATA_HOME="$RUNNER_TEMP/openmw-data"
           mkdir -p "$XDG_CONFIG_HOME/openmw" "$XDG_DATA_HOME"
           cp "$settings" "$XDG_CONFIG_HOME/openmw/settings.cfg"
-          cp -a "$(dirname "$resource_cfg")" "$RUNNER_TEMP/openmw-resources"
+          cp -a "$resources" "$RUNNER_TEMP/openmw-resources"
           cp -a "$mygui/." "$RUNNER_TEMP/openmw-resources/mygui/"
-          data_args=(--data "$data_dir" --data "$(dirname "$data_dir")")
-          if [[ -d "$data_dir/data" ]]; then data_args+=(--data "$data_dir/data"); fi
+          data_args=(--data "$data_dir" --data "$root")
+          mkdir -p openmw-evidence/meshes
+          cp openmw-evidence/replacement.nif openmw-evidence/meshes/replacement.nif
           # Only free official template and original Chimster fixtures. No retail data.
           set +e
           timeout --signal=TERM --kill-after=5s 35s xvfb-run -a openmw \
@@ -84,6 +91,7 @@ jobs:
           # A bounded live process is a startup probe, not proof of gameplay.
           test "$rc" -eq 124
           grep -i 'template.omwgame' openmw-evidence/engine.log
+          grep -i 'Patch.esp' openmw-evidence/engine.log
           if grep -Ei 'fatal error|unhandled exception|failed to initialize' openmw-evidence/engine.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
