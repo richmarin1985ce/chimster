@@ -1,0 +1,143 @@
+name: Shared production toolchain preflight
+on:
+  push:
+    branches: [ci/shared-production-preflight]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  animation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install animation and media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender krita synfig ffmpeg xvfb xauth espeak-ng libgl1-mesa-dri
+          mkdir -p evidence
+          dpkg-query -W blender krita synfig ffmpeg xvfb espeak-ng > evidence/package-versions.txt
+      - name: Render original Blender test frame
+        run: |
+          blender -b -t 2 --python-expr 'import bpy; s=bpy.context.scene; s.render.resolution_x=128; s.render.resolution_y=128; s.render.resolution_percentage=100' -o "$PWD/evidence/blender-" -F PNG -f 1
+          test -s evidence/blender-0001.png
+      - name: Install Krita animation exporters at reviewed revisions
+        run: |
+          mkdir -p "$HOME/.local/share/krita/pykrita"
+          git clone https://github.com/konero/KritaToOpenToonz.git "$RUNNER_TEMP/krita-to-opentoonz"
+          git -C "$RUNNER_TEMP/krita-to-opentoonz" checkout --detach 4bda9a59b728e5a3ecc9387086d88728d97937f8
+          git clone https://github.com/konero/KritaToXDTS.git "$RUNNER_TEMP/krita-to-xdts"
+          git -C "$RUNNER_TEMP/krita-to-xdts" checkout --detach df4f8f9d454c6f15c00df214a4c3f57d01867c46
+          cp -a "$RUNNER_TEMP/krita-to-opentoonz/opentoonz_exporter" "$RUNNER_TEMP/krita-to-opentoonz/opentoonz_exporter.desktop" "$HOME/.local/share/krita/pykrita/"
+          cp -a "$RUNNER_TEMP/krita-to-xdts/animation_layers_exporter" "$RUNNER_TEMP/krita-to-xdts/animation_layers_exporter.desktop" "$HOME/.local/share/krita/pykrita/"
+          python3 -m compileall -q "$HOME/.local/share/krita/pykrita"
+          printf '%s\n' 'KritaToOpenToonz 4bda9a59b728e5a3ecc9387086d88728d97937f8' 'KritaToXDTS df4f8f9d454c6f15c00df214a4c3f57d01867c46' > evidence/krita-plugins.txt
+      - name: Krita and Synfig version checks
+        run: |
+          QT_QPA_PLATFORM=offscreen krita --version | tee evidence/krita-version.txt
+          synfig --version | tee evidence/synfig-version.txt
+      - name: Rhubarb lip sync with synthetic speech
+        run: |
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/rhubarb.zip" https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip
+          sha256sum "$RUNNER_TEMP/rhubarb.zip" > evidence/rhubarb-download-sha256.txt
+          unzip -q "$RUNNER_TEMP/rhubarb.zip" -d "$RUNNER_TEMP/rhubarb"
+          bin="$(find "$RUNNER_TEMP/rhubarb" -type f -name rhubarb -print -quit)"
+          test -n "$bin"
+          chmod +x "$bin"
+          espeak-ng -w evidence/speech.wav 'This is an original animation pipeline test.'
+          "$bin" -f json -o evidence/mouth-cues.json evidence/speech.wav
+          python3 -c 'import json; d=json.load(open("evidence/mouth-cues.json")); assert d["mouthCues"]'
+      - name: FFmpeg and FFprobe render validation
+        run: |
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=black:s=320x180:r=24 -i evidence/speech.wav -shortest -c:v libx264 -c:a aac evidence/animation-smoke.mp4
+          ffprobe -v error -show_streams -of json evidence/animation-smoke.mp4 > evidence/ffprobe.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: animation-toolchain-evidence
+          path: evidence/
+          retention-days: 7
+  opentoonz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Install OpenToonz and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak xvfb xauth dbus-x11
+          mkdir -p evidence
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y flathub io.github.OpenToonz
+          flatpak info --user io.github.OpenToonz > evidence/opentoonz-info.txt
+          flatpak run --user --command=sh io.github.OpenToonz -c 'find /app -type f -name tcomposer; find /app -type f -iname opentoonz' | tee evidence/opentoonz-executables.txt
+          grep -qi tcomposer evidence/opentoonz-executables.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opentoonz-preflight
+          path: evidence/
+          retention-days: 7
+  optional-animation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install verified Tahoma2D release
+        run: |
+          mkdir -p evidence
+          sudo apt-get update
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/tahoma.deb" https://github.com/tahoma2d/tahoma2d/releases/download/v1.6.3/Tahoma2D-linux-gcc.deb
+          echo "8d1bcb4eb8ce5e77e6a3d1e2320e12ed62c092720d958511dfbacf72327664c1  $RUNNER_TEMP/tahoma.deb" | sha256sum -c -
+          sudo apt-get install -y "$RUNNER_TEMP/tahoma.deb"
+          dpkg-deb -f "$RUNNER_TEMP/tahoma.deb" Package Version > evidence/tahoma-version.txt
+      - name: Retrieve Storyboarder Linux release
+        if: always()
+        run: |
+          mkdir -p evidence
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/Storyboarder.AppImage" https://github.com/wonderunit/storyboarder/releases/download/v2.1.0/Storyboarder-2.1.0-linux-x86_64.AppImage
+          sha256sum "$RUNNER_TEMP/Storyboarder.AppImage" > evidence/storyboarder-download-sha256.txt
+          chmod +x "$RUNNER_TEMP/Storyboarder.AppImage"
+          cd "$RUNNER_TEMP"
+          ./Storyboarder.AppImage --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun
+          echo "Extracted Linux app; GUI launch not verified" > "$GITHUB_WORKSPACE/evidence/storyboarder-status.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: optional-animation-preflight
+          path: evidence/
+          retention-days: 7
+  documents-audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install optional document and speech dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr ghostscript qpdf pandoc ffmpeg
+          mkdir -p evidence
+          for package in faster-whisper markitdown ocrmypdf; do
+            if python -m pip install "$package" > "evidence/$package-install.log" 2>&1; then
+              echo "$package installed" >> evidence/status.txt
+            else
+              echo "$package failed" >> evidence/status.txt
+            fi
+          done
+          python -m pip freeze > evidence/python-versions.txt
+          cat evidence/status.txt
+          ! grep -q failed evidence/status.txt
+      - name: Verify optional imports and tools
+        run: |
+          python -c 'import faster_whisper, markitdown, ocrmypdf; print("All optional imports passed")' | tee evidence/imports.txt
+          ocrmypdf --version | tee evidence/ocr-version.txt
+          pandoc --version | head -1 | tee evidence/pandoc-version.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: document-audio-preflight
+          path: evidence/
+          retention-days: 7
