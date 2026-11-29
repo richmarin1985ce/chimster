@@ -64,12 +64,17 @@ def run(root,helper=None):
     terrain=Terrain(tuple((0.,)*33 for _ in range(33)),spacing_m=2.,datum_m=0.)
     content=json.loads((root/"assembly"/"fnv-content.json").read_text())
     plugin=world(terrain,root/"MotorCourtFixture.esp",editor_id="RFMotorCourt",origin=(0,0),content=content)
-    native={}
+    native={};compatibility={}
     if helper is not None:
         for name,rel in assets.items():
             native[name]=package(root/rel,root/"native"/name,"newvegas",64,helper=helper)
+        # The same wall asset checks native geometry/material packaging in
+        # other supported modern profiles. These are not cross-game world records.
+        wall=root/assets["motor_court_wall"]
+        for game in ("fallout3","skyrimse","fallout4"):
+            compatibility[game]=package(wall,root/"compatibility"/game,game,64,helper=helper)
     result={"project":"flagstaff","kit":"motor_court","modules":reports,"assembly":assembly,
-            "plugin_records":plugin["records"],"native_packages":native,
+            "plugin_records":plugin["records"],"native_packages":native,"compatibility_packages":compatibility,
             "scope":"synthetic public production fixture; no collision, actual Last Resort layout or retail game validation"}
     (root/"fixture-report.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
     return result
@@ -80,5 +85,5 @@ def main():
     p.add_argument("output",type=Path);p.add_argument("--helper",type=Path)
     a=p.parse_args();r=run(a.output,a.helper)
     print(json.dumps({"modules":len(r["modules"]),"instances":len(r["assembly"]["instances"]),
-                      "records":r["plugin_records"],"native_packages":len(r["native_packages"])},indent=2))
+                      "records":r["plugin_records"],"native_packages":len(r["native_packages"]),"compatibility_profiles":list(r["compatibility_packages"])},indent=2))
 if __name__=="__main__":main()
