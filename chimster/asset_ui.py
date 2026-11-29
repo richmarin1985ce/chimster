@@ -133,6 +133,10 @@ def mount(parent):
             error=simpledialog.askfloat("Polygon reduction","Maximum vertex displacement as fraction of asset diagonal",initialvalue=.02,minvalue=.0001,maxvalue=.1)
             if error is None:return
             spec["reduction"]={"ratio":ratio,"error_fraction":error}
+        if multi and messagebox.askyesno("Texture seams","Blend corresponding observed-view texture edges?"):
+            spec["seams"]={"radius":3,"strength":.75}
+        if messagebox.askyesno("Modular sockets","Suggest supported planar attachment points for review?"):
+            spec["sockets"]={"min_coverage":.2}
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
