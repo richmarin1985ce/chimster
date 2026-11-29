@@ -1,5 +1,7 @@
 name: Versioned application installers
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - 'chimster/**'

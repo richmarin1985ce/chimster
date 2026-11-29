@@ -1,5 +1,7 @@
 name: Preview builds
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   pull_request:
 permissions:
