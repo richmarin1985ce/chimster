@@ -96,7 +96,7 @@ def export(mesh,game,output,helper,materials=None,scale=1,box_collision=False,co
 
 def extract_collision(path,helper,unit_scale):
     """Return actual supported native collision triangles, never render-mesh fallback."""
-    source=Path(path).resolve(strict=True);helper=Path(helper).resolve(strict=True)
+    source=Path(path).resolve(strict=True);helper=resolve_helper(helper)
     if source.suffix.lower()!=".nif" or source.stat().st_size>128*1024*1024 or not helper.is_file() or helper.suffix.lower() in {".bat",".cmd",".ps1"}:
         raise ValueError("expected bounded NIF and native helper")
     from .navmesh import num,point
