@@ -153,11 +153,20 @@ def build(spec, source_dir, output):
             raise ValueError("Expected bounded local reference file")
         refs[name]=read_reference(path,entry.get("background","alpha"),entry.get("tolerance",24),entry.get("crop"))
         hashes[name]=sha256(path.read_bytes()).hexdigest()
+    alignment=spec.get("alignment","none")
+    if alignment not in ("none","translate"):raise ValueError("Invalid alignment mode")
+    alignment_report={"method":"none"}
+    if alignment=="translate":
+        from .reference_alignment import register
+        refs,alignment_report=register(refs,VIEWS)
     settings=spec.get("materials",{})
     if not isinstance(settings,dict) or set(settings)-{"relief_strength","roughness","metallic"}:raise ValueError("Invalid material settings")
     from .reference_materials import validate_settings, bake_maps
     validate_settings(settings)
     mesh,report=reconstruct(refs,spec["dimensions"],spec.get("resolution",32),spec.get("surface","block"))
+    from .reference_quality import audit
+    report["geometry_audit"]=audit(mesh)
+    report["alignment"]=alignment_report
     s=Session(mesh); root=Path(output)
     if root.exists():raise FileExistsError(root)
     root.parent.mkdir(parents=True,exist_ok=True)
