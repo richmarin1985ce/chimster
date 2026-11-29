@@ -49,6 +49,8 @@ def compile_jobs(spec, source_dir):
                      "surface":a.get("surface",spec.get("surface","block")),
                      "alignment":a.get("alignment",spec.get("alignment","none")),
                      "reduction":a.get("reduction",spec.get("reduction")),
+                     "seams":a.get("seams",spec.get("seams")),
+                     "sockets":a.get("sockets",spec.get("sockets")),
                      "texture_size":spec.get("texture_size",256),
                      "materials":{**spec.get("materials",{}),**a.get("materials",{})}})
     return jobs
