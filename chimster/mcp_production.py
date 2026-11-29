@@ -138,6 +138,31 @@ class Production:
                     lip=q.read_bytes()
                 summary={**xwma_info(raw),"lip_bytes":len(lip),"lip_validated":False}
                 outputs.append((output_id,"audio",name+".fuz",pack_fuz(raw,lip)))
+            elif operation=="reference-depth":
+                from .reference_depth import build as build_depth
+                from zipfile import ZipFile, ZIP_DEFLATED
+                _,p=source(id,limit=128*1024)
+                spec=read_json(p,128*1024)
+                if not isinstance(spec,dict) or spec.get("schema")!="chimster.reference-depth.v1":
+                    raise ValueError("Expected calibrated depth artifact job")
+                if "rgb" in spec or "depth" in spec:raise ValueError("Use artifact IDs, not paths")
+                staged=root/"inputs";staged.mkdir()
+                for field in ("rgb","depth"):
+                    a,q=source(spec.pop(field+"_artifact_id"),"texture",4*1024*1024)
+                    ext=Path(a["filename"]).suffix.lower()
+                    if ext not in (".png",".tiff",".tif"):raise ValueError("Expected PNG or TIFF depth frame")
+                    filename=field+ext
+                    (staged/filename).write_bytes(q.read_bytes());spec[field]=filename
+                target=root/"depth"
+                _,summary=build_depth(spec,staged,target)
+                archive=root/(name+".zip")
+                with ZipFile(archive,"x",compression=ZIP_DEFLATED) as z:
+                    for item in sorted(target.rglob("*")):
+                        if item.is_file():z.write(item,item.relative_to(target).as_posix())
+                if archive.stat().st_size>LIMIT:raise ValueError("Reference depth package size limit")
+                outputs.append((output_id,"package",archive.name,archive.read_bytes()))
+                summary={"triangles":summary["triangles"],"open_surface":True,"depth_inferred":False,
+                         "scope":"calibrated RGB-D visible surface; no native export"}
             elif operation=="reference-reconstruct":
                 from .reference_forge import build as reconstruct_reference
                 from zipfile import ZipFile, ZIP_DEFLATED
