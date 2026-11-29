@@ -435,9 +435,6 @@ class WorldBrowserTests(unittest.TestCase):
         self.assertEqual(env(patch.index(),outside)["weather_preview"]["weather"],ident(weather))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_existing_transform_preserves_native_header_metadata(self):
         from chimster.world_draft import Draft
         from chimster.world_draft_native import export_esp
@@ -483,3 +480,7 @@ if __name__ == "__main__":
         preview=[(b"NAM0",bytes(240)),(b"FNAM",struct.pack("<6f",0,100,0,100,1,1))]
         self.assertIsNotNone(weather_preview(preview))
         self.assertIsNone(weather_preview(preview+[(b"NAM0",bytes(240))]))
+
+if __name__ == "__main__":
+    unittest.main()
+
