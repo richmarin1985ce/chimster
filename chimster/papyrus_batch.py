@@ -68,10 +68,11 @@ def ordering(entries):
     while pending:
         ready=sorted(k for k in pending if not (set(entries[k]["dependencies"]) & pending))
         if not ready:
-            # Deterministic fallback for import cycles / dependent nodes.
-            cycles=sorted(pending)
-            order.extend(cycles)
-            break
+            # Break advisory import deadlocks without violating inheritance.
+            cycles=sorted(set(cycles)|pending)
+            ready=sorted(k for k in pending if entries[k]["extends"] not in pending)
+            if not ready:raise ValueError("inheritance cycle")
+            ready=ready[:1]
         order.extend(ready)
         pending.difference_update(ready)
     return order,cycles
