@@ -123,7 +123,8 @@ def mount(parent):
         import re
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",asset):raise ValueError("Invalid asset ID")
         base=Path(commonpath([str(p.parent) for p in views.values()]))
-        spec={"schema":"chimster.reference.v1","asset":asset,"dimensions":dimensions,
+        surface="interpolated" if messagebox.askyesno("Surface mode","Interpolate rounded/irregular boundaries? No = hard-edge modular block mode.") else "block"
+        spec={"schema":"chimster.reference.v1","asset":asset,"dimensions":dimensions,"surface":surface,
               "views":{n:{"file":p.relative_to(base).as_posix(),"background":mode} for n,p in views.items()}}
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
