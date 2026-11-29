@@ -36,3 +36,17 @@ class ProjectTests(unittest.TestCase):
             p.batch([first,{"op":"add","id":"texture","kind":"texture","source":str(a)}],0)
             self.assertEqual(p.read()["revision"],1)
             self.assertEqual(len(list((p.meta/"objects").iterdir())),1)
+
+    def test_rollback_rejects_inconsistent_snapshot_size(self):
+        import json
+        with TemporaryDirectory() as d:
+            p=Project.create(Path(d)/"p","Test","newvegas")
+            a=Path(d)/"a";a.write_bytes(b"original")
+            p.add("a","other",a,0)
+            a.write_bytes(b"updated");p.add("a","other",a,1,True)
+            snapshot=p.meta/"revisions"/"1.json"
+            m=json.loads(snapshot.read_text());m["artifacts"]["a"]["size"]+=1
+            snapshot.write_text(json.dumps(m))
+            with self.assertRaises(ValueError):p.rollback(1,2)
+            self.assertEqual(p.read()["revision"],2)
+            self.assertEqual(p.object("a").read_bytes(),b"updated")
