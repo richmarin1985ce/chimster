@@ -4,7 +4,7 @@ No native plugin edits, no implicit installation. All transforms are exact
 quarter-turn yaw and translations in the source model's units.
 """
 from pathlib import Path
-from math import isfinite
+from math import isfinite, floor, ceil
 from tempfile import TemporaryDirectory
 import re,json
 from .scene import Scene,Instance
@@ -80,24 +80,28 @@ def plan(spec,assets):
             "review_required":True}
     return scene,report
 
-def world_content(scene,models,units_per_model_unit,origin_m):
+def world_content(scene,models,metres_per_model_unit,origin_m,game_units_per_model_unit):
     """Adapt to the existing experimental FNV writer's static/placement contract.
     Model paths refer to separately exported NIFs; no NIF is created here.
     """
     from .fnv_content import static
-    if type(units_per_model_unit) not in (int,float) or not isfinite(units_per_model_unit) or not 0<units_per_model_unit<=10000:
+    if type(metres_per_model_unit) not in (int,float) or not isfinite(metres_per_model_unit) or not 0<metres_per_model_unit<=10000:
         raise ValueError("Explicit metres per model unit required")
+    if type(game_units_per_model_unit) not in (int,float) or not isfinite(game_units_per_model_unit) or not 0<game_units_per_model_unit<=100000:
+        raise ValueError("Explicit NIF export scale required")
     origin=point(origin_m);statics=[];ids={}
     if set(models)!=set(scene.assets):raise ValueError("Explicit native model path required for every asset")
     for asset in sorted(scene.assets):
         key=ident(asset);base=ident("RF_"+key) if len(key)<=45 else None
         if not base:raise ValueError("Asset ID too long for native adapter")
-        row={"id":base,"model":models[asset]}
+        lo,hi=aabb(scene.assets[asset],0,(0,0,0))
+        native_bounds=[floor(v*game_units_per_model_unit) for v in lo]+[ceil(v*game_units_per_model_unit) for v in hi]
+        row={"id":base,"model":models[asset],"bounds":native_bounds}
         static(0x800,row) # use existing writer validation; no output
         statics.append(row);ids[asset]=base
     placements=[]
     for i in scene.instances:
-        x,y,z=point([a+b*units_per_model_unit for a,b in zip(origin,(i.x,i.y,i.z))])
+        x,y,z=point([a+b*metres_per_model_unit for a,b in zip(origin,(i.x,i.y,i.z))])
         placements.append({"id":"RFI_"+ident(i.id),"base":ids[i.asset],"x_m":x,"y_m":y,"z_m":z,"yaw":i.yaw,"scale":i.scale})
     return {"statics":statics,"placements":placements}
 
@@ -119,7 +123,7 @@ def build(spec,source_dir,output):
         scene.save(stage/"assembly.json")
         if (stage/"assembly.json").stat().st_size>64*1024*1024:raise ValueError("Scene exceeds loader budget")
         if "fnv" in spec:
-            f=spec["fnv"];content=world_content(scene,f["models"],f["metres_per_model_unit"],f["origin_m"])
+            f=spec["fnv"];content=world_content(scene,f["models"],f["metres_per_model_unit"],f["origin_m"],f["game_units_per_model_unit"])
             (stage/"fnv-content.json").write_text(json.dumps(content,indent=2,allow_nan=False),encoding="utf-8")
             report["fnv_status"]="content candidate only; native NIFs, terrain and target verification required"
         (stage/"manifest.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf-8")
