@@ -140,6 +140,24 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def generate_production_material():
+        from pathlib import Path
+        from .production_material import build,PRESETS
+        preset=simpledialog.askstring("Material Forge","Preset: "+", ".join(PRESETS),initialvalue="weathered_stucco")
+        if not preset:return
+        if preset not in PRESETS:raise ValueError("Unknown preset")
+        size=simpledialog.askinteger("Material Forge","Texture size: 128, 256, 512 or 1024",initialvalue=512,minvalue=128,maxvalue=1024)
+        if size is None:return
+        seed=simpledialog.askinteger("Material Forge","Variation seed",initialvalue=7,minvalue=0,maxvalue=2**31-1)
+        if seed is None:return
+        weather=simpledialog.askfloat("Material Forge","Weathering amount (0–1)",initialvalue=.75,minvalue=0,maxvalue=1)
+        if weather is None:return
+        folder=filedialog.askdirectory(title="Choose parent for new material folder")
+        if not folder:return
+        pack=messagebox.askyesno("Material Forge","Pack specular into normal alpha? Only select for a compatible target shader.")
+        root=Path(folder)/(preset+"_"+str(seed))
+        report=build(preset,root,size,seed,weather,pack)
+        messagebox.showinfo("Material Forge",f"Created {len(report['maps'])} texture maps and mipmapped DDS files in {root}. Review before binding.")
     def import_depth_job():
         import json
         from pathlib import Path
@@ -446,6 +464,7 @@ def mount(parent):
     nativebar=ttk.Frame(parent);nativebar.pack(fill="x")
     ttk.Button(nativebar,text="Import RGB-D job",command=guard(import_depth_job)).pack(side="left")
     ttk.Button(nativebar,text="Package reference NIF",command=guard(package_reference_asset)).pack(side="left")
+    ttk.Button(parent,text="Generate architectural material",command=guard(generate_production_material)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
