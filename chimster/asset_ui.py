@@ -94,6 +94,22 @@ def mount(parent):
         if not path:return
         from .asset_nif_import import import_modern
         replace(import_modern(path,None))
+    def import_reference():
+        import json
+        from pathlib import Path
+        from .reference_forge import build
+        p=filedialog.askopenfilename(title="Calibrated reference job",filetypes=[("Reference job JSON","*.json")])
+        if not p:return
+        job=Path(p)
+        folder=filedialog.askdirectory(title="Choose parent for a new reconstructed asset folder")
+        if not folder:return
+        name=simpledialog.askstring("Reference Forge","New output folder name",initialvalue="reference-asset")
+        if not name:return
+        if name in (".","..") or Path(name).name!=name or "/" in name or chr(92) in name:
+            raise ValueError("Choose a simple new output folder name")
+        candidate,report=build(json.loads(job.read_text(encoding="utf-8")),job.parent,Path(folder)/name)
+        replace(candidate)
+        messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Editable asset and projected textures saved. Review silhouette agreement, hidden surfaces and UVs before native export.")
     def indices():
         return [int(x) for x in selected.get().replace(","," ").split()]
     def pick(event):
@@ -315,6 +331,7 @@ def mount(parent):
                     (("Open asset",open_project),("Save new asset",save_project),("Simplify LOD",simplify),("Undo",undo),("Export OBJ",export_obj),("Export NIF",export_nif))):
         bar=ttk.Frame(parent);bar.pack(fill="x")
         for label,fn in actions:ttk.Button(bar,text=label,command=guard(fn)).pack(side="left")
+    ttk.Button(parent,text="Reference Forge — import image job",command=guard(import_reference)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
