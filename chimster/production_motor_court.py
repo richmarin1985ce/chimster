@@ -65,7 +65,7 @@ def facade():
 MATERIALS={"stucco":("weathered_stucco",7,.95),
            "timber":("aged_timber",11,.8),"steel":("rusted_steel",19,.85),
            "concrete":("concrete",23,.8),
-           "paint":("rusted_steel",31,.32),"glass":("concrete",37,.15)}
+           "paint":("faded_teal",31,.7),"glass":("dusty_glass",37,.35)}
 
 def run(output,size=256,helper=None):
     root=Path(output);root.mkdir(parents=True,exist_ok=False)
