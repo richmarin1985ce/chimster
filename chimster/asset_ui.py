@@ -140,6 +140,36 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def import_depth_job():
+        import json
+        from pathlib import Path
+        from .reference_depth import build
+        p=filedialog.askopenfilename(title="Calibrated RGB-D job",filetypes=[("Depth job JSON","*.json")])
+        if not p:return
+        folder=filedialog.askdirectory(title="Choose parent for new depth asset")
+        if not folder:return
+        name=simpledialog.askstring("Reference Forge","New output folder",initialvalue="depth-asset")
+        if not name:return
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name):raise ValueError("Invalid folder name")
+        job=Path(p);candidate,report=build(json.loads(job.read_text(encoding="utf-8")),job.parent,Path(folder)/name)
+        replace(candidate)
+        messagebox.showinfo("Reference Forge",f"{report['triangles']} visible-surface triangles. No inferred depth or closed solid.")
+    def package_reference_asset():
+        from pathlib import Path
+        from .reference_native import package
+        p=filedialog.askopenfilename(title="Choose saved reference project",filetypes=[("Asset project","*.casset")])
+        if not p:return
+        game=simpledialog.askstring("Native package","Target native game profile")
+        if not game:return
+        scale=simpledialog.askfloat("Native package","Explicit NIF export scale",initialvalue=1,minvalue=.0001,maxvalue=100000)
+        if scale is None:return
+        folder=filedialog.askdirectory(title="Choose parent for new native package")
+        if not folder:return
+        game=game.strip().lower()
+        legacy=game in ("morrowind","openmw") and messagebox.askyesno("Legacy materials","Explicitly omit unsupported normal bindings from the exported copy?")
+        report=package(p,Path(folder)/(Path(p).stem+"-"+game),game,scale,legacy)
+        messagebox.showinfo("Reference Forge",report["status"])
     def assemble_reference_kit():
         import json
         from pathlib import Path
@@ -413,6 +443,9 @@ def mount(parent):
     ttk.Button(refbar,text="Import calibrated image job / sheet",command=guard(import_reference)).pack(side="left")
     ttk.Button(refbar,text="Batch modular sheets",command=guard(import_reference_kit)).pack(side="left")
     ttk.Button(parent,text="Assemble reference modules",command=guard(assemble_reference_kit)).pack(anchor="w")
+    nativebar=ttk.Frame(parent);nativebar.pack(fill="x")
+    ttk.Button(nativebar,text="Import RGB-D job",command=guard(import_depth_job)).pack(side="left")
+    ttk.Button(nativebar,text="Package reference NIF",command=guard(package_reference_asset)).pack(side="left")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
