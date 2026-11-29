@@ -138,10 +138,13 @@ class Session:
         if spec["kind"]=="literal_comparison":
             if isinstance(value,str):value=json.loads(value)
             operators={"eq":0,"ne":32,"gt":64,"ge":96,"lt":128,"le":160}
-            if not isinstance(value,dict) or set(value)!={"operator","value"} or value["operator"] not in operators:
+            if (not isinstance(value,dict) or set(value)!={"operator","value"}
+                    or type(value["operator"]) is not str or value["operator"] not in operators):
                 raise ValueError("invalid comparison operator")
             number=value["value"]
-            if type(number) not in (int,float) or not math.isfinite(number) or abs(number)>3.402823466e38 or len(old)!=32:
+            # Bound integers before converting to float: arbitrary-size JSON
+            # integers must fail validation, not raise OverflowError.
+            if type(number) not in (int,float) or abs(number)>3.402823466e38 or not math.isfinite(number) or len(old)!=32:
                 raise ValueError("invalid literal comparison")
             replacement=bytes([(old[0]&0x1f)|operators[value["operator"]]])+old[1:4]+struct.pack("<f",number)+old[8:]
         elif spec["kind"]=="target_alias":
