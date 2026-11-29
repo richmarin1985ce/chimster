@@ -13,6 +13,8 @@ PRESETS={
     "concrete":((132,132,126),(77,79,73),.9,0.,.2),
     "faded_teal":((79,119,113),(111,80,58),.65,.15,.3),
     "dusty_glass":((57,70,66),(113,111,92),.35,0.,.05),
+    "old_fabric":((147,132,106),(73,68,57),.93,0.,.12),
+    "worn_linoleum":((132,111,82),(80,74,63),.75,0.,.15),
 }
 
 def maps(preset,size=512,seed=0,weather=.5):
@@ -46,6 +48,8 @@ def maps(preset,size=512,seed=0,weather=.5):
             roughness.append(clamp(255*min(1,rough+.2*wear+.06*(f-.5))))
             metallic.append(clamp(255*metal*(1-wear)))
             specular.append(clamp(255*(.04+.32*metal*(1-wear))))
+    from .production_weather_detail import refine
+    diffuse,height=refine(preset,size,seed,weather,diffuse,height)
     normal=normal_map(size,size,height,6.,wrap=True)
     return {"diffuse":Image.frombytes("RGB",(size,size),bytes(diffuse)),
             "height":Image.frombytes("L",(size,size),bytes(height)),
