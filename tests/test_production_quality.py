@@ -32,3 +32,26 @@ class ProductionQualityTests(unittest.TestCase):
         self.assertEqual(r["source_uv"],[mesh.uv[i] for i in r["source_vertex_indices"]])
         self.assertTrue(r["texture_rebake_required"])
         self.assertTrue(all(0<=v<=1 for p in out.uv for v in p))
+
+    def test_color_rebake_and_padding(self):
+        from PIL import Image
+        from chimster.production_bake import bake
+        mesh=Mesh([(0.,0.,0.),(1.,0.,0.),(0.,1.,0.)],
+                  [(.25,.25),(.75,.25),(.25,.75)],[((0,1,2),"wall")])
+        out,r=bake(mesh,[(0,0),(1,0),(0,1)],{"wall":Image.new("RGB",(8,8),(180,100,40))},128,4)
+        self.assertGreater(r["covered_texels"],1000)
+        self.assertGreater(r["padded_texels"],0)
+        self.assertEqual(out.getpixel((40,80)),(180,100,40))
+        self.assertEqual(out.getpixel((0,0)),(0,0,0))
+
+    @unittest.skipUnless(importlib.util.find_spec("manifold3d"),"optional solid backend unavailable")
+    def test_doorway_boolean(self):
+        from chimster.production_solid import construct
+        spec={"schema":"chimster.architecture-solid.v1","operations":[
+            {"op":"add","size":[4,.4,3],"origin":[0,0,0]},
+            {"op":"subtract","size":[1.2,1,2.2],"origin":[1.4,-.3,-.1]}]}
+        mesh,r=construct(spec)
+        self.assertAlmostEqual(r["volume"],4*.4*3-1.2*.4*2.1,places=5)
+        self.assertEqual(r["geometry_audit"]["boundary_edges"],0)
+        self.assertEqual(r["geometry_audit"]["nonmanifold_edges"],0)
+        self.assertTrue(all(0<=v<=1 for uv in mesh.uv for v in uv))
