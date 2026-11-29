@@ -98,6 +98,7 @@ def plan(game,backend,exe,source_root,flags,imports,output,*,options=None):
             "scope":"flat PSC inventory; explicit extends/import edges only; compiler authoritative"}
 
 def batch(game,backend,exe,source_root,flags,imports,output,*,execute=False,timeout=120,options=None,reuse=None):
+    imports=list(imports)
     if type(timeout) is not int or not 1<=timeout<=900:
         raise ValueError("invalid per-script timeout")
     report=plan(game,backend,exe,source_root,flags,imports,output,options=options)
@@ -152,7 +153,7 @@ def batch(game,backend,exe,source_root,flags,imports,output,*,execute=False,time
         try:
             _,current=inventory(source_root,imports)
             intact=(current==report["sources"] and digest(flags)==report["flags_sha256"]
-                    and digest(exe)==report["compiler_sha256"]
+                    and digest(report["compiler"])==report["compiler_sha256"]
                     and all(digest(libraries[e["root"]]/e["name"])==e["sha256"]
                             for e in report["sources"].values()))
         except (OSError,ValueError):
