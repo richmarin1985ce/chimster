@@ -1,0 +1,127 @@
+"""Local sketch silhouette analysis and curved elliptical profile completion.
+
+No semantic classifier or perspective inversion. All hidden cross-sections are
+explicit hypotheses. Outputs use game-neutral coordinates and Mesh.
+"""
+from pathlib import Path
+from math import isfinite,pi,cos,sin
+from PIL import Image,ImageOps,ImageDraw,ImageChops
+from .flora import Mesh
+from .reference_quality import audit
+from .lod import validate_mesh
+
+def silhouette(path,mode="outline",threshold=100):
+    if mode not in ("outline","filled") or type(threshold) is not int or not 10<=threshold<=245:
+        raise ValueError("Invalid sketch mode or threshold")
+    p=Path(path)
+    if not p.is_file() or p.stat().st_size>32*1024*1024:raise ValueError("Expected bounded local sketch")
+    with Image.open(p) as im:
+        if im.format not in ("PNG","JPEG","BMP","WEBP") or im.width*im.height>16777216:
+            raise ValueError("Unsupported or oversized sketch")
+        rgba=im.convert("RGBA")
+    # Transparent colored silhouettes, or dark ink on a light background.
+    alpha=rgba.getchannel("A")
+    if alpha.getextrema()[0]<128:
+        mask=alpha.point(lambda v:255 if v>=128 else 0)
+    else:
+        gray=ImageOps.grayscale(rgba.convert("RGB"))
+        mask=gray.point(lambda v:255 if v<threshold else 0)
+    if max(mask.size)>1024:
+        mask.thumbnail((1024,1024),Image.Resampling.NEAREST)
+    bbox=mask.getbbox()
+    if bbox is None or min(bbox[2]-bbox[0],bbox[3]-bbox[1])<8:
+        raise ValueError("No usable sketch silhouette")
+    if bbox[0]==0 or bbox[1]==0 or bbox[2]==mask.width or bbox[3]==mask.height:
+        raise ValueError("Sketch touches image boundary; include blank margins")
+    if mode=="outline":
+        # Fill enclosed areas only. Open strokes remain open and are not healed.
+        padded=ImageOps.expand(mask,border=1,fill=0)
+        ImageDraw.floodfill(padded,(0,0),128)
+        filled=padded.point(lambda v:0 if v==128 else 255).crop((1,1,mask.width+1,mask.height+1))
+        if sum(filled.histogram()[255:])<=mask.histogram()[255]:
+            raise ValueError("No closed outline found; use filled mode for solid silhouettes")
+        mask=filled
+    return mask
+
+def profile(mask):
+    """Measured per-row widths; reject gaps and rows with multiple intervals."""
+    bbox=mask.getbbox()
+    if bbox is None:raise ValueError("Empty silhouette")
+    l,t,r,b=bbox;w,h=r-l,b-t
+    if min(w,h)<8:raise ValueError("Silhouette too small")
+    m=mask.crop(bbox);pix=m.load();rows=[];inter=union=0
+    for y in range(h):
+        xs=[x for x in range(w) if pix[x,y]]
+        if not xs or len(xs)!=xs[-1]-xs[0]+1:
+            raise ValueError("Profile has gaps or multiple spans; use another reconstruction method")
+        rows.append((xs[0]/w,(xs[-1]+1)/w))
+        for x in range(w):
+            a=bool(pix[x,y]);b2=bool(pix[w-1-x,y])
+            inter+=a and b2;union+=a or b2
+    score=inter/union
+    # Top-to-bottom image rows to bottom-to-top model sections.
+    return list(reversed(rows)),{"pixel_bounds":list(bbox),"aspect_width_height":w/h,
+        "bilateral_symmetry_iou":round(score,4),"profile_rows":h,
+        "suggested_method":"elliptical loft candidate" if score>=.9 else "manual review or asymmetric loft"}
+
+def smooth_sample(values,t):
+    """Shape-preserving cubic interpolation with limited slopes, no overshoot."""
+    n=len(values)
+    x=max(0.,min(1.,t))*(n-1);i=min(n-2,int(x));u=x-i
+    a,b=values[i:i+2];delta=b-a
+    def slope(p,q):
+        return 2*p*q/(p+q) if p*q>0 else 0.
+    m0=delta if i==0 else slope(a-values[i-1],delta)
+    m1=delta if i+2==n else slope(delta,values[i+2]-b)
+    v=(2*u**3-3*u*u+1)*a+(u**3-2*u*u+u)*m0+(-2*u**3+3*u*u)*b+(u**3-u*u)*m1
+    return max(min(a,b),min(max(a,b),v))
+
+def loft(front, height=1.,depth_ratio=1.,side=None,rings=64,sides=32):
+    if any(type(v) not in (int,float) or not isfinite(v) for v in (height,depth_ratio)) or not 0<height<=10000 or not .05<=depth_ratio<=4:
+        raise ValueError("Invalid loft calibration")
+    if type(rings) is not int or not 8<=rings<=256 or type(sides) is not int or not 12<=sides<=96 or sides%4:
+        raise ValueError("Invalid loft tessellation")
+    rows,front_info=profile(front)
+    if front_info["bilateral_symmetry_iou"]<.9 and side is None:
+        raise ValueError("Single-view symmetric completion needs a symmetric profile; review manually")
+    side_rows,side_info=profile(side) if side is not None else (None,None)
+    width=height*front_info["aspect_width_height"]
+    depth=height*side_info["aspect_width_height"] if side_info else width*depth_ratio
+    xl=[r[0] for r in rows];xr=[r[1] for r in rows]
+    if side_rows:
+        yl=[r[0] for r in side_rows];yr=[r[1] for r in side_rows]
+    m=Mesh();sections=[]
+    for j in range(rings+1):
+        t=j/rings;l,r=smooth_sample(xl,t),smooth_sample(xr,t)
+        cx=(l+r-1)*width/2;rx=(r-l)*width/2
+        if side_rows:
+            l,r=smooth_sample(yl,t),smooth_sample(yr,t)
+            cy=(l+r-1)*depth/2;ry=(r-l)*depth/2
+        else:cy=0.;ry=rx*depth_ratio
+        section=[]
+        for i in range(sides):
+            theta=2*pi*i/sides;section.append((cx+rx*cos(theta),cy+ry*sin(theta),t*height))
+        sections.append(section)
+        m.vertices.extend(section+[section[0]])
+        m.uv.extend((i/sides,t) for i in range(sides+1))
+    stride=sides+1
+    for j in range(rings):
+        for i in range(sides):
+            a=j*stride+i;b=a+1;c=a+stride;d=c+1
+            m.faces.extend([((a,b,d),"curved_surface"),((a,d,c),"curved_surface")])
+    for j in (0,rings):
+        points=sections[j];base=len(m.vertices)
+        center=tuple(sum(p[k] for p in points)/sides for k in range(3))
+        m.vertices.extend(points+[center])
+        m.uv.extend([(0.5+0.5*cos(2*pi*i/sides),0.5+0.5*sin(2*pi*i/sides)) for i in range(sides)]+[(.5,.5)])
+        for i in range(sides):
+            a=base+i;b=base+(i+1)%sides;c=base+sides
+            m.faces.append(((c,b,a) if j==0 else (c,a,b),"inferred_caps"))
+    validate_mesh(m);quality=audit(m)
+    if any(quality[k] for k in ("boundary_edges","nonmanifold_edges","duplicate_triangles","degenerate_triangles")):
+        raise ValueError("Curved mesh failed edge audit")
+    return m,{"method":"elliptical profile loft","front":front_info,"side":side_info,
+        "height":height,"width":width,"depth":depth,"rings":rings,"sides":sides,
+        "provenance":{"front_profile":"observed silhouette","side_profile":"observed silhouette" if side_info else "inferred depth ratio",
+                      "cross_sections":"inferred elliptical geometry","caps":"inferred closure"},
+        "geometry_audit":quality,"review_required":True,**m.stats()}
