@@ -284,6 +284,42 @@ def mount(parent):
         job=Path(p);root=Path(folder)/name
         scene,report=build(json.loads(job.read_text(encoding="utf-8")),job.parent,root)
         messagebox.showinfo("Reference Forge",f"Planned {len(scene.instances)} instances. Open assembly.json in the portable scene workbench for review. Native placement, textures and collision require separate verification.")
+    def build_described_board():
+        import json
+        from pathlib import Path
+        from .reference_board_kit import plan,run
+        p=filedialog.askopenfilename(title="Reviewed concept-board description",filetypes=[("Description JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>1024*1024:raise ValueError("Description too large")
+        spec=json.loads(path.read_text(encoding="utf-8"))
+        source=filedialog.askopenfilename(title="Original concept board",filetypes=[("Reference images","*.png *.jpg *.jpeg *.bmp *.webp")])
+        if not source:return
+        mode=simpledialog.askstring("Concept board","Mode: strict, symmetric, structural",initialvalue="strict")
+        if not mode:return
+        proposal=plan(spec,source,mode)
+        ready=proposal["ready_count"];total=len(proposal["assets"])
+        if not ready:
+            messagebox.showinfo("Concept board","No assets have reviewed dimensions and sufficient views or approved extrusion.")
+            return
+        if not messagebox.askyesno("Concept board",f"Generate {ready} of {total} assets? Only explicit approved inference rules are used. Unready assets are listed in the manifest."):
+            return
+        folder=filedialog.askdirectory(title="Choose parent for editable kit")
+        if not folder:return
+        report=run(spec,source,Path(folder)/(path.stem+"-kit"),mode)
+        messagebox.showinfo("Concept board",f"Generated {len(report['modules'])} editable assets; {len(report['skipped'])} skipped.")
+    def import_construction_graph():
+        import json
+        from pathlib import Path
+        from .reference_structure import generate
+        from .asset_forge import Session
+        p=filedialog.askopenfilename(title="Reviewed construction graph",filetypes=[("Construction graph JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>1024*1024:raise ValueError("Graph too large")
+        mesh,report=generate(json.loads(path.read_text(encoding="utf-8")))
+        if messagebox.askyesno("Construction graph",f"Preview {len(report['parts'])} observed and inferred parts? This does not Boolean-unify components."):
+            replace(Session(mesh))
     def import_reference_kit():
         import json
         from pathlib import Path
@@ -551,6 +587,8 @@ def mount(parent):
     ttk.Button(parent,text="Bake high-detail normal / AO",command=guard(bake_high_detail_maps)).pack(anchor="w")
     ttk.Button(parent,text="Generate architecture collision",command=guard(generate_architecture_collision)).pack(anchor="w")
     ttk.Button(parent,text="Generate optimized LOD tiers",command=guard(generate_production_lods)).pack(anchor="w")
+    ttk.Button(parent,text="Generate described concept-board kit",command=guard(build_described_board)).pack(anchor="w")
+    ttk.Button(parent,text="Import reviewed construction graph",command=guard(import_construction_graph)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
