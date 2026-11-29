@@ -75,3 +75,33 @@ class ProductionQualityTests(unittest.TestCase):
             self.assertGreater(r["covered_texels"],0)
             self.assertEqual(load(root/"rebaked"/"wall_atlas.casset").groups(),out.groups())
             self.assertTrue((root/"rebaked"/"textures"/"reference"/"wall_atlas"/"diffuse.dds").is_file())
+
+    def test_chamfer_points_and_bounds(self):
+        from chimster.production_solid import chamfer_points
+        p=chamfer_points((4,2,3),.1)
+        self.assertEqual(len(p),24)
+        self.assertEqual([min(v[i] for v in p) for i in range(3)],[0,0,0])
+        self.assertEqual([max(v[i] for v in p) for i in range(3)],[4,2,3])
+        with self.assertRaises(ValueError):chamfer_points((4,2,3),1)
+
+    @unittest.skipUnless(importlib.util.find_spec("manifold3d"),"optional solid backend unavailable")
+    def test_chamfered_solid(self):
+        from chimster.production_solid import construct
+        m,r=construct({"schema":"chimster.architecture-solid.v1","operations":[
+            {"op":"add","size":[4,2,3],"origin":[0,0,0],"bevel":.1}]})
+        self.assertGreater(r["volume"],23)
+        self.assertLess(r["volume"],24)
+        self.assertEqual(r["geometry_audit"]["boundary_edges"],0)
+        self.assertGreater(len(m.faces),12)
+
+    def test_geometric_normal_ao_bake(self):
+        from chimster.production_high_bake import bake
+        uv=[(0.,0.),(1.,0.),(0.,1.)]
+        low=Mesh([(0.,0.,0.),(1.,0.,0.),(0.,1.,0.)],uv,[((0,1,2),"wall")])
+        high=Mesh([(0.,0.,.02),(1.,0.,.02),(0.,1.,.02)],uv,[((0,1,2),"wall")])
+        maps,r=bake(low,high,64,cage=.1,ao_samples=4)
+        self.assertGreater(r["hits"],1000)
+        self.assertEqual(r["misses"],0)
+        self.assertEqual(maps["normal"].getpixel((8,56)),(128,128,255))
+        self.assertEqual(maps["ao"].getpixel((8,56)),255)
+        self.assertEqual(maps["coverage"].getpixel((8,56)),255)
