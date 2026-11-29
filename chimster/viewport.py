@@ -149,10 +149,18 @@ def mount(parent):
         if selected and any(i.id==selected for i in scene.instances):
             scene.remove(selected);selected=None;sync()
     def open_scene(dropped=None):
-        nonlocal scene,selected,native_preview,starfield_preview
+        nonlocal scene,materials,selected,native_preview,starfield_preview,planet_stream
+        nonlocal selection_callback,stream_callback,preview_origin,preview_cell,native_weather,native_render
         p=dropped if dropped is not None else filedialog.askopenfilename(filetypes=[("Chimster scene","*.json")])
         if p:
-            try:scene=Scene.load(p);selected=None;native_preview=False;starfield_preview=False;source.set("Portable scene");sync()
+            try:
+                candidate=Scene.load(p)
+                if native_preview:
+                    materials={};water_enabled.set(False);water_height.set("0")
+                scene=candidate;selected=None;native_preview=False;starfield_preview=False;planet_stream=False
+                selection_callback=None;stream_callback=None;preview_origin=(0,0,0);preview_cell=None
+                native_weather={};native_render={}
+                source.set("Portable scene");sync()
             except (OSError,ValueError,KeyError,TypeError) as e:messagebox.showerror("Scene",str(e))
     def save_scene():
         if native_preview:return
