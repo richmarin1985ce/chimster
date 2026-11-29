@@ -100,7 +100,7 @@ class Material:
     depth_test:bool=True
     depth_write:bool=True
     def validate(self):
-        if any(type(v) is not bool for v in (self.two_sided,self.alpha_blend,self.depth_test,self.depth_write)):raise ValueError("invalid material render state")
+        if any(type(v) is not bool for v in (self.two_sided,self.alpha_blend,self.depth_test,self.depth_write,self.directx)):raise ValueError("invalid material render state")
         for image in (self.diffuse,self.normal,self.specular):
             if image is not None:image.validate()
         if len(self.tint)!=3 or any(not isfinite(x) or not 0<=x<=1 for x in self.tint):raise ValueError("invalid tint")
@@ -350,7 +350,13 @@ def load_materials(path):
     from pathlib import Path
     path=Path(path).resolve(strict=True)
     if path.stat().st_size>1024*1024:raise ValueError("material manifest too large")
-    data=json.loads(path.read_text(encoding="utf-8"))
+    def unique_object(pairs):
+        result={}
+        for name,value in pairs:
+            if name in result:raise ValueError("duplicate material manifest key: "+name)
+            result[name]=value
+        return result
+    data=json.loads(path.read_text(encoding="utf-8"),object_pairs_hook=unique_object)
     if not isinstance(data,dict) or len(data)>256:raise ValueError("invalid material manifest")
     result={};root=path.parent
     for name,props in data.items():
