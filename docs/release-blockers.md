@@ -13,3 +13,8 @@ Baseline: main feb182b83df17385544d7d65dc8cc64527429c4d. No public release autho
 | Asset Forge | PR #54 preserves vertex colors during edits; four workflows passed and three running at inspection | Verify full native export/import color preservation; current modern exchange v1 does not serialize RGBA |
 
 Implementation, synthetic tests, packaged runtime and retail verification are separate gates. No percentage assigned without audited inventory. Work is isolated from PRs #53 and #54; do not merge before applicable tests pass.
+
+## Follow-up evidence
+- Main d7cab6340d1e936285473be78ac985bcca75a35a includes PR #53 and main push triggers. Exact-main runs/statuses remain unobservable through the connector.
+- PR #55 head dc471f1ca89850fc54581efb828e46206b73134c: ten successful workflows, including LOD, Panda, preview and installer. PR #54 head ede3bdb233245c9d8768847ebc69c508119f67cd: seven successful workflows. Both six commits behind main and reported not mergeable; revalidate after reconciliation.
+- Manual acceptance is deferred, not waived. Use disposable project copies and never modify original game files or saves. Record installer/portable SHA-256, exact build revision, OS/GPU, helper integrity and offline launch; test upgrade/uninstall and rollback. For each supported profile (Morrowind, Oblivion, Fallout 3, New Vegas, Skyrim LE, Skyrim SE/AE, Skyrim VR, Fallout 4, Fallout 4 VR), record game version, native plugin identity/master resolution, edit/undo/export/reopen, asset and collision preview, worldspace placement and quest/script operations where supported, and actual game loading of the test plugin. Mark unsupported operations explicitly; preserve logs and backup hashes. No retail certification until observed.
