@@ -1,0 +1,49 @@
+"""Regression fixtures for sketch-derived curved geometry."""
+import unittest
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from PIL import Image,ImageDraw
+from chimster.reference_curve import silhouette,profile,loft,smooth_sample
+
+class CurveTests(unittest.TestCase):
+    def test_closed_outline_and_symmetry(self):
+        with TemporaryDirectory() as tmp:
+            p=Path(tmp)/"vase.bmp";im=Image.new("RGB",(128,160),"white")
+            d=ImageDraw.Draw(im);d.polygon([(44,16),(83,16),(83,50),(108,90),(108,125),(83,144),(44,144),(19,125),(19,90),(44,50)],outline="black",width=2)
+            im.save(p);mask=silhouette(p)
+            self.assertEqual(mask.getpixel((63,90)),255)
+            self.assertEqual(mask.getpixel((5,5)),0)
+            _,info=profile(mask);self.assertGreater(info["bilateral_symmetry_iou"],.9)
+            mesh,r=loft(mask,height=2.,depth_ratio=.7,rings=48,sides=32)
+            self.assertEqual(r["geometry_audit"]["boundary_edges"],0)
+            self.assertEqual(r["geometry_audit"]["nonmanifold_edges"],0)
+            self.assertEqual(r["geometry_audit"]["degenerate_triangles"],0)
+            self.assertAlmostEqual(r["depth"],r["width"]*.7)
+            self.assertEqual(r["provenance"]["cross_sections"],"inferred elliptical geometry")
+            self.assertEqual(len(mesh.faces),2*48*32+2*32)
+            self.assertEqual(min(p[2] for p in mesh.vertices),0)
+            self.assertEqual(max(p[2] for p in mesh.vertices),2)
+
+    def test_two_view_elliptical_loft(self):
+        front=Image.new("L",(128,128));side=Image.new("L",(128,128))
+        ImageDraw.Draw(front).ellipse((20,10,107,117),fill=255)
+        ImageDraw.Draw(side).ellipse((42,10,85,117),fill=255)
+        _,r=loft(front,side=side)
+        self.assertAlmostEqual(r["depth"]/r["width"],.5)
+        self.assertEqual(r["provenance"]["side_profile"],"observed silhouette")
+        self.assertEqual(r["geometry_audit"]["boundary_edges"],0)
+
+    def test_reject_open_or_multispan(self):
+        with TemporaryDirectory() as tmp:
+            p=Path(tmp)/"open.png";im=Image.new("RGB",(64,64),"white")
+            ImageDraw.Draw(im).line([(10,10),(10,50),(50,50)],fill="black",width=2);im.save(p)
+            with self.assertRaises(ValueError):silhouette(p)
+        m=Image.new("L",(64,64));d=ImageDraw.Draw(m)
+        d.rectangle((10,10,20,50),fill=255);d.rectangle((30,10,40,50),fill=255)
+        with self.assertRaises(ValueError):profile(m)
+
+    def test_smooth_samples_bounded(self):
+        vals=[.1,.5,.2,.8]
+        for i in range(3):
+            for j in range(11):
+                self.assertTrue(min(vals[i:i+2])-1e-9<=smooth_sample(vals,(i+j/10)/3)<=max(vals[i:i+2])+1e-9)
