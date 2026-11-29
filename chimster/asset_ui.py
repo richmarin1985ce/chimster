@@ -140,6 +140,31 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def bake_high_detail_maps():
+        from pathlib import Path
+        from .asset_project import load
+        from .production_high_bake import bake
+        from .textures import mip_dds
+        import json
+        low=filedialog.askopenfilename(title="Choose low-poly asset with unique UVs",filetypes=[("Asset project","*.casset")])
+        if not low:return
+        high=filedialog.askopenfilename(title="Choose aligned high-detail asset",filetypes=[("Asset project","*.casset")])
+        if not high:return
+        cage=simpledialog.askfloat("High-detail bake","Projection cage distance in model units",initialvalue=.05,minvalue=.000001,maxvalue=1000)
+        if cage is None:return
+        radius=simpledialog.askfloat("High-detail bake","AO distance in model units",initialvalue=.2,minvalue=.000001,maxvalue=1000)
+        if radius is None:return
+        folder=filedialog.askdirectory(title="Choose parent for new bake output")
+        if not folder:return
+        dest=Path(folder)/(Path(low).stem+"-detail-bake")
+        if dest.exists():raise ValueError("Bake output already exists")
+        maps,report=bake(load(low).mesh,load(high).mesh,64,cage,radius)
+        dest.mkdir()
+        for name,image in maps.items():
+            image.save(dest/(name+".png"))
+            (dest/(name+".dds")).write_bytes(mip_dds(64,64,image.convert("RGBA").tobytes(),normal=name=="normal"))
+        (dest/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+        messagebox.showinfo("High-detail bake",f"{report['hits']} valid projections; {report['misses']} misses. Experimental maps, not automatically bound.")
     def construct_architecture_solid():
         import json
         from pathlib import Path
@@ -493,6 +518,7 @@ def mount(parent):
     ttk.Button(parent,text="Generate architectural material",command=guard(generate_production_material)).pack(anchor="w")
     ttk.Button(parent,text="Construct architecture solid",command=guard(construct_architecture_solid)).pack(anchor="w")
     ttk.Button(parent,text="Rebake UV atlas (diffuse)",command=guard(rebake_production_atlas)).pack(anchor="w")
+    ttk.Button(parent,text="Bake high-detail normal / AO",command=guard(bake_high_detail_maps)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
