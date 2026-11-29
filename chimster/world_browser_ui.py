@@ -47,10 +47,10 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
     def allow_reset():
         return not (state.get('draft') and state['draft'].operations) or messagebox.askyesno('Discard draft?','Changing the load order or rebuilding discards the in-memory draft. Export first if needed. Continue?',parent=parent)
     def add(dropped=None):
-        if not allow_reset():return
-        for p in (dropped if dropped is not None else filedialog.askopenfilenames(filetypes=[("Bethesda plugins", "*.esm *.esp")])):
-            if p not in state["paths"]:
-                state["paths"].append(p)
+        paths=dropped if dropped is not None else filedialog.askopenfilenames(filetypes=[("Bethesda plugins", "*.esm *.esp")])
+        new_paths=list(dict.fromkeys(p for p in paths if p not in state["paths"]))
+        if not new_paths or not allow_reset():return
+        state["paths"].extend(new_paths)
         update_paths()
     def update_paths():
         if state.get('draft') and state['draft'].operations:
