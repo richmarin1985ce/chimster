@@ -129,7 +129,7 @@ class Bridge:
             if importlib.util.find_spec("moderngl") is not None:operations.append("scene-render")
             if project.read()["game"]=="newvegas":operations.append("native-build")
             if importlib.util.find_spec("fontTools") is not None:operations.append("font")
-            if importlib.util.find_spec("PIL") is not None:operations.append("texture-material")
+            if importlib.util.find_spec("PIL") is not None:operations.extend(("texture-material","reference-reconstruct"))
             self.production_operations=tuple(operations)
             self.register("production_preview","Stage a new derived artifact or atomic bundle without writing the project. Available operations: "+", ".join(operations),
                           schema({"operation":{"type":"string","maxLength":32},"id":key,"output_id":key,"revision":{"type":"integer","minimum":0},
