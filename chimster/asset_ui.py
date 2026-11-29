@@ -140,6 +140,32 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def construct_architecture_solid():
+        import json
+        from pathlib import Path
+        from .production_solid import construct
+        from .asset_forge import Session
+        p=filedialog.askopenfilename(title="Architectural solid job",filetypes=[("Solid JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>128*1024:raise ValueError("Solid job too large")
+        mesh,report=construct(json.loads(path.read_text(encoding="utf-8")))
+        if not messagebox.askyesno("Architectural solid",f"Generated {report['triangles']} triangles. Replace current editing session with new untextured solid?"):
+            return
+        replace(Session(mesh))
+    def rebake_production_atlas():
+        from pathlib import Path
+        from .production_atlas import build
+        p=filedialog.askopenfilename(title="Choose reference asset",filetypes=[("Asset project","*.casset")])
+        if not p:return
+        if not messagebox.askyesno("UV atlas","Create separate diffuse-only atlas candidate? Existing normal maps will not be transferred."):
+            return
+        folder=filedialog.askdirectory(title="Choose parent for new UV atlas bundle")
+        if not folder:return
+        size=simpledialog.askinteger("UV atlas","Bake resolution: 128, 256, 512 or 1024",initialvalue=512,minvalue=128,maxvalue=1024)
+        if size is None:return
+        _,report=build(p,Path(folder)/(Path(p).stem+"-atlas"),size)
+        messagebox.showinfo("UV atlas",f"Rebaked {report['covered_texels']} texels. New editable bundle saved; original unchanged.")
     def generate_production_material():
         from pathlib import Path
         from .production_material import build,PRESETS
@@ -465,6 +491,8 @@ def mount(parent):
     ttk.Button(nativebar,text="Import RGB-D job",command=guard(import_depth_job)).pack(side="left")
     ttk.Button(nativebar,text="Package reference NIF",command=guard(package_reference_asset)).pack(side="left")
     ttk.Button(parent,text="Generate architectural material",command=guard(generate_production_material)).pack(anchor="w")
+    ttk.Button(parent,text="Construct architecture solid",command=guard(construct_architecture_solid)).pack(anchor="w")
+    ttk.Button(parent,text="Rebake UV atlas (diffuse)",command=guard(rebake_production_atlas)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
