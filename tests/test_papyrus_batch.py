@@ -63,3 +63,10 @@ class BatchTests(unittest.TestCase):
         with patch("chimster.papyrus_batch.build",side_effect=mutate):
             self.assertEqual(batch(*self.args(),execute=True)["status"],"inputs-changed")
         self.assertFalse(self.out.exists())
+
+    def test_import_deadlock_preserves_parent_order(self):
+        (self.src/"A.psc").write_text("Scriptname A extends B")
+        (self.src/"B.psc").write_text("Scriptname B\nImport A")
+        p=plan(*self.args())
+        self.assertEqual(p["order"],["b","a"])
+        self.assertEqual(p["import_cycle_or_blocked"],["a","b"])
