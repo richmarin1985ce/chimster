@@ -155,3 +155,27 @@ class ProductionQualityTests(unittest.TestCase):
         self.assertEqual(set(s.groups()),set(MATERIALS))
         self.assertTrue(all(0<=v<=1 for uv in mesh.uv for v in uv))
         self.assertGreater(max(p[2] for p in mesh.vertices),3)
+
+    def test_motor_court_modular_art_bundle(self):
+        from chimster.production_motor_court_kit import run,room,door
+        from chimster.asset_project import load
+        from chimster.production_weather_detail import crack_mask
+        from chimster.scene import Scene
+        mask=crack_mask(128,12,.9)
+        self.assertIsNotNone(mask.getbbox())
+        self.assertEqual(mask.tobytes(),crack_mask(128,12,.9).tobytes())
+        self.assertIsNone(crack_mask(128,12,0).getbbox())
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)/"motor-court"
+            report=run(root,128)
+            self.assertEqual(set(report["assets"]),{"room_shell","room_door","bed","nightstand","dresser","roadside_sign"})
+            self.assertEqual(len(Scene.load(root/"assembly.json").instances),6)
+            self.assertGreater(report["triangles"],1000)
+            self.assertEqual(min(p[0] for p in door().vertices),0)
+            for name,row in report["assets"].items():
+                s=load(root/row["file"])
+                self.assertEqual(len(s.mesh.faces),row["triangles"])
+                for m in s.materials.values():
+                    for f in ("diffuse","normal"):
+                        if m[f]:self.assertTrue((root/m[f].replace(chr(92),"/")).is_file())
+            self.assertIn("signface",load(root/"roadside_sign.casset").groups())
