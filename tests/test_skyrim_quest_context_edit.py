@@ -24,3 +24,18 @@ class SkyrimQuestContextTests(unittest.TestCase):
             (b"INDX",bytes(2)),(b"QSDT",bytes(1)),(b"CNAM",b"Log\0")]):
             self.assertEqual(editable_fields({"game":"skyrim","localized":False},
                 b"",{"signature":"QUST","deleted":False,"path":[1]}),[])
+
+    def test_invalid_literal_comparison_is_rejected_before_transaction(self):
+        from chimster.quest_studio_edit import Session
+        from types import SimpleNamespace
+        session=Session.__new__(Session)
+        session.game="skyrim-se"
+        session.report={"sha256":"revision"}
+        session.history=SimpleNamespace(data=b"")
+        session.row=lambda key: {"path":[1]}
+        session.fields=lambda key: [{"field":0,"tag":"CTDA","occurrence":0,"kind":"literal_comparison"}]
+        with patch("chimster.quest_studio_edit.parts_at",return_value=[(b"CTDA",bytes(32))]), patch.object(session,"commit_fields") as commit:
+            for value in ({"operator":[],"value":1}, {"operator":"eq","value":10**400}, {"operator":"eq","value":float("nan")}, {"operator":"eq","value":True}):
+                with self.subTest(value=value), self.assertRaises(ValueError):
+                    session.edit("quest",0,value,"revision")
+            commit.assert_not_called()
