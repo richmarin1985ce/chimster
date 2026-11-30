@@ -66,3 +66,19 @@ class CurveTests(unittest.TestCase):
             self.assertTrue(r["review_required"])
             self.assertEqual(r["provenance"]["side_profile"],"inferred depth ratio")
             with self.assertRaises(FileExistsError):build(p,root/"out")
+
+    def test_auto_preserves_enclosed_openings(self):
+        with TemporaryDirectory() as tmp:
+            for transparent in (True,False):
+                p=Path(tmp)/("alpha.png" if transparent else "ink.png")
+                im=Image.new("RGBA" if transparent else "RGB",(100,100),
+                             (0,0,0,0) if transparent else "white")
+                d=ImageDraw.Draw(im)
+                d.rectangle((10,10,89,89),fill="black")
+                d.rectangle((35,35,64,64),fill=(0,0,0,0) if transparent else "white")
+                im.save(p)
+                mask=silhouette(p,"auto")
+                self.assertEqual(mask.getpixel((50,50)),0)
+                self.assertEqual(mask.getpixel((20,20)),255)
+                with self.assertRaises(ValueError):profile(mask)
+                self.assertEqual(silhouette(p,"outline").getpixel((50,50)),255)
