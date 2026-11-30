@@ -26,3 +26,15 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(r["scripts"][1]["source"],"SetStage Quest 10\n")
         s["stages"][0]["actions"]=[{"op":"stage","index":0}]
         with self.assertRaises(ValueError):plan(s)
+
+    def test_script_plan_rejects_ambiguous_or_invalid_actions(self):
+        for stages,objectives in (
+            ([{"index":1},{"index":True}],[]),
+            ([{"index":1},{"index":1}],[]),
+            ([{"index":1}],[{"index":2},{"index":2}]),
+            ([{"index":1,"actions":[{"op":"stage","index":[]}]}],[]),
+            ([{"index":1,"actions":[None]}],[]),
+            ([{"index":1,"actions":None}],[]),
+        ):
+            with self.subTest(stages=stages,objectives=objectives),self.assertRaises(ValueError):
+                plan({"id":"Quest","stages":stages,"objectives":objectives})
