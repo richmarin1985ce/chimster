@@ -47,7 +47,7 @@ class Session:
         a=radians(yaw%360);c,s=cos(a),sin(a)
         bottom=bounds(self.mesh)[2][0] if ground else 0
         mesh=Mesh([(scale*(c*x-s*y),scale*(s*x+c*y),scale*(z-bottom))
-                   for x,y,z in self.mesh.vertices],list(self.mesh.uv),list(self.mesh.faces))
+                   for x,y,z in self.mesh.vertices],list(self.mesh.uv),list(self.mesh.faces),list(self.mesh.colors))
         self.commit(mesh,deepcopy(self.materials))
     def bind(self,group,diffuse="",normal="",cutout=False):
         if group not in self.groups() or type(cutout) is not bool:
@@ -89,6 +89,7 @@ class Session:
         m=deepcopy(self.mesh);mid=len(m.vertices)
         m.vertices.append(tuple((x+y)/2 for x,y in zip(m.vertices[a],m.vertices[b])))
         m.uv.append(tuple((x+y)/2 for x,y in zip(m.uv[a],m.uv[b])))
+        if m.colors:m.colors.append(tuple((x+y)/2 for x,y in zip(m.colors[a],m.colors[b])))
         faces=[]
         for t,mat in m.faces:
             if a in t and b in t:
@@ -103,7 +104,8 @@ class Session:
         m=deepcopy(self.mesh);m.faces=[f for i,f in enumerate(m.faces) if i not in ids]
         used=sorted({v for t,_ in m.faces for v in t});remap={v:i for i,v in enumerate(used)}
         m=Mesh([m.vertices[i] for i in used],[m.uv[i] for i in used],
-               [(tuple(remap[v] for v in t),mat) for t,mat in m.faces])
+               [(tuple(remap[v] for v in t),mat) for t,mat in m.faces],
+               [m.colors[i] for i in used] if m.colors else [])
         self.commit(m,{k:v for k,v in self.materials.items() if k in {mat for _,mat in m.faces}})
     def assign_faces(self,indices,group):
         ids=set(indices);self.selection_vertices("face",ids)

@@ -52,6 +52,28 @@ class AdvancedAssetTests(unittest.TestCase):
             for i,point in enumerate(s.mesh.vertices):
                 self.assertEqual(s.mesh.colors[i],m.colors[m.vertices.index(point)])
             s.undo();self.assertEqual(s.mesh,m)
+    def test_transform_split_delete_preserve_vertex_colors(self):
+        original=square()
+        original.colors=[(1,0,0,1),(0,1,0,1),(0,0,1,1),(1,1,1,1)]
+        for colored in (True,False):
+            m=square()
+            if colored:m.colors=list(original.colors)
+            s=Session(m)
+            s.transform(2,90,True)
+            self.assertEqual(s.mesh.colors,m.colors)
+            s.undo();self.assertEqual(s.mesh,m)
+            s.redo();self.assertEqual(s.mesh.colors,m.colors)
+            s.undo()
+            s.split_edge(s.edges().index((0,1)))
+            expected=m.colors+[(.5,.5,0,1)] if colored else []
+            self.assertEqual(s.mesh.colors,expected)
+            s.undo();self.assertEqual(s.mesh,m)
+            s.redo();self.assertEqual(s.mesh.colors,expected)
+            s.undo()
+            s.delete_faces([0])
+            self.assertEqual(s.mesh.colors,[m.colors[i] for i in (0,2,3)] if colored else [])
+            s.undo();self.assertEqual(s.mesh,m)
+            s.redo();self.assertEqual(len(s.mesh.vertices),3)
     def test_weld_seams(self):
         m=square();m.vertices.append(m.vertices[0]);m.uv.append(m.uv[0])
         m.faces[1]=((4,2,3),"a")
