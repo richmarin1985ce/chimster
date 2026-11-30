@@ -181,9 +181,60 @@ def extrude_mask(mask,height=1.,depth_ratio=1.,resolution=96):
                             "surface":"pixel-cell approximation; provisional planar UVs"},
               "review_required":True,**m.stats()}
 
+def visual_hull(front,side,height=1.,resolution=32):
+    """Intersect aligned orthographic occupancy; hidden concavities remain unknown."""
+    if type(height) not in (int,float) or not isfinite(height) or not 0<height<=10000:
+        raise ValueError("Invalid hull height")
+    if type(resolution) is not int or not 8<=resolution<=48:
+        raise ValueError("Invalid hull resolution")
+    def grid(mask):
+        bbox=mask.getbbox()
+        if bbox is None:raise ValueError("Empty hull view")
+        l,t,r,b=bbox
+        aspect=(r-l)/(b-t)
+        n=max(1,min(resolution,round(resolution*aspect)))
+        return mask.crop(bbox).convert("L").resize((n,resolution),Image.Resampling.NEAREST),aspect
+    a,aw=grid(front);b,bw=grid(side)
+    nx,ny,nz=a.width,b.width,resolution
+    width,depth=height*aw,height*bw
+    cells={(x,y,z) for z in range(nz) for x in range(nx) if a.getpixel((x,nz-1-z))>=128
+           for y in range(ny) if b.getpixel((y,nz-1-z))>=128}
+    if not cells:raise ValueError("Views have no common occupied volume")
+    m=Mesh();ids={}
+    # Outward oriented exposed cell faces; shared positions retain planar UV seams.
+    faces=[((-1,0,0),((0,0,0),(0,0,1),(0,1,1),(0,1,0)),"left"),
+           ((1,0,0),((1,0,0),(1,1,0),(1,1,1),(1,0,1)),"right"),
+           ((0,-1,0),((0,0,0),(1,0,0),(1,0,1),(0,0,1)),"front"),
+           ((0,1,0),((0,1,0),(0,1,1),(1,1,1),(1,1,0)),"back"),
+           ((0,0,-1),((0,0,0),(0,1,0),(1,1,0),(1,0,0)),"bottom"),
+           ((0,0,1),((0,0,1),(1,0,1),(1,1,1),(0,1,1)),"top")]
+    for x,y,z in sorted(cells):
+        for (dx,dy,dz),corners,group in faces:
+            if (x+dx,y+dy,z+dz) in cells:continue
+            q=[]
+            for i,j,k in corners:
+                key=(x+i,y+j,z+k,group)
+                if key not in ids:
+                    u,v,w=(x+i)/nx,(y+j)/ny,(z+k)/nz
+                    ids[key]=len(m.vertices)
+                    m.vertices.append(((u-.5)*width,(v-.5)*depth,w*height))
+                    m.uv.append((v,w) if dx else (u,w) if dy else (u,v))
+                q.append(ids[key])
+            i,j,k,l=q;m.faces.extend([((i,j,k),group),((i,k,l),group)])
+            if len(m.faces)>60000:raise ValueError("Hull exceeds triangle budget")
+    validate_mesh(m);quality=audit(m)
+    if any(quality[k] for k in ("boundary_edges","nonmanifold_edges","duplicate_triangles","degenerate_triangles")):
+        raise ValueError("Hull failed edge audit; review diagonal contacts")
+    return m,{"method":"orthographic visual hull","height":height,"width":width,"depth":depth,
+              "sample_grid":[nx,ny,nz],"occupied_cells":len(cells),"geometry_audit":quality,
+              "provenance":{"front_profile":"observed silhouette","side_profile":"observed silhouette",
+                            "alignment":"inferred shared bounding height and ground plane",
+                            "volume":"maximal silhouette intersection; hidden concavities unknown"},
+              "review_required":True,**m.stats()}
+
 def select_backend(front,side=None,requested="auto"):
     """Conservative geometric routing; silhouette alone cannot identify a solid."""
-    if requested not in ("auto","loft","extrusion"):
+    if requested not in ("auto","loft","extrusion","hull"):
         raise ValueError("Unknown reconstruction backend")
     def cues(mask):
         try:
@@ -197,7 +248,10 @@ def select_backend(front,side=None,requested="auto"):
     a=cues(front);b=cues(side) if side is not None else None
     if requested=="extrusion" and b is not None:
         raise ValueError("Extrusion override requires a single view; cannot discard side evidence")
-    if requested=="loft":
+    if requested=="hull":
+        if b is None:raise ValueError("Hull requires paired views")
+        backend,reason="hull","Explicit orthographic intersection assumption"
+    elif requested=="loft":
         if not a["profile_supported"] or (b is not None and not b["profile_supported"]):
             raise ValueError("Loft override cannot preserve multiple spans")
         backend,reason="loft","Explicit elliptical cross-section assumption"
@@ -205,7 +259,7 @@ def select_backend(front,side=None,requested="auto"):
         backend,reason="extrusion","Explicit constant-depth assumption"
     elif b is not None:
         if not a["profile_supported"] or not b["profile_supported"] or a["rectangular"] or b["rectangular"]:
-            backend,reason="review","Paired views require solid reconstruction rather than unsupported elliptical assumptions"
+            backend,reason="hull","Paired views require solid silhouette intersection"
         else:
             backend,reason="loft","Paired contiguous profiles support provisional elliptical sections"
     elif not a["profile_supported"]:
@@ -244,6 +298,8 @@ def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",thresho
     if selection["backend"]=="review":raise ValueError(selection["reason"])
     if selection["backend"]=="extrusion":
         mesh,report=extrude_mask(front,height,depth_ratio)
+    elif selection["backend"]=="hull":
+        mesh,report=visual_hull(front,side_mask,height)
     else:
         mesh,report=loft(front,height,depth_ratio,side_mask,rings,sides)
     report["backend_selection"]=selection
