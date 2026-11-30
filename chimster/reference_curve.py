@@ -181,7 +181,7 @@ def extrude_mask(mask,height=1.,depth_ratio=1.,resolution=96):
                             "surface":"pixel-cell approximation; provisional planar UVs"},
               "review_required":True,**m.stats()}
 
-def visual_hull(front,side,height=1.,resolution=32):
+def visual_hull(front,side,height=1.,resolution=32,*,top=None):
     """Intersect aligned orthographic occupancy; hidden concavities remain unknown."""
     if type(height) not in (int,float) or not isfinite(height) or not 0<height<=10000:
         raise ValueError("Invalid hull height")
@@ -199,6 +199,18 @@ def visual_hull(front,side,height=1.,resolution=32):
     width,depth=height*aw,height*bw
     cells={(x,y,z) for z in range(nz) for x in range(nx) if a.getpixel((x,nz-1-z))>=128
            for y in range(ny) if b.getpixel((y,nz-1-z))>=128}
+    if top is not None:
+        bounds=top.getbbox()
+        if bounds is None:raise ValueError("Empty top view")
+        plan=top.crop(bounds).convert("L").resize((nx,ny),Image.Resampling.NEAREST)
+        cells={(x,y,z) for x,y,z in cells if plan.getpixel((x,ny-1-y))>=128}
+        # Reject contradictory views rather than silently dropping observed occupancy.
+        projections=({(x,z) for x,y,z in cells},{(y,z) for x,y,z in cells},{(x,y) for x,y,z in cells})
+        expected=({(x,z) for x in range(nx) for z in range(nz) if a.getpixel((x,nz-1-z))>=128},
+                  {(y,z) for y in range(ny) for z in range(nz) if b.getpixel((y,nz-1-z))>=128},
+                  {(x,y) for x in range(nx) for y in range(ny) if plan.getpixel((x,ny-1-y))>=128})
+        if any(p!=e for p,e in zip(projections,expected)):
+            raise ValueError("Inconsistent three-view silhouettes at sampled resolution; review alignment")
     if not cells:raise ValueError("Views have no common occupied volume")
     m=Mesh();ids={}
     # Outward oriented exposed cell faces; shared positions retain planar UV seams.
@@ -228,11 +240,12 @@ def visual_hull(front,side,height=1.,resolution=32):
     return m,{"method":"orthographic visual hull","height":height,"width":width,"depth":depth,
               "sample_grid":[nx,ny,nz],"occupied_cells":len(cells),"geometry_audit":quality,
               "provenance":{"front_profile":"observed silhouette","side_profile":"observed silhouette",
-                            "alignment":"inferred shared bounding height and ground plane",
+                            "top_profile":"observed silhouette" if top is not None else "not supplied",
+                            "alignment":"inferred shared bounding extents; top image up maps to positive Y",
                             "volume":"maximal silhouette intersection; hidden concavities unknown"},
               "review_required":True,**m.stats()}
 
-def select_backend(front,side=None,requested="auto"):
+def select_backend(front,side=None,requested="auto",*,top=None):
     """Conservative geometric routing; silhouette alone cannot identify a solid."""
     if requested not in ("auto","loft","extrusion","hull"):
         raise ValueError("Unknown reconstruction backend")
@@ -246,6 +259,11 @@ def select_backend(front,side=None,requested="auto"):
         return {**info,"profile_supported":True,"width_variation":variation,
                 "rectangular":min(widths)>=.96 and variation<=.04}
     a=cues(front);b=cues(side) if side is not None else None
+    if top is not None:
+        if b is None or requested not in ("auto","hull"):
+            raise ValueError("Top view requires side view and hull backend")
+        return {"backend":"hull","requested":requested,"reason":"Three orthographic occupancy constraints",
+                "front_cues":a,"side_cues":b,"top_supplied":True,"review_required":True}
     if requested=="extrusion" and b is not None:
         raise ValueError("Extrusion override requires a single view; cannot discard side evidence")
     if requested=="hull":
@@ -284,7 +302,7 @@ def analyze(path,mode="auto",threshold=100):
                  "scope":"geometry cues, not semantic object classification"})
     return mask,info
 
-def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",threshold=100,rings=64,sides=32,backend="auto"):
+def build(source,output,*,height=1.,depth_ratio=1.,side=None,top=None,mode="auto",threshold=100,rings=64,sides=32,backend="auto"):
     from tempfile import TemporaryDirectory
     from hashlib import sha256
     import json
@@ -294,24 +312,27 @@ def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",thresho
     if root.exists() or root.is_symlink():raise FileExistsError(root)
     front,info=analyze(source,mode,threshold)
     side_mask=silhouette(side,mode,threshold) if side is not None else None
-    selection=select_backend(front,side_mask,backend)
+    top_mask=silhouette(top,mode,threshold) if top is not None else None
+    selection=select_backend(front,side_mask,backend,top=top_mask)
     if selection["backend"]=="review":raise ValueError(selection["reason"])
     if selection["backend"]=="extrusion":
         mesh,report=extrude_mask(front,height,depth_ratio)
     elif selection["backend"]=="hull":
-        mesh,report=visual_hull(front,side_mask,height)
+        mesh,report=visual_hull(front,side_mask,height,top=top_mask)
     else:
         mesh,report=loft(front,height,depth_ratio,side_mask,rings,sides)
     report["backend_selection"]=selection
     report.update({"schema":"chimster.sketch-curve.result.v1","analysis":info,
                    "source_sha256":sha256(Path(source).read_bytes()).hexdigest(),
                    "side_sha256":sha256(Path(side).read_bytes()).hexdigest() if side is not None else None,
+                   "top_sha256":sha256(Path(top).read_bytes()).hexdigest() if top is not None else None,
                    "status":"editable untextured inferred geometry; review required"})
     root.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=root.parent) as tmp:
         stage=Path(tmp)/"curve";stage.mkdir()
         front.save(stage/"front-mask.png")
         if side_mask:side_mask.save(stage/"side-mask.png")
+        if top_mask:top_mask.save(stage/"top-mask.png")
         session=Session(mesh);save(session,stage/"curved_asset.casset")
         session.export_obj(stage/"curved_asset.obj")
         (stage/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
