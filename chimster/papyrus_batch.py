@@ -68,10 +68,11 @@ def ordering(entries):
     while pending:
         ready=sorted(k for k in pending if not (set(entries[k]["dependencies"]) & pending))
         if not ready:
-            # Deterministic fallback for import cycles / dependent nodes.
-            cycles=sorted(pending)
-            order.extend(cycles)
-            break
+            # Break advisory import deadlocks without violating inheritance.
+            cycles=sorted(set(cycles)|pending)
+            ready=sorted(k for k in pending if entries[k]["extends"] not in pending)
+            if not ready:raise ValueError("inheritance cycle")
+            ready=ready[:1]
         order.extend(ready)
         pending.difference_update(ready)
     return order,cycles
@@ -97,6 +98,7 @@ def plan(game,backend,exe,source_root,flags,imports,output,*,options=None):
             "scope":"flat PSC inventory; explicit extends/import edges only; compiler authoritative"}
 
 def batch(game,backend,exe,source_root,flags,imports,output,*,execute=False,timeout=120,options=None,reuse=None):
+    imports=list(imports)
     if type(timeout) is not int or not 1<=timeout<=900:
         raise ValueError("invalid per-script timeout")
     report=plan(game,backend,exe,source_root,flags,imports,output,options=options)
@@ -151,7 +153,7 @@ def batch(game,backend,exe,source_root,flags,imports,output,*,execute=False,time
         try:
             _,current=inventory(source_root,imports)
             intact=(current==report["sources"] and digest(flags)==report["flags_sha256"]
-                    and digest(exe)==report["compiler_sha256"]
+                    and digest(report["compiler"])==report["compiler_sha256"]
                     and all(digest(libraries[e["root"]]/e["name"])==e["sha256"]
                             for e in report["sources"].values()))
         except (OSError,ValueError):
