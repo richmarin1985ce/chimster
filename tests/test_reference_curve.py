@@ -105,3 +105,18 @@ class CurveTests(unittest.TestCase):
                     z=sum(v[2] for v in points)/3
                     self.assertFalse(abs(x)<.375 and .625<z<1.375)
             self.assertTrue((root/"out"/"curved_asset.obj").is_file())
+
+    def test_backend_selection(self):
+        from chimster.reference_curve import select_backend
+        rect=Image.new("L",(64,64));oval=rect.copy();frame=rect.copy()
+        ImageDraw.Draw(rect).rectangle((8,8,55,55),fill=255)
+        ImageDraw.Draw(oval).ellipse((8,8,55,55),fill=255)
+        d=ImageDraw.Draw(frame);d.rectangle((8,8,55,55),fill=255);d.rectangle((20,20,43,43),fill=0)
+        self.assertEqual(select_backend(rect)["backend"],"extrusion")
+        self.assertEqual(select_backend(oval)["backend"],"loft")
+        self.assertEqual(select_backend(frame)["backend"],"extrusion")
+        self.assertEqual(select_backend(rect,rect)["backend"],"review")
+        self.assertEqual(select_backend(oval,oval)["backend"],"loft")
+        self.assertEqual(select_backend(oval,requested="extrusion")["backend"],"extrusion")
+        with self.assertRaises(ValueError):select_backend(frame,requested="loft")
+        with self.assertRaises(ValueError):select_backend(rect,oval,requested="extrusion")
