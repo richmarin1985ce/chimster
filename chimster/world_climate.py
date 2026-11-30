@@ -45,7 +45,9 @@ def encode(row,slots):
     return record(b"CLMT",b"".join(sub(t,v) for t,v in fields),slots.encode(row["key"]))
 
 def decode(parts,slots):
+    parts=list(parts)
     fields=dict(parts)
+    if any(sum(t==tag for t,_ in parts)>1 for tag in (b"WLST",b"TNAM",b"FNAM",b"GNAM")):return None
     raw=fields.get(b"WLST",b"")
     timing=fields.get(b"TNAM",b"")
     if len(raw)%12 or len(timing)!=6:return None
@@ -62,7 +64,9 @@ def decode(parts,slots):
 def weather_preview(parts):
     """Decode documented FNV color/fog fields; no shader equivalence claimed."""
     from math import isfinite
+    parts=list(parts)
     fields=dict(parts)
+    if any(sum(t==tag for t,_ in parts)>1 for tag in (b"NAM0",b"FNAM")):return None
     colors=fields.get(b"NAM0",b"")
     fog=fields.get(b"FNAM",b"")
     if len(colors)!=240 or len(fog)!=24:return None

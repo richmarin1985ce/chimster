@@ -5,12 +5,16 @@ import json
 def plan(spec):
     q=spec["id"]
     if not check_id(q):raise ValueError("invalid quest ID")
-    stages={s["index"] for s in spec["stages"]};objectives={o["index"] for o in spec.get("objectives",[])}
-    if any(type(i) is not int or not 0<=i<=255 for i in stages) or any(type(i) is not int or not 0<=i<=2147483647 for i in objectives):raise ValueError("invalid stage or objective")
+    stage_rows=spec["stages"];objective_rows=spec.get("objectives",[])
+    stage_ids=[s["index"] for s in stage_rows];objective_ids=[o["index"] for o in objective_rows]
+    if any(type(i) is not int or not 0<=i<=255 for i in stage_ids) or any(type(i) is not int or not 0<=i<=2147483647 for i in objective_ids):raise ValueError("invalid stage or objective")
+    stages=set(stage_ids);objectives=set(objective_ids)
+    if len(stages)!=len(stage_ids) or len(objectives)!=len(objective_ids):raise ValueError("duplicate stage or objective")
     def script(actions):
         if not isinstance(actions,list) or len(actions)>64:raise ValueError("invalid actions")
         lines=[]
         for a in actions:
+            if not isinstance(a,dict) or "op" not in a:raise ValueError("invalid action")
             op=a["op"]
             if op=="stage" and set(a)=={"op","index"} and type(a["index"]) is int and a["index"] in stages:lines.append(f"SetStage {q} {a['index']}")
             elif op in ("display","complete") and set(a)=={"op","index","value"} and type(a["index"]) is int and a["index"] in objectives and type(a["value"]) is bool:
@@ -19,6 +23,8 @@ def plan(spec):
             elif op in ("start","stop") and set(a)=={"op"}:lines.append(("StartQuest" if op=="start" else "StopQuest")+" "+q)
             else:raise ValueError("unsupported action or missing target")
         return "\n".join(lines)+("\n" if lines else "")
+    # Validate before constructing graph edges; malformed actions must never enter the graph.
+    for s in stage_rows:script(s.get("actions",[]))
     # Detect indirect recursive SetStage chains in stage result scripts.
     from collections import deque
     edges={s["index"]:{a["index"] for a in s.get("actions",[]) if a.get("op")=="stage" and "index" in a and a["index"] in stages} for s in spec["stages"]}

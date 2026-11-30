@@ -134,7 +134,12 @@ def export_esp(draft, output):
             packed=struct.unpack("<3f",struct.pack("<3f",*pos))
             if "grid" in row and tuple(floor(v/4096) for v in packed[:2])!=row["grid"]:
                 raise ValueError("Float rounding moves reference outside cell")
-            placed.append(reference(slots.encode(ref["key"]),slots.encode(ref["base"]),*pos,degrees(ref["rotation"][2]),ref["scale"]))
+            encoded=reference(slots.encode(ref["key"]),slots.encode(ref["base"]),*pos,degrees(ref["rotation"][2]),ref["scale"])
+            if ref["key"].origin!=draft.name:
+                # Preserve existing native revision/form-version/reserved bytes.
+                # The newly encoded record supplies the correct destination FormID.
+                encoded=encoded[:16]+node.header[16:24]+encoded[24:]
+            placed.append(encoded)
             records+=1
         return raw+(g(6,fid,g(9,fid,b"".join(placed))) if placed else b"")
 
