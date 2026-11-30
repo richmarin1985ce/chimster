@@ -604,6 +604,40 @@ def mount(parent):
         for label,fn in actions:ttk.Button(bar,text=label,command=guard(fn)).pack(side="left")
     refbar=ttk.Frame(parent);refbar.pack(fill="x")
     ttk.Button(refbar,text="Reference Forge — select images",command=guard(reference_images)).pack(side="left")
+    def video_reference():
+        from pathlib import Path
+        from .video_reference import start_video,read_reference
+        if state.get("video_job") is not None:
+            raise ValueError("A reconstruction is already running")
+        video=filedialog.askopenfilename(title="Recorded RGB video",filetypes=[("Video","*.mp4 *.mov *.mkv *.avi *.webm *.m4v")])
+        if not video:return
+        directory=filedialog.askdirectory(title="Choose parent directory for new reconstruction")
+        if not directory:return
+        name=simpledialog.askstring("Video Reference","New reconstruction folder name",initialvalue="video-reference")
+        if not name:return
+        if name in (".","..") or Path(name).name!=name or "/" in name or "\\" in name:
+            raise ValueError("Enter a single folder name")
+        output=Path(directory)/name
+        proc=start_video(video,output)
+        state["video_job"]=proc
+        status.set("WorkKit: checking GPU and reconstructing video…")
+        def poll():
+            if proc.poll() is None:
+                parent.after(1000,poll)
+                return
+            state["video_job"]=None
+            if proc.returncode:
+                status.set("Video reconstruction unavailable or failed. Check configured GPU/runtime and worker.log if present.")
+                return
+            try:
+                references=read_reference(output)
+                status.set("Reference GLB exported: "+str(references[0])+" | requires meshing and scale review")
+                messagebox.showinfo("Video reconstruction","Reference files saved in "+str(output)+". Current mesh unchanged.")
+            except (ValueError,OSError) as exc:
+                status.set("Invalid reconstruction output: "+str(exc))
+        parent.after(1000,poll)
+    ttk.Button(refbar,text="Video → 3D reference",command=guard(video_reference)).pack(side="left")
+
     ttk.Button(refbar,text="Import calibrated image job / sheet",command=guard(import_reference)).pack(side="left")
     ttk.Button(refbar,text="Batch modular sheets",command=guard(import_reference_kit)).pack(side="left")
     ttk.Button(parent,text="Assemble reference modules",command=guard(assemble_reference_kit)).pack(anchor="w")
