@@ -3,6 +3,7 @@ from importlib.resources import files
 import json
 import re
 from types import MappingProxyType
+from .nif_profile_specs import ALLOWED_FAMILIES
 
 CAPABILITY_KEYS = frozenset((
     "structural_read", "dependency_audit", "runtime_identity",
@@ -13,7 +14,7 @@ CAPABILITY_KEYS = frozenset((
 ))
 FIELDS = frozenset(("api_version", "id", "family", "record_header", "group_header",
     "light_runtime", "schema_revision", "experimental", "aliases",
-    "release_scope", "capabilities", "record_adapter", "papyrus", "project_writer"))
+    "release_scope", "capabilities", "record_adapter", "papyrus", "project_writer", "nif_adapter"))
 
 def _identifier(value):
     return isinstance(value, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value) is not None
@@ -69,6 +70,11 @@ def build_registry(manifests):
         caps = m["capabilities"]
         if not isinstance(caps, dict) or set(caps) != CAPABILITY_KEYS or any(type(v) is not bool for v in caps.values()):
             raise ValueError("invalid profile capability declarations")
+        nif = m["nif_adapter"]
+        if nif is not None and (not isinstance(nif, str) or
+                ALLOWED_FAMILIES.get(nif) != m["family"] or
+                m["release_scope"] != "active"):
+            raise ValueError("incompatible NIF adapter")
         writer = m["project_writer"]
         if writer is not None and (writer != "fnv-formid-v1" or
                 m["family"] != "FNV" or m["release_scope"] != "active" or

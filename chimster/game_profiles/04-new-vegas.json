@@ -29,5 +29,6 @@
   },
   "record_adapter": "tes4",
   "papyrus": null,
-  "project_writer": "fnv-formid-v1"
+  "project_writer": "fnv-formid-v1",
+  "nif_adapter": "fnv"
 }

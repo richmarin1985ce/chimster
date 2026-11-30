@@ -27,5 +27,6 @@
   },
   "record_adapter": "tes4",
   "papyrus": null,
-  "project_writer": null
+  "project_writer": null,
+  "nif_adapter": null
 }

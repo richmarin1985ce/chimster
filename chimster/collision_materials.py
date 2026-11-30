@@ -1,6 +1,7 @@
 """FO3/FNV collision materials and explicit compound box recipe."""
 from pathlib import Path
 import json,math
+from .profile_nif import collision_material_profile
 # NifTools Fallout3HavokMaterial numeric enum, distinct from Skyrim hashes.
 BASE=("stone","cloth","dirt","glass","grass","metal","organic","skin","water","wood",
       "heavy_stone","heavy_metal","heavy_wood","chain","bottlecap","elevator","hollow_metal",
@@ -9,7 +10,7 @@ BASE=("stone","cloth","dirt","glass","grass","metal","organic","skin","water","w
 MATERIALS={name+suffix:i+offset for i,name in enumerate(BASE) for suffix,offset in
            (("",0),("_platform",32),("_stairs",64),("_stairs_platform",96))}
 def material_id(value,game):
-    if game not in {"fallout3","newvegas"}:raise ValueError("collision material profile not implemented for this game")
+    if collision_material_profile(game)!="fo3-havok":raise ValueError("collision material profile not implemented for this game")
     if type(value) is int and 0<=value<=127:return value
     if isinstance(value,str) and value in MATERIALS:return MATERIALS[value]
     raise ValueError("unknown FO3/FNV Havok material: "+str(value))

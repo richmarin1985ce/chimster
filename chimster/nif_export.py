@@ -4,6 +4,7 @@ from math import sqrt,isfinite
 from .lod import validate_mesh
 from .flora import cross
 import io
+from .profile_nif import nif_spec
 
 def backend():
     # PyFFI 2.2.3 uses time.clock, removed in Python 3.8.
@@ -16,7 +17,7 @@ def export_legacy(mesh,path,game="morrowind",scale=1.0,textures=None):
     """NiNode/NiTriShape with optional legacy base texture and alpha test; no collision or wind.
     Reopens with same library before publishing. Not a game-runtime certification."""
     validate_mesh(mesh)
-    if game not in {"morrowind","openmw"}:raise ValueError("only legacy 4.0.0.2 enabled")
+    nif_spec(game,"pyffi-4002")
     if not isfinite(scale) or scale<=0:raise ValueError("invalid scale")
     path=Path(path)
     if path.suffix.lower()!=".nif":raise ValueError("expected NIF")
