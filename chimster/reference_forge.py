@@ -20,11 +20,11 @@ MAX_PIXELS=16_777_216
 
 def read_reference(path, background="alpha", tolerance=24, crop=None):
     """Return calibrated RGB and binary foreground mask, no auto-cropping."""
-    if background not in ("alpha","corner") or type(tolerance) is not int or not 0<=tolerance<=100:
+    if background not in ("alpha","corner","auto") or type(tolerance) is not int or not 0<=tolerance<=100:
         raise ValueError("Invalid background or tolerance")
     with Image.open(path) as image:
-        if image.format not in ("PNG","JPEG","WEBP") or image.width*image.height>MAX_PIXELS:
-            raise ValueError("Use a bounded PNG, JPEG or WebP reference")
+        if image.format not in ("PNG","JPEG","WEBP","BMP") or image.width*image.height>MAX_PIXELS:
+            raise ValueError("Use a bounded PNG, JPEG, BMP or WebP reference")
         rgba=image.convert("RGBA")
     if crop is not None:
         if len(crop)!=4 or any(type(v) is not int for v in crop):
@@ -34,6 +34,8 @@ def read_reference(path, background="alpha", tolerance=24, crop=None):
             raise ValueError("Crop outside image")
         rgba=rgba.crop(crop)
     rgb=rgba.convert("RGB")
+    if background=="auto":
+        background="alpha" if rgba.getchannel("A").getextrema()[0]<128 else "corner"
     if background=="alpha":
         mask=rgba.getchannel("A").point(lambda x:255 if x>=128 else 0)
     else:

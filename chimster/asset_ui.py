@@ -98,7 +98,7 @@ def mount(parent):
         from pathlib import Path
         from os.path import commonpath
         from .reference_forge import build
-        types=[("Reference images","*.png *.jpg *.jpeg *.webp")]
+        types=[("Reference images","*.png *.jpg *.jpeg *.bmp *.webp")]
         front=filedialog.askopenfilename(title="Select calibrated FRONT view",filetypes=types)
         if not front:return
         views={"front":Path(front).resolve()}
@@ -140,6 +140,105 @@ def mount(parent):
         candidate,report=build(spec,base,Path(folder)/asset)
         replace(candidate)
         messagebox.showinfo("Reference Forge",report["method"]+"; "+str(report["triangles"])+" triangles. Review the exported manifest and textures before native export.")
+    def generate_architecture_collision():
+        import json
+        from pathlib import Path
+        from .production_collision import collision
+        from .production_solid import construct
+        from .asset_forge import Session
+        p=filedialog.askopenfilename(title="Choose unchamfered architecture job",filetypes=[("Solid JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>128*1024:raise ValueError("Solid job too large")
+        spec=json.loads(path.read_text(encoding="utf-8"))
+        material=simpledialog.askstring("Collision","FO3/FNV Havok material",initialvalue="stone")
+        if not material:return
+        recipe=collision(spec,material)
+        mesh,_=construct(spec);candidate=Session(mesh)
+        candidate.set_collision(recipe)
+        if messagebox.askyesno("Collision candidate",f"Replace editing session with matching solid and {len(recipe['boxes'])} collision boxes? Review before native export."):
+            replace(candidate)
+    def generate_production_lods():
+        from pathlib import Path
+        from .production_lod import build
+        p=filedialog.askopenfilename(title="Choose original editable asset",filetypes=[("Asset project","*.casset")])
+        if not p:return
+        folder=filedialog.askdirectory(title="Choose parent for new LOD bundle")
+        if not folder:return
+        report=build(p,Path(folder)/(Path(p).stem+"-lods"))
+        count=sum("file" in r for r in report["tiers"])
+        messagebox.showinfo("LOD candidates",f"{count} reduced tiers produced. Protected geometry can cause tiers to be omitted. Review before native registration.")
+    def bake_high_detail_maps():
+        from pathlib import Path
+        from .asset_project import load
+        from .production_high_bake import bake
+        from .textures import mip_dds
+        import json
+        low=filedialog.askopenfilename(title="Choose low-poly asset with unique UVs",filetypes=[("Asset project","*.casset")])
+        if not low:return
+        high=filedialog.askopenfilename(title="Choose aligned high-detail asset",filetypes=[("Asset project","*.casset")])
+        if not high:return
+        cage=simpledialog.askfloat("High-detail bake","Projection cage distance in model units",initialvalue=.05,minvalue=.000001,maxvalue=1000)
+        if cage is None:return
+        radius=simpledialog.askfloat("High-detail bake","AO distance in model units",initialvalue=.2,minvalue=.000001,maxvalue=1000)
+        if radius is None:return
+        folder=filedialog.askdirectory(title="Choose parent for new bake output")
+        if not folder:return
+        dest=Path(folder)/(Path(low).stem+"-detail-bake")
+        if dest.exists():raise ValueError("Bake output already exists")
+        size=simpledialog.askinteger("High-detail bake","Resolution: 64, 128, 256 or 512",initialvalue=128,minvalue=64,maxvalue=512)
+        if size is None:return
+        maps,report=bake(load(low).mesh,load(high).mesh,size,cage,radius)
+        dest.mkdir()
+        for name,image in maps.items():
+            image.save(dest/(name+".png"))
+            (dest/(name+".dds")).write_bytes(mip_dds(size,size,image.convert("RGBA").tobytes(),normal=name=="normal"))
+        (dest/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+        messagebox.showinfo("High-detail bake",f"{report['hits']} valid projections; {report['misses']} misses. Experimental maps, not automatically bound.")
+    def construct_architecture_solid():
+        import json
+        from pathlib import Path
+        from .production_solid import construct
+        from .asset_forge import Session
+        p=filedialog.askopenfilename(title="Architectural solid job",filetypes=[("Solid JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>128*1024:raise ValueError("Solid job too large")
+        mesh,report=construct(json.loads(path.read_text(encoding="utf-8")))
+        if not messagebox.askyesno("Architectural solid",f"Generated {report['triangles']} triangles. Replace current editing session with new untextured solid?"):
+            return
+        replace(Session(mesh))
+    def rebake_production_atlas():
+        from pathlib import Path
+        from .production_atlas import build
+        p=filedialog.askopenfilename(title="Choose reference asset",filetypes=[("Asset project","*.casset")])
+        if not p:return
+        if not messagebox.askyesno("UV atlas","Create separate diffuse-only atlas candidate? Existing normal maps will not be transferred."):
+            return
+        folder=filedialog.askdirectory(title="Choose parent for new UV atlas bundle")
+        if not folder:return
+        size=simpledialog.askinteger("UV atlas","Bake resolution: 128, 256, 512 or 1024",initialvalue=512,minvalue=128,maxvalue=1024)
+        if size is None:return
+        _,report=build(p,Path(folder)/(Path(p).stem+"-atlas"),size)
+        messagebox.showinfo("UV atlas",f"Rebaked {report['covered_texels']} texels. New editable bundle saved; original unchanged.")
+    def generate_production_material():
+        from pathlib import Path
+        from .production_material import build,PRESETS
+        preset=simpledialog.askstring("Material Forge","Preset: "+", ".join(PRESETS),initialvalue="weathered_stucco")
+        if not preset:return
+        if preset not in PRESETS:raise ValueError("Unknown preset")
+        size=simpledialog.askinteger("Material Forge","Texture size: 128, 256, 512 or 1024",initialvalue=512,minvalue=128,maxvalue=1024)
+        if size is None:return
+        seed=simpledialog.askinteger("Material Forge","Variation seed",initialvalue=7,minvalue=0,maxvalue=2**31-1)
+        if seed is None:return
+        weather=simpledialog.askfloat("Material Forge","Weathering amount (0–1)",initialvalue=.75,minvalue=0,maxvalue=1)
+        if weather is None:return
+        folder=filedialog.askdirectory(title="Choose parent for new material folder")
+        if not folder:return
+        pack=messagebox.askyesno("Material Forge","Pack specular into normal alpha? Only select for a compatible target shader.")
+        root=Path(folder)/(preset+"_"+str(seed))
+        report=build(preset,root,size,seed,weather,pack)
+        messagebox.showinfo("Material Forge",f"Created {len(report['maps'])} texture maps and mipmapped DDS files in {root}. Review before binding.")
     def import_depth_job():
         import json
         from pathlib import Path
@@ -185,6 +284,71 @@ def mount(parent):
         job=Path(p);root=Path(folder)/name
         scene,report=build(json.loads(job.read_text(encoding="utf-8")),job.parent,root)
         messagebox.showinfo("Reference Forge",f"Planned {len(scene.instances)} instances. Open assembly.json in the portable scene workbench for review. Native placement, textures and collision require separate verification.")
+    def sketch_curve():
+        from pathlib import Path
+        from .reference_curve import analyze,build
+        types=[("Sketch images","*.png *.jpg *.jpeg *.bmp *.webp")]
+        source=filedialog.askopenfilename(title="Front orthographic sketch or silhouette",filetypes=types)
+        if not source:return
+        mode=simpledialog.askstring("Sketch interpretation","Mask mode: auto, outline or filled",initialvalue="auto")
+        if not mode:return
+        _,info=analyze(source,mode)
+        if not info.get("profile_supported"):
+            messagebox.showinfo("Sketch interpretation",info["reason"]+"; use multi-view or reviewed construction graph instead.")
+            return
+        side=None
+        if messagebox.askyesno("Curved completion","Add a matching orthographic side sketch?"):
+            side=filedialog.askopenfilename(title="Matching side orthographic sketch",filetypes=types)
+            if not side:return
+        height=simpledialog.askfloat("Sketch calibration","Object height in model units",initialvalue=1.,minvalue=.0001,maxvalue=10000)
+        if height is None:return
+        ratio=1.
+        if side is None:
+            ratio=simpledialog.askfloat("Inferred depth","Depth/width ratio (1 = circular section)",initialvalue=1.,minvalue=.05,maxvalue=4.)
+            if ratio is None:return
+        if not messagebox.askyesno("Review curved completion",f"Measured silhouette symmetry: {info['bilateral_symmetry_iou']:.1%}. Generate an elliptical loft with inferred cross-sections and closed ends? Not semantic object recognition."):
+            return
+        folder=filedialog.askdirectory(title="Choose parent for editable curve bundle")
+        if not folder:return
+        candidate,report=build(source,Path(folder)/(Path(source).stem+"-curve"),height=height,depth_ratio=ratio,side=side,mode=mode)
+        replace(candidate)
+        messagebox.showinfo("Curved asset",f"Saved {report['triangles']} triangles, OBJ, masks and provenance. Inspect inferred surfaces before texturing.")
+    def build_described_board():
+        import json
+        from pathlib import Path
+        from .reference_board_kit import plan,run
+        p=filedialog.askopenfilename(title="Reviewed concept-board description",filetypes=[("Description JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>1024*1024:raise ValueError("Description too large")
+        spec=json.loads(path.read_text(encoding="utf-8"))
+        source=filedialog.askopenfilename(title="Original concept board",filetypes=[("Reference images","*.png *.jpg *.jpeg *.bmp *.webp")])
+        if not source:return
+        mode=simpledialog.askstring("Concept board","Mode: strict, symmetric, structural",initialvalue="strict")
+        if not mode:return
+        proposal=plan(spec,source,mode)
+        ready=proposal["ready_count"];total=len(proposal["assets"])
+        if not ready:
+            messagebox.showinfo("Concept board","No assets have reviewed dimensions and sufficient views or approved extrusion.")
+            return
+        if not messagebox.askyesno("Concept board",f"Generate {ready} of {total} assets? Only explicit approved inference rules are used. Unready assets are listed in the manifest."):
+            return
+        folder=filedialog.askdirectory(title="Choose parent for editable kit")
+        if not folder:return
+        report=run(spec,source,Path(folder)/(path.stem+"-kit"),mode)
+        messagebox.showinfo("Concept board",f"Generated {len(report['modules'])} editable assets; {len(report['skipped'])} skipped.")
+    def import_construction_graph():
+        import json
+        from pathlib import Path
+        from .reference_structure import generate
+        from .asset_forge import Session
+        p=filedialog.askopenfilename(title="Reviewed construction graph",filetypes=[("Construction graph JSON","*.json")])
+        if not p:return
+        path=Path(p)
+        if path.stat().st_size>1024*1024:raise ValueError("Graph too large")
+        mesh,report=generate(json.loads(path.read_text(encoding="utf-8")))
+        if messagebox.askyesno("Construction graph",f"Preview {len(report['parts'])} observed and inferred parts? This does not Boolean-unify components."):
+            replace(Session(mesh))
     def import_reference_kit():
         import json
         from pathlib import Path
@@ -446,6 +610,15 @@ def mount(parent):
     nativebar=ttk.Frame(parent);nativebar.pack(fill="x")
     ttk.Button(nativebar,text="Import RGB-D job",command=guard(import_depth_job)).pack(side="left")
     ttk.Button(nativebar,text="Package reference NIF",command=guard(package_reference_asset)).pack(side="left")
+    ttk.Button(parent,text="Generate architectural material",command=guard(generate_production_material)).pack(anchor="w")
+    ttk.Button(parent,text="Construct architecture solid",command=guard(construct_architecture_solid)).pack(anchor="w")
+    ttk.Button(parent,text="Rebake UV atlas (diffuse)",command=guard(rebake_production_atlas)).pack(anchor="w")
+    ttk.Button(parent,text="Bake high-detail normal / AO",command=guard(bake_high_detail_maps)).pack(anchor="w")
+    ttk.Button(parent,text="Generate architecture collision",command=guard(generate_architecture_collision)).pack(anchor="w")
+    ttk.Button(parent,text="Generate optimized LOD tiers",command=guard(generate_production_lods)).pack(anchor="w")
+    ttk.Button(parent,text="Interpret sketch / complete curved geometry",command=guard(sketch_curve)).pack(anchor="w")
+    ttk.Button(parent,text="Generate described concept-board kit",command=guard(build_described_board)).pack(anchor="w")
+    ttk.Button(parent,text="Import reviewed construction graph",command=guard(import_construction_graph)).pack(anchor="w")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
