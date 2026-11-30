@@ -32,3 +32,11 @@ class NativePluginPackagesTests(unittest.TestCase):
                     legacy = importlib.import_module("chimster." + name)
                     implementation = importlib.import_module("chimster.native_plugins." + group + "." + name)
                     self.assertIs(legacy, implementation)
+
+    def test_native_navigation_worldspace_imports_are_same_module(self):
+        for group, names in {"navigation":["fnv_navi","fnv_navi_generate","fnv_navi_ownership","fnv_navi_reference","fnv_navi_variants","fnv_navmesh","fnv_navmesh_finalize","fnv_navmesh_review","fnv_navmesh_stage"],"worldspace":["fnv_world","fnv_interior","world_draft_native","world_lod_native","world_map_native"]}.items():
+            for name in names:
+                with self.subTest(group=group, module=name):
+                    legacy = importlib.import_module("chimster." + name)
+                    implementation = importlib.import_module("chimster.native_plugins." + group + "." + name)
+                    self.assertIs(legacy, implementation)
