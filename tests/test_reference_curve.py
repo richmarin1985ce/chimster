@@ -115,8 +115,28 @@ class CurveTests(unittest.TestCase):
         self.assertEqual(select_backend(rect)["backend"],"extrusion")
         self.assertEqual(select_backend(oval)["backend"],"loft")
         self.assertEqual(select_backend(frame)["backend"],"extrusion")
-        self.assertEqual(select_backend(rect,rect)["backend"],"review")
+        self.assertEqual(select_backend(rect,rect)["backend"],"hull")
         self.assertEqual(select_backend(oval,oval)["backend"],"loft")
         self.assertEqual(select_backend(oval,requested="extrusion")["backend"],"extrusion")
         with self.assertRaises(ValueError):select_backend(frame,requested="loft")
         with self.assertRaises(ValueError):select_backend(rect,oval,requested="extrusion")
+
+    def test_paired_hull_opening(self):
+        from chimster.reference_curve import visual_hull,select_backend
+        front=Image.new("L",(48,48));side=front.copy()
+        d=ImageDraw.Draw(front);d.rectangle((8,8,39,39),fill=255)
+        d.rectangle((16,16,31,31),fill=0)
+        ImageDraw.Draw(side).rectangle((16,8,31,39),fill=255)
+        self.assertEqual(select_backend(front,side)["backend"],"hull")
+        mesh,r=visual_hull(front,side,height=2.,resolution=16)
+        self.assertEqual(r["sample_grid"],[16,8,16])
+        self.assertEqual(r["occupied_cells"],1536)
+        self.assertAlmostEqual(r["depth"],1.)
+        for key in ("boundary_edges","nonmanifold_edges","duplicate_triangles","degenerate_triangles"):
+            self.assertEqual(r["geometry_audit"][key],0)
+        for ids,group in mesh.faces:
+            if group in ("front","back"):
+                pts=[mesh.vertices[i] for i in ids]
+                x=sum(p[0] for p in pts)/3;z=sum(p[2] for p in pts)/3
+                self.assertFalse(abs(x)<.5 and .5<z<1.5)
+        with self.assertRaises(ValueError):select_backend(front,requested="hull")
