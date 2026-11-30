@@ -24,3 +24,11 @@ class NativePluginPackagesTests(unittest.TestCase):
                     legacy = importlib.import_module("chimster." + name)
                     implementation = importlib.import_module("chimster.native_plugins." + group + "." + name)
                     self.assertIs(legacy, implementation)
+
+    def test_additional_native_format_imports_are_same_module(self):
+        for group, names in {"records":["native_serialization","native_payload_edit","native_save","native_quest_fields","native_conditions","native_items"],"localization":["compatibility_strings","compatibility_localization"],"interface":["dialogue_views"],"nif":["modern_lod_codec","fo4_collision"],"materials":["world_lod_materials"],"vegetation":["speedtree","speedtree_mesh"],"worldspace":["native_render_records","fnv_portal_fields"],"audio":["formats"]}.items():
+            for name in names:
+                with self.subTest(group=group, module=name):
+                    legacy = importlib.import_module("chimster." + name)
+                    implementation = importlib.import_module("chimster.native_plugins." + group + "." + name)
+                    self.assertIs(legacy, implementation)
