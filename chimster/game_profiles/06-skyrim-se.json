@@ -34,5 +34,6 @@
     "target": "skyrim",
     "endian": ">",
     "game_id": 1
-  }
+  },
+  "project_writer": null
 }

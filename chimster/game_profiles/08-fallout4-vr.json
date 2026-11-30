@@ -32,5 +32,6 @@
     "target": "fallout4",
     "endian": "<",
     "game_id": 2
-  }
+  },
+  "project_writer": null
 }
