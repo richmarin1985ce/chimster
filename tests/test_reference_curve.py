@@ -140,3 +140,23 @@ class CurveTests(unittest.TestCase):
                 x=sum(p[0] for p in pts)/3;z=sum(p[2] for p in pts)/3
                 self.assertFalse(abs(x)<.5 and .5<z<1.5)
         with self.assertRaises(ValueError):select_backend(front,requested="hull")
+
+    def test_three_view_hull_plan_opening(self):
+        from chimster.reference_curve import visual_hull,select_backend
+        front=Image.new("L",(16,16),255)
+        side=front.copy()
+        top=front.copy()
+        ImageDraw.Draw(top).rectangle((4,4,11,11),fill=0)
+        self.assertEqual(select_backend(front,side,top=top)["backend"],"hull")
+        _,report=visual_hull(front,side,resolution=16,top=top)
+        self.assertEqual(report["occupied_cells"],16*(256-64))
+        self.assertEqual(report["geometry_audit"]["boundary_edges"],0)
+        self.assertEqual(report["provenance"]["top_profile"],"observed silhouette")
+        with self.assertRaises(ValueError):
+            select_backend(front,side,"loft",top=top)
+        with self.assertRaises(ValueError):
+            select_backend(front,top=top)
+        incompatible=front.copy()
+        ImageDraw.Draw(incompatible).rectangle((4,0,11,15),fill=0)
+        with self.assertRaises(ValueError):
+            visual_hull(incompatible,side,resolution=16,top=top)
