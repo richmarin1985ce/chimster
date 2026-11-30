@@ -1,0 +1,34 @@
+{
+  "api_version": 1,
+  "id": "new-vegas",
+  "family": "FNV",
+  "record_header": 24,
+  "group_header": 24,
+  "light_runtime": false,
+  "schema_revision": "fnv-generated-v1",
+  "experimental": false,
+  "aliases": [
+    "newvegas"
+  ],
+  "release_scope": "active",
+  "capabilities": {
+    "structural_read": true,
+    "dependency_audit": true,
+    "runtime_identity": true,
+    "partial_reference_catalog": true,
+    "typed_reference_schema": true,
+    "native_creation_templates": true,
+    "native_formid_allocation": true,
+    "archive_read": true,
+    "archive_packaging": true,
+    "archive_pair_packaging": false,
+    "archive_cubemap_packaging": false,
+    "archive_precedence_preview": true,
+    "external_archive_comparison": true,
+    "retail_verified": false
+  },
+  "record_adapter": "tes4",
+  "papyrus": null,
+  "project_writer": "fnv-formid-v1",
+  "nif_adapter": "fnv"
+}

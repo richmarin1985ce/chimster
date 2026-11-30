@@ -36,3 +36,26 @@ class StrictPluginHeaders(unittest.TestCase):
         marker=struct.pack('<4sHI',b'XXXX',4,8)
         sub=struct.pack('<4sH',b'UNKN',0)+b'12345678'
         self.assertEqual(self.scan(record(b'TES4',marker+sub))['record_counts'],{'TES4':1})
+
+    def test_bundled_scanner_routes(self):
+        from chimster.native_profiles import active_profiles, PROFILES
+        from chimster.scanner_profiles import scanner_layout
+        for game in active_profiles():
+            with self.subTest(game=game):
+                profile = PROFILES[game]
+                magic = b'TES3' if profile.family == 'TES3' else b'TES4'
+                self.assertEqual(scanner_layout(game), (magic.decode(), profile.record_header))
+                self.assertEqual(self.scan(record(magic, hs=profile.record_header), game)['record_counts'], {magic.decode(): 1})
+        for old, canonical in [('newvegas', 'new-vegas'), ('skyrimse', 'skyrim-se'), ('skyrimvr', 'skyrim-vr'), ('fallout4vr', 'fallout4-vr'), ('openmw', 'morrowind')]:
+            self.assertEqual(scanner_layout(old), scanner_layout(canonical))
+
+    def test_scanner_only_does_not_grant_authoring(self):
+        from chimster.scanner_profiles import scanner_layout
+        from chimster.compatibility_policy import require
+        self.assertEqual(scanner_layout('starfield'), ('TES4', 24))
+        self.assertEqual(scanner_layout('oblivionremastered'), ('TES4', 24))
+        for game in ('starfield', 'oblivionremastered', 'unknown'):
+            with self.assertRaises(ValueError):
+                require(game, 'structural_read')
+        with self.assertRaises(ValueError):
+            scanner_layout('unknown')

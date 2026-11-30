@@ -43,3 +43,14 @@ class NativeProfileTests(unittest.TestCase):
             require("skyrim-vr", "runtime_identity")
         with self.assertRaises(ValueError):
             canonical_profile("starfield")
+
+    def test_structural_parser_accepts_profile_aliases(self):
+        import struct
+        from chimster.native_parser import parse,subrecords
+        body=struct.pack("<4sH",b"EDID",4)+b"Foo\0"
+        raw=struct.pack("<4s5I",b"STAT",len(body),0,0x800,0,0)+body
+        for alias in ("SkyrimAE","skyrim-se","fallout4vr","newvegas"):
+            with self.subTest(alias=alias):
+                nodes=parse(alias,raw)
+                self.assertEqual(list(subrecords(alias,nodes[0])),[(b"EDID",b"Foo\0")])
+        with self.assertRaises(ValueError):parse("invalid",raw)
