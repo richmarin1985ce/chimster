@@ -33,5 +33,6 @@
     "endian": "<",
     "game_id": 2
   },
-  "project_writer": null
+  "project_writer": null,
+  "nif_adapter": "fo4vr"
 }

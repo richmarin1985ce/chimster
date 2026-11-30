@@ -3,7 +3,8 @@ from pathlib import Path
 import math,json,tempfile,subprocess,re,shutil,sys,hashlib
 from .flora import cross
 from .lod import validate_mesh
-GAMES={"fallout3","newvegas","skyrim","skyrimse","skyrimvr","fallout4","fallout4vr"}
+from .profile_nif import nif_spec, modern_targets
+GAMES=modern_targets()
 
 def bundled_helper():
     """Resolve only the installed, release-adjacent executable; never search PATH or cwd."""
@@ -67,9 +68,10 @@ def mesh_exchange(mesh,materials=None,scale=1):
 
 def export(mesh,game,output,helper,materials=None,scale=1,box_collision=False,compound_collision=None):
     if box_collision and compound_collision is not None:raise ValueError('choose one collision mode')
-    if compound_collision is not None and game not in {'newvegas','fallout3'}:raise ValueError('compound collision is FO3/FNV only')
-    if box_collision and game not in {'newvegas','fallout3'}:raise ValueError('box collision is experimental FO3/FNV only')
-    if game not in GAMES:raise ValueError("unsupported modern NIF game")
+    spec=nif_spec(game,"nifly")
+    if (box_collision or compound_collision is not None) and spec.collision_materials!="fo3-havok":
+        raise ValueError("native box collision unavailable for this profile")
+    game=spec.helper_target
     p=Path(output)
     if p.suffix.lower()!=".nif" or p.exists() or p.is_symlink():raise ValueError("expected new NIF")
     helper=resolve_helper(helper)
@@ -87,6 +89,8 @@ def export(mesh,game,output,helper,materials=None,scale=1,box_collision=False,co
         cp=subprocess.run(args,shell=False,capture_output=True,text=True,timeout=180)
         if cp.returncode:raise RuntimeError(cp.stderr[-4000:])
         report=json.loads(cp.stdout)
+        if report.get("user_version")!=spec.user_version or report.get("stream_version")!=spec.stream_version:
+            raise ValueError("native helper profile version mismatch")
         if (box_collision and not report.get("box_collision")) or report["triangles"]!=len(mesh.faces) or not dest.is_file() or not dest.read_bytes().startswith(b"Gamebryo File Format"):raise ValueError("native helper output mismatch")
         if compound_collision is not None and (not report.get("compound_collision") or report.get("collision_boxes")!=len(materials_expected) or report.get("collision_materials")!=materials_expected or report.get("list_material")!=root_material):raise ValueError("compound collision report mismatch")
         with p.open("xb") as f:
