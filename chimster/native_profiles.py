@@ -17,40 +17,26 @@ class Profile:
     schema_revision: str | None = None
     experimental: bool = False
 
-PROFILES = {
-    p.name: p for p in (
-        Profile("morrowind", "TES3", 16, None, False),
-        Profile("oblivion", "TES4", 20, 20, False),
-        Profile("oblivion-remastered", "TES4", 20, 20, False),
-        Profile("fallout3", "FO3", 24, 24, False),
-        Profile("new-vegas", "FNV", 24, 24, False, "fnv-generated-v1"),
-        Profile("skyrim", "TES5", 24, 24, False),
-        Profile("skyrim-se", "TES5SE", 24, 24, True),
-        Profile("skyrim-vr", "TES5VR", 24, 24, False, experimental=True),
-        Profile("fallout4-vr", "FO4VR", 24, 24, False, experimental=True),
-        Profile("fallout4", "FO4", 24, 24, True),
-    )
-}
+from .profile_registry import MANIFESTS, NAMES
 
-# Legacy desktop/tool identifiers and explicit SE/AE edition aliases.
-PROFILE_ALIASES = {
-    "newvegas": "new-vegas", "skyrimse": "skyrim-se",
-    "skyrimae": "skyrim-se", "skyrim-ae": "skyrim-se",
-    "skyrimvr": "skyrim-vr", "fallout4vr": "fallout4-vr",
-    "oblivionremastered": "oblivion-remastered",
+# Compatibility facade for existing editors; metadata comes from bundled plugins.
+PROFILES = {
+    key: Profile(key, m["family"], m["record_header"], m["group_header"],
+                 m["light_runtime"], m["schema_revision"], m["experimental"])
+    for key, m in MANIFESTS.items()
 }
+PROFILE_ALIASES = {alias: key for alias, key in NAMES.items() if alias != key}
 
 def canonical_profile(value):
     if not isinstance(value, str):
         raise ValueError("invalid game profile")
     key = value.strip().casefold()
-    key = PROFILE_ALIASES.get(key, key)
-    if key not in PROFILES:
+    if key not in NAMES:
         raise ValueError("unknown game profile: " + value)
-    return key
+    return NAMES[key]
 
 def active_profiles():
-    return tuple(p for p in PROFILES if p != "oblivion-remastered")
+    return tuple(key for key, m in MANIFESTS.items() if m["release_scope"] == "active")
 
 @dataclass(frozen=True, order=True)
 class Tes3Key:
@@ -125,7 +111,7 @@ def inspect_profile(profile, signature, parts, slots):
 def capability_manifest():
     """Describe implemented format infrastructure, not retail certification."""
     return {"version":3,"pending_profiles":[],"deferred_profiles":["arena","daggerfall","oblivion-remastered","starfield","fallout76"],"profiles":[
-        {"id":p.name,"release_scope":"deferred" if p.name=="oblivion-remastered" else "active","family":p.family,"record_header":p.record_header,
+        {"id":p.name,"release_scope":MANIFESTS[p.name]["release_scope"],"family":p.family,"record_header":p.record_header,
          "group_header":p.group_header,"light_runtime":p.light_runtime,
          "identity_kind":"named-subset" if p.family=="TES3" else "plugin-relative",
          "generated_schema":p.schema_revision,

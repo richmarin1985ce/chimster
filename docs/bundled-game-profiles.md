@@ -1,0 +1,11 @@
+# Bundled game profile plugins — phase 1
+
+Chimster is a private Windows mod-production workstation. Endable Foundry is a separate engine project. Ship nine active game profiles offline; preserve the deferred Oblivion Remastered metadata without enabling native writes.
+
+Phase 1: versioned JSON manifests, deterministic registry, alias and capability validation, existing native profile API facade, package data and regression tests. This moves header/identity metadata and compatibility gates out of game-name conditionals, but does not yet modularize the actual serializers, compilers, NIF adapters, archive writers or UI. Existing behavior is intentionally preserved; no new compatibility or retail verification claim.
+
+Phase 2: extract typed adapter protocols for records, archives, NIF, script dialects, navigation, LOD and validation. Share implementations across format families; resolve by explicit supported operation, not game-name switches. Unknown/unverified operations remain gated. Preserve native data and transaction boundaries. No arbitrary external plugin execution or auto-downloading in this phase.
+
+Phase 3: connect profile selection to desktop/project identity, migrate remaining hardcoded dispatchers, validate all nine profile bundles in Windows installer and portable preview, including missing/incompatible profile failures. Use synthetic/original fixtures; no retail game assets in repository or third-party renderer.
+
+Revised order: reconcile outstanding PRs; finish records/serialization and native NIF; stabilize Windows package; Quest Studio; worldspace; navmesh/LOD; remaining content; playable mod vertical slices; internal production build. Preserve source and freeze general-purpose procedural asset/rendering expansion. No public release.
