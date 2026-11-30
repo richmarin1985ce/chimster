@@ -7,7 +7,9 @@
   "light_runtime": false,
   "schema_revision": null,
   "experimental": false,
-  "aliases": [],
+  "aliases": [
+    "skyrimle"
+  ],
   "release_scope": "active",
   "capabilities": {
     "structural_read": true,
@@ -24,5 +26,11 @@
     "archive_precedence_preview": true,
     "external_archive_comparison": true,
     "retail_verified": false
+  },
+  "record_adapter": "tes4",
+  "papyrus": {
+    "target": "skyrim",
+    "endian": ">",
+    "game_id": 1
   }
 }

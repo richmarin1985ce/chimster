@@ -24,5 +24,7 @@
     "archive_precedence_preview": true,
     "external_archive_comparison": true,
     "retail_verified": false
-  }
+  },
+  "record_adapter": "tes3",
+  "papyrus": null
 }

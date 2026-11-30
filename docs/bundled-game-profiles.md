@@ -9,3 +9,5 @@ Phase 2: extract typed adapter protocols for records, archives, NIF, script dial
 Phase 3: connect profile selection to desktop/project identity, migrate remaining hardcoded dispatchers, validate all nine profile bundles in Windows installer and portable preview, including missing/incompatible profile failures. Use synthetic/original fixtures; no retail game assets in repository or third-party renderer.
 
 Revised order: reconcile outstanding PRs; finish records/serialization and native NIF; stabilize Windows package; Quest Studio; worldspace; navmesh/LOD; remaining content; playable mod vertical slices; internal production build. Preserve source and freeze general-purpose procedural asset/rendering expansion. No public release.
+
+Phase 2 initial pass: manifest-selected TES3/TES4 subrecord layouts, compression and extended-size routing, and Papyrus ABI selection via allowlisted adapters. Synthetic tests added. No native writer or compiler-execution certification. Prior main and PR CI failures had no accessible job log/steps; merge remains gated on fresh successful checks.

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import struct
 import zlib
 from .native_profiles import PROFILES, canonical_profile
+from .profile_adapters import record_adapter
 
 @dataclass(frozen=True)
 class Node:
@@ -35,12 +36,11 @@ def parse(profile, data, max_depth=64):
     return walk(0, len(data), 0)
 
 def subrecords(profile, node, limit=64*1024*1024):
-    p = PROFILES[canonical_profile(profile)]
+    adapter = record_adapter(profile)
     if node.signature == b"GRUP":
         raise ValueError("group is not a record")
     data = node.payload
-    tes3 = p.family == "TES3"
-    if not tes3 and struct.unpack_from("<I", node.header, 8)[0] & 0x40000:
+    if adapter.compression_flag and struct.unpack_from("<I", node.header, 8)[0] & adapter.compression_flag:
         if len(data)<4:
             raise ValueError("truncated compressed record")
         expected = struct.unpack_from("<I", data)[0]
@@ -54,13 +54,13 @@ def subrecords(profile, node, limit=64*1024*1024):
         raise ValueError("payload limit")
     pos=0
     extended=None
-    h=8 if tes3 else 6
+    h=adapter.subrecord_header_size
     while pos<len(data):
         if len(data)-pos<h:
             raise ValueError("truncated subrecord")
-        tag,size=struct.unpack_from("<4sI" if tes3 else "<4sH",data,pos)
+        tag,size=struct.unpack_from(adapter.subrecord_header,data,pos)
         pos+=h
-        if not tes3 and tag==b"XXXX":
+        if adapter.extended_size_marker is not None and tag==adapter.extended_size_marker:
             if extended is not None or size!=4 or pos+4>len(data):
                 raise ValueError("invalid extended size")
             extended=struct.unpack_from("<I",data,pos)[0]

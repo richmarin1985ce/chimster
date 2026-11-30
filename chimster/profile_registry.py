@@ -13,7 +13,7 @@ CAPABILITY_KEYS = frozenset((
 ))
 FIELDS = frozenset(("api_version", "id", "family", "record_header", "group_header",
     "light_runtime", "schema_revision", "experimental", "aliases",
-    "release_scope", "capabilities"))
+    "release_scope", "capabilities", "record_adapter", "papyrus"))
 
 def _identifier(value):
     return isinstance(value, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value) is not None
@@ -52,6 +52,20 @@ def build_registry(manifests):
             raise ValueError("invalid profile flags")
         if m["release_scope"] not in ("active", "deferred"):
             raise ValueError("invalid release scope")
+        expected_adapter = "tes3" if m["record_header"] == 16 else "tes4"
+        if m["record_adapter"] != expected_adapter:
+            raise ValueError("incompatible record adapter")
+        papyrus = m["papyrus"]
+        if papyrus is not None:
+            if not isinstance(papyrus, dict) or set(papyrus) != {"target", "endian", "game_id"}:
+                raise ValueError("invalid Papyrus adapter")
+            if m["release_scope"] != "active" or type(papyrus["game_id"]) is not int:
+                raise ValueError("unsupported Papyrus adapter")
+            expected = (("skyrim", ">", 1) if m["family"] in ("TES5", "TES5SE", "TES5VR")
+                        else ("fallout4", "<", 2) if m["family"] in ("FO4", "FO4VR") else None)
+            if (papyrus["target"], papyrus["endian"], papyrus["game_id"]) != expected:
+                raise ValueError("incompatible Papyrus adapter")
+            m["papyrus"] = MappingProxyType(dict(papyrus))
         caps = m["capabilities"]
         if not isinstance(caps, dict) or set(caps) != CAPABILITY_KEYS or any(type(v) is not bool for v in caps.values()):
             raise ValueError("invalid profile capability declarations")

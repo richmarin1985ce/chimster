@@ -26,5 +26,11 @@
     "archive_precedence_preview": true,
     "external_archive_comparison": true,
     "retail_verified": false
+  },
+  "record_adapter": "tes4",
+  "papyrus": {
+    "target": "fallout4",
+    "endian": "<",
+    "game_id": 2
   }
 }
