@@ -16,3 +16,11 @@ class NativePluginPackagesTests(unittest.TestCase):
                 legacy = importlib.import_module("chimster." + name)
                 implementation = importlib.import_module("chimster.native_plugins.archives." + name)
                 self.assertIs(legacy, implementation)
+
+    def test_record_and_script_compatibility_imports_are_same_module(self):
+        for group, names in {"records":["fnv_patch","fnv_records","record_editor","record_schema","gameplay_records","template_records","native_parser","tes3"],"scripts":["vmad","vmad_plugin","pex_decompile","papyrus_runtime","quest_scripts","papyrus_build"]}.items():
+            for name in names:
+                with self.subTest(group=group, module=name):
+                    legacy = importlib.import_module("chimster." + name)
+                    implementation = importlib.import_module("chimster.native_plugins." + group + "." + name)
+                    self.assertIs(legacy, implementation)
