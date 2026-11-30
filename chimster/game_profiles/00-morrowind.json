@@ -1,0 +1,30 @@
+{
+  "api_version": 1,
+  "id": "morrowind",
+  "family": "TES3",
+  "record_header": 16,
+  "group_header": null,
+  "light_runtime": false,
+  "schema_revision": null,
+  "experimental": false,
+  "aliases": [],
+  "release_scope": "active",
+  "capabilities": {
+    "structural_read": true,
+    "dependency_audit": true,
+    "runtime_identity": false,
+    "partial_reference_catalog": false,
+    "typed_reference_schema": false,
+    "native_creation_templates": true,
+    "native_formid_allocation": false,
+    "archive_read": true,
+    "archive_packaging": true,
+    "archive_pair_packaging": false,
+    "archive_cubemap_packaging": false,
+    "archive_precedence_preview": true,
+    "external_archive_comparison": true,
+    "retail_verified": false
+  },
+  "record_adapter": "tes3",
+  "papyrus": null
+}

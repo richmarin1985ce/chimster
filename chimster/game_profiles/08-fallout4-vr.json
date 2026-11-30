@@ -1,0 +1,36 @@
+{
+  "api_version": 1,
+  "id": "fallout4-vr",
+  "family": "FO4VR",
+  "record_header": 24,
+  "group_header": 24,
+  "light_runtime": false,
+  "schema_revision": null,
+  "experimental": true,
+  "aliases": [
+    "fallout4vr"
+  ],
+  "release_scope": "active",
+  "capabilities": {
+    "structural_read": true,
+    "dependency_audit": true,
+    "runtime_identity": false,
+    "partial_reference_catalog": false,
+    "typed_reference_schema": false,
+    "native_creation_templates": false,
+    "native_formid_allocation": false,
+    "archive_read": true,
+    "archive_packaging": true,
+    "archive_pair_packaging": true,
+    "archive_cubemap_packaging": true,
+    "archive_precedence_preview": true,
+    "external_archive_comparison": true,
+    "retail_verified": false
+  },
+  "record_adapter": "tes4",
+  "papyrus": {
+    "target": "fallout4",
+    "endian": "<",
+    "game_id": 2
+  }
+}

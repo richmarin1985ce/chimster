@@ -1,0 +1,30 @@
+{
+  "api_version": 1,
+  "id": "fallout3",
+  "family": "FO3",
+  "record_header": 24,
+  "group_header": 24,
+  "light_runtime": false,
+  "schema_revision": null,
+  "experimental": false,
+  "aliases": [],
+  "release_scope": "active",
+  "capabilities": {
+    "structural_read": true,
+    "dependency_audit": true,
+    "runtime_identity": true,
+    "partial_reference_catalog": true,
+    "typed_reference_schema": false,
+    "native_creation_templates": false,
+    "native_formid_allocation": true,
+    "archive_read": true,
+    "archive_packaging": true,
+    "archive_pair_packaging": false,
+    "archive_cubemap_packaging": false,
+    "archive_precedence_preview": true,
+    "external_archive_comparison": true,
+    "retail_verified": false
+  },
+  "record_adapter": "tes4",
+  "papyrus": null
+}

@@ -1,0 +1,32 @@
+{
+  "api_version": 1,
+  "id": "oblivion-remastered",
+  "family": "TES4",
+  "record_header": 20,
+  "group_header": 20,
+  "light_runtime": false,
+  "schema_revision": null,
+  "experimental": false,
+  "aliases": [
+    "oblivionremastered"
+  ],
+  "release_scope": "deferred",
+  "capabilities": {
+    "structural_read": false,
+    "dependency_audit": false,
+    "runtime_identity": false,
+    "partial_reference_catalog": false,
+    "typed_reference_schema": false,
+    "native_creation_templates": false,
+    "native_formid_allocation": false,
+    "archive_read": false,
+    "archive_packaging": false,
+    "archive_pair_packaging": false,
+    "archive_cubemap_packaging": false,
+    "archive_precedence_preview": false,
+    "external_archive_comparison": false,
+    "retail_verified": false
+  },
+  "record_adapter": "tes4",
+  "papyrus": null
+}

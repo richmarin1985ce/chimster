@@ -14,17 +14,16 @@ import os
 from .integrations import executable, file, directory, fresh
 from .script_lint import check_file
 
-FAMILIES = {
-    "skyrim": ("skyrim", ">", 1), "skyrimle": ("skyrim", ">", 1),
-    "skyrimse": ("skyrim", ">", 1), "skyrimae": ("skyrim", ">", 1),
-    "skyrimvr": ("skyrim", ">", 1),
-    "fallout4": ("fallout4", "<", 2), "fallout4vr": ("fallout4", "<", 2),
-}
+from .profile_adapters import papyrus_target
+from .profile_registry import MANIFESTS, NAMES
+
+FAMILIES = {alias: papyrus_target(alias) for alias, key in NAMES.items()
+            if MANIFESTS[key]["papyrus"] is not None}
 
 def family(game):
     try:
-        return FAMILIES[game.casefold()]
-    except (KeyError, AttributeError):
+        return papyrus_target(game)
+    except ValueError:
         raise ValueError("unsupported active Papyrus profile") from None
 
 def digest(path):
