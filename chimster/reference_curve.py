@@ -302,7 +302,7 @@ def analyze(path,mode="auto",threshold=100):
                  "scope":"geometry cues, not semantic object classification"})
     return mask,info
 
-def build(source,output,*,height=1.,depth_ratio=1.,side=None,top=None,mode="auto",threshold=100,rings=64,sides=32,backend="auto"):
+def build(source,output,*,height=1.,depth_ratio=1.,side=None,top=None,mode="auto",threshold=100,rings=64,sides=32,backend="auto",sweep_parameters=None):
     from tempfile import TemporaryDirectory
     from hashlib import sha256
     import json
@@ -313,9 +313,21 @@ def build(source,output,*,height=1.,depth_ratio=1.,side=None,top=None,mode="auto
     front,info=analyze(source,mode,threshold)
     side_mask=silhouette(side,mode,threshold) if side is not None else None
     top_mask=silhouette(top,mode,threshold) if top is not None else None
-    selection=select_backend(front,side_mask,backend,top=top_mask)
+    if backend=="sweep":
+        if side_mask is not None or top_mask is not None:
+            raise ValueError("Explicit sweep cannot discard additional views")
+        if not isinstance(sweep_parameters,dict) or not {"points","radii"}<=sweep_parameters.keys() or sweep_parameters.keys()-{"points","radii","wall","sides"}:
+            raise ValueError("Sweep requires editable points and radii; optional wall and sides")
+        selection={"backend":"sweep","requested":"sweep","reason":"Explicit editable path hypothesis","review_required":True}
+    else:
+        if sweep_parameters is not None:raise ValueError("Sweep parameters require sweep backend")
+        selection=select_backend(front,side_mask,backend,top=top_mask)
     if selection["backend"]=="review":raise ValueError(selection["reason"])
-    if selection["backend"]=="extrusion":
+    if selection["backend"]=="sweep":
+        from .reference_sweep import sweep
+        mesh,report=sweep(**sweep_parameters)
+        report["provenance"]["front_profile"]="reference retained; sweep fit not verified"
+    elif selection["backend"]=="extrusion":
         mesh,report=extrude_mask(front,height,depth_ratio)
     elif selection["backend"]=="hull":
         mesh,report=visual_hull(front,side_mask,height,top=top_mask)
