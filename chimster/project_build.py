@@ -4,13 +4,15 @@ from tempfile import TemporaryDirectory
 import json
 from .project import identifier,read_json
 from .formids import FormIDs
+from .profile_project_writer import project_writer
 def build(project,kind,source_key,output_key,filename,expected,master_keys=(),script_draft=False):
     manifest=project.read()
     if manifest["revision"]!=expected:raise ValueError("stale project revision")
-    if manifest["game"]!="newvegas":raise ValueError("native project build currently supports New Vegas")
-    if kind not in {"records","quest"}:raise ValueError("unsupported project build kind")
+    writer=project_writer(manifest["game"])
+    export=writer.operation(kind)
+    if writer.allocator!="formid-v1":raise ValueError("unsupported project identity allocator")
     identifier(output_key);ledger_key=identifier(output_key+".ids")
-    if not isinstance(filename,str) or Path(filename).name!=filename or any(c in filename for c in "/\\:") or not filename.lower().endswith(".esp"):raise ValueError("new ESP filename required")
+    if not isinstance(filename,str) or Path(filename).name!=filename or any(c in filename for c in "/\\:") or not filename.lower().endswith(writer.suffix):raise ValueError("new "+writer.suffix.upper()+" filename required")
     if source_key in {output_key,ledger_key} or set(master_keys)&{output_key,ledger_key}:raise ValueError("input and output keys overlap")
     if manifest["artifacts"][source_key]["kind"]!=kind:raise ValueError("wrong source artifact kind")
     if output_key in manifest["artifacts"] and (manifest["artifacts"][output_key]["kind"]!="plugin" or manifest["artifacts"][output_key]["filename"]!=filename or ledger_key not in manifest["artifacts"]):raise ValueError("previous output requires matching ledger and plugin name")
@@ -26,12 +28,7 @@ def build(project,kind,source_key,output_key,filename,expected,master_keys=(),sc
             if a["kind"]!="plugin" or a["filename"].casefold() in names:raise ValueError("invalid or duplicate master artifact")
             names.add(a["filename"].casefold());target=p/a["filename"];project.export(k,target);masters.append(target)
         output=p/filename
-        if kind=="records":
-            from .record_project import export
-            result=export(spec,output,masters,ids)
-        else:
-            from .fnv_quest import export
-            result=export(spec,output,masters,ids,script_draft=script_draft)
+        result=export(spec,output,masters,ids,script_draft=script_draft)
         ledger=p/(filename+".formids.json");ledger.write_text(json.dumps(ids.snapshot(),indent=2),encoding="utf-8")
         after=project.batch([{"op":"add","id":output_key,"kind":"plugin","source":str(output),"replace":output_key in manifest["artifacts"]},{"op":"add","id":ledger_key,"kind":"ledger","source":str(ledger),"replace":ledger_key in manifest["artifacts"]}],expected)
     result.pop("output",None)

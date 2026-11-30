@@ -26,5 +26,6 @@
     "retail_verified": false
   },
   "record_adapter": "tes3",
-  "papyrus": null
+  "papyrus": null,
+  "project_writer": null
 }
