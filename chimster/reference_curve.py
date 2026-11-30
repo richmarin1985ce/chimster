@@ -137,11 +137,55 @@ def loft(front, height=1.,depth_ratio=1.,side=None,rings=64,sides=32):
                       "cross_sections":"inferred elliptical geometry","caps":"inferred closure"},
         "geometry_audit":quality,"review_required":True,**m.stats()}
 
+def extrude_mask(mask,height=1.,depth_ratio=1.,resolution=96):
+    """Bounded pixel-cell solid, retaining holes; depth is explicitly inferred."""
+    if any(type(v) not in (int,float) or not isfinite(v) for v in (height,depth_ratio)) or not 0<height<=10000 or not .05<=depth_ratio<=4:
+        raise ValueError("Invalid extrusion calibration")
+    if type(resolution) is not int or not 16<=resolution<=128:
+        raise ValueError("Invalid extrusion resolution")
+    bbox=mask.getbbox()
+    if bbox is None:raise ValueError("Empty silhouette")
+    l,t,r,b=bbox
+    width=height*(r-l)/(b-t);depth=width*depth_ratio
+    grid=mask.crop(bbox).convert("L")
+    grid.thumbnail((resolution,resolution),Image.Resampling.NEAREST)
+    w,h=grid.size
+    occupied={(x,h-1-y) for y in range(h) for x in range(w) if grid.getpixel((x,y))>=128}
+    if not occupied:raise ValueError("Empty sampled silhouette")
+    m=Mesh();ids={}
+    def quad(corners,group):
+        indices=[]
+        for x,y,z in corners:
+            key=(x,y,z,group)
+            if key not in ids:
+                ids[key]=len(m.vertices)
+                m.vertices.append(((x/w-.5)*width,(y-.5)*depth,z/h*height))
+                m.uv.append((x/w,z/h) if group in ("front","back") else (y,z/h) if group in ("left","right") else (x/w,y))
+            indices.append(ids[key])
+        a,b,c,d=indices
+        m.faces.extend([((a,b,c),group),((a,c,d),group)])
+    for x,z in sorted(occupied):
+        a=(x,0,z);b=(x+1,0,z);c=(x+1,0,z+1);d=(x,0,z+1)
+        e=(x,1,z);f=(x+1,1,z);g=(x+1,1,z+1);k=(x,1,z+1)
+        quad((a,b,c,d),"front");quad((e,k,g,f),"back")
+        if (x-1,z) not in occupied:quad((a,d,k,e),"left")
+        if (x+1,z) not in occupied:quad((b,f,g,c),"right")
+        if (x,z-1) not in occupied:quad((a,e,f,b),"bottom")
+        if (x,z+1) not in occupied:quad((d,c,g,k),"top")
+    validate_mesh(m);quality=audit(m)
+    if any(quality[k] for k in ("boundary_edges","nonmanifold_edges","duplicate_triangles","degenerate_triangles")):
+        raise ValueError("Extrusion failed edge audit; review diagonal contacts or sampling")
+    return m,{"method":"silhouette extrusion","height":height,"width":width,"depth":depth,
+              "sample_grid":[w,h],"occupied_cells":len(occupied),"geometry_audit":quality,
+              "provenance":{"front_profile":"observed silhouette","depth":"inferred constant depth",
+                            "surface":"pixel-cell approximation; provisional planar UVs"},
+              "review_required":True,**m.stats()}
+
 def analyze(path,mode="auto",threshold=100):
     mask=silhouette(path,mode,threshold)
     try:rows,info=profile(mask)
     except ValueError as exc:
-        return mask,{"suggested_method":"manual or visual-hull reconstruction","profile_supported":False,"reason":str(exc)}
+        return mask,{"suggested_method":"silhouette extrusion candidate","profile_supported":False,"reason":str(exc)}
     widths=[b-a for a,b in rows];mean=sum(widths)/len(widths)
     variation=max(widths)-min(widths)
     info.update({"profile_supported":True,"width_variation":round(variation,4),
@@ -159,9 +203,12 @@ def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",thresho
     root=Path(output)
     if root.exists() or root.is_symlink():raise FileExistsError(root)
     front,info=analyze(source,mode,threshold)
-    if not info.get("profile_supported"):raise ValueError(info["reason"])
     side_mask=silhouette(side,mode,threshold) if side is not None else None
-    mesh,report=loft(front,height,depth_ratio,side_mask,rings,sides)
+    if not info.get("profile_supported") or (side_mask is None and info.get("bilateral_symmetry_iou",0)<.9):
+        if side_mask is not None:raise ValueError("Multi-span paired views require visual-hull reconstruction")
+        mesh,report=extrude_mask(front,height,depth_ratio)
+    else:
+        mesh,report=loft(front,height,depth_ratio,side_mask,rings,sides)
     report.update({"schema":"chimster.sketch-curve.result.v1","analysis":info,
                    "source_sha256":sha256(Path(source).read_bytes()).hexdigest(),
                    "side_sha256":sha256(Path(side).read_bytes()).hexdigest() if side is not None else None,
