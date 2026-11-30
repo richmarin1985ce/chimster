@@ -33,6 +33,9 @@ def silhouette(path,mode="outline",threshold=100):
         raise ValueError("No usable sketch silhouette")
     if bbox[0]==0 or bbox[1]==0 or bbox[2]==mask.width or bbox[3]==mask.height:
         raise ValueError("Sketch touches image boundary; include blank margins")
+    if mode=="auto" and alpha.getextrema()[0]<128:
+        # Alpha is explicit occupancy, including enclosed transparent openings.
+        return mask
     if mode in ("outline","auto"):
         # Fill enclosed areas only. Open strokes remain open and are not healed.
         padded=ImageOps.expand(mask,border=1,fill=0)
@@ -41,7 +44,12 @@ def silhouette(path,mode="outline",threshold=100):
         ink=mask.histogram()[255];area=filled.histogram()[255]
         if area<=ink and mode=="outline":
             raise ValueError("No closed outline found; use filled mode for solid silhouettes")
-        if area>ink:mask=filled
+        if area>ink:
+            if mode=="auto" and ink/area>=.45:
+                # Dense ink may be a filled silhouette with intentional holes.
+                # Preserve observed occupancy rather than silently sealing it.
+                return mask
+            mask=filled
         elif mode=="auto" and ink<.45*(bbox[2]-bbox[0])*(bbox[3]-bbox[1]):
             raise ValueError("Ambiguous sparse or open sketch; review outline or filled mode")
     return mask
