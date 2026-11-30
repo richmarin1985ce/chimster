@@ -4,19 +4,17 @@ from pathlib import Path
 from collections import Counter
 
 ROOT = Path(__file__).parent
-PROFILES = {
- 'morrowind': ('TES3', 16), 'openmw': ('TES3', 16), 'oblivion': ('TES4', 20),
- 'fallout3': ('TES4', 24), 'newvegas': ('TES4', 24), 'skyrim': ('TES4', 24),
- 'skyrimse': ('TES4', 24), 'skyrimvr': ('TES4', 24), 'fallout4': ('TES4', 24),
- 'fallout4vr': ('TES4', 24), 'starfield': ('TES4', 24), 'oblivionremastered': ('TES4', 24),
-}
+from .scanner_profiles import SCANNER_PROFILES, scanner_layout
+
+# Public compatibility facade; active layouts are no longer hardcoded here.
+PROFILES = SCANNER_PROFILES
 
 def catalog():
  return json.loads((ROOT/'tools.json').read_text(encoding='utf-8'))
 
 def inspect_plugin(path, game, limit=1000000):
- if game not in PROFILES: raise ValueError('Unknown game profile')
- path=Path(path); magic, hs=PROFILES[game]; counts=Counter(); masters=[]; flags=0; groups=0; seen=0
+ magic, hs=scanner_layout(game)
+ path=Path(path); counts=Counter(); masters=[]; flags=0; groups=0; seen=0
  with path.open('rb') as f:
   end=path.stat().st_size
   def read(n):
