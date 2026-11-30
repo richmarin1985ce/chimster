@@ -181,6 +181,42 @@ def extrude_mask(mask,height=1.,depth_ratio=1.,resolution=96):
                             "surface":"pixel-cell approximation; provisional planar UVs"},
               "review_required":True,**m.stats()}
 
+def select_backend(front,side=None,requested="auto"):
+    """Conservative geometric routing; silhouette alone cannot identify a solid."""
+    if requested not in ("auto","loft","extrusion"):
+        raise ValueError("Unknown reconstruction backend")
+    def cues(mask):
+        try:
+            rows,info=profile(mask)
+        except ValueError as exc:
+            return {"profile_supported":False,"reason":str(exc)}
+        widths=[r-l for l,r in rows]
+        variation=max(widths)-min(widths)
+        return {**info,"profile_supported":True,"width_variation":variation,
+                "rectangular":min(widths)>=.96 and variation<=.04}
+    a=cues(front);b=cues(side) if side is not None else None
+    if requested=="extrusion" and b is not None:
+        raise ValueError("Extrusion override requires a single view; cannot discard side evidence")
+    if requested=="loft":
+        if not a["profile_supported"] or (b is not None and not b["profile_supported"]):
+            raise ValueError("Loft override cannot preserve multiple spans")
+        backend,reason="loft","Explicit elliptical cross-section assumption"
+    elif requested=="extrusion":
+        backend,reason="extrusion","Explicit constant-depth assumption"
+    elif b is not None:
+        if not a["profile_supported"] or not b["profile_supported"] or a["rectangular"] or b["rectangular"]:
+            backend,reason="review","Paired views require solid reconstruction rather than unsupported elliptical assumptions"
+        else:
+            backend,reason="loft","Paired contiguous profiles support provisional elliptical sections"
+    elif not a["profile_supported"]:
+        backend,reason="extrusion","Multiple spans or gaps require preserved silhouette occupancy"
+    elif a["rectangular"] or a["bilateral_symmetry_iou"]<.9:
+        backend,reason="extrusion","Rectangular or asymmetric silhouette; avoid automatic rounding"
+    else:
+        backend,reason="loft","Symmetric contiguous silhouette; elliptical depth is a hypothesis"
+    return {"backend":backend,"requested":requested,"reason":reason,
+            "front_cues":a,"side_cues":b,"review_required":True}
+
 def analyze(path,mode="auto",threshold=100):
     mask=silhouette(path,mode,threshold)
     try:rows,info=profile(mask)
@@ -194,7 +230,7 @@ def analyze(path,mode="auto",threshold=100):
                  "scope":"geometry cues, not semantic object classification"})
     return mask,info
 
-def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",threshold=100,rings=64,sides=32):
+def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",threshold=100,rings=64,sides=32,backend="auto"):
     from tempfile import TemporaryDirectory
     from hashlib import sha256
     import json
@@ -204,11 +240,13 @@ def build(source,output,*,height=1.,depth_ratio=1.,side=None,mode="auto",thresho
     if root.exists() or root.is_symlink():raise FileExistsError(root)
     front,info=analyze(source,mode,threshold)
     side_mask=silhouette(side,mode,threshold) if side is not None else None
-    if not info.get("profile_supported") or (side_mask is None and info.get("bilateral_symmetry_iou",0)<.9):
-        if side_mask is not None:raise ValueError("Multi-span paired views require visual-hull reconstruction")
+    selection=select_backend(front,side_mask,backend)
+    if selection["backend"]=="review":raise ValueError(selection["reason"])
+    if selection["backend"]=="extrusion":
         mesh,report=extrude_mask(front,height,depth_ratio)
     else:
         mesh,report=loft(front,height,depth_ratio,side_mask,rings,sides)
+    report["backend_selection"]=selection
     report.update({"schema":"chimster.sketch-curve.result.v1","analysis":info,
                    "source_sha256":sha256(Path(source).read_bytes()).hexdigest(),
                    "side_sha256":sha256(Path(side).read_bytes()).hexdigest() if side is not None else None,
