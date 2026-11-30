@@ -82,3 +82,26 @@ class CurveTests(unittest.TestCase):
                 self.assertEqual(mask.getpixel((20,20)),255)
                 with self.assertRaises(ValueError):profile(mask)
                 self.assertEqual(silhouette(p,"outline").getpixel((50,50)),255)
+
+    def test_opening_extrusion_bundle(self):
+        from chimster.reference_curve import build
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);p=root/"frame.png"
+            im=Image.new("RGBA",(100,100),(0,0,0,0))
+            d=ImageDraw.Draw(im)
+            d.rectangle((10,10,89,89),fill="black")
+            d.rectangle((35,35,64,64),fill=(0,0,0,0))
+            im.save(p)
+            session,r=build(p,root/"out",height=2.,depth_ratio=.2)
+            self.assertEqual(r["method"],"silhouette extrusion")
+            self.assertAlmostEqual(r["depth"],.4)
+            for key in ("boundary_edges","nonmanifold_edges","degenerate_triangles","duplicate_triangles"):
+                self.assertEqual(r["geometry_audit"][key],0)
+            self.assertEqual(r["occupied_cells"],5500)
+            for ids,group in session.mesh.faces:
+                if group in ("front","back"):
+                    points=[session.mesh.vertices[i] for i in ids]
+                    x=sum(v[0] for v in points)/3
+                    z=sum(v[2] for v in points)/3
+                    self.assertFalse(abs(x)<.375 and .625<z<1.375)
+            self.assertTrue((root/"out"/"curved_asset.obj").is_file())
