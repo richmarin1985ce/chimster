@@ -18,3 +18,12 @@ Implementation, synthetic tests, packaged runtime and retail verification are se
 - Main d7cab6340d1e936285473be78ac985bcca75a35a includes PR #53 and main push triggers. Exact-main runs/statuses remain unobservable through the connector.
 - PR #55 head dc471f1ca89850fc54581efb828e46206b73134c: ten successful workflows, including LOD, Panda, preview and installer. PR #54 head ede3bdb233245c9d8768847ebc69c508119f67cd: seven successful workflows. Both six commits behind main and reported not mergeable; revalidate after reconciliation.
 - Manual acceptance is deferred, not waived. Use disposable project copies and never modify original game files or saves. Record installer/portable SHA-256, exact build revision, OS/GPU, helper integrity and offline launch; test upgrade/uninstall and rollback. For each supported profile (Morrowind, Oblivion, Fallout 3, New Vegas, Skyrim LE, Skyrim SE/AE, Skyrim VR, Fallout 4, Fallout 4 VR), record game version, native plugin identity/master resolution, edit/undo/export/reopen, asset and collision preview, worldspace placement and quest/script operations where supported, and actual game loading of the test plugin. Mark unsupported operations explicitly; preserve logs and backup hashes. No retail certification until observed.
+
+## Current evidence — 2026-11-30
+
+Baseline `5eae28b89321b7fda93789c53d313249c3cbb1f0`. Earlier observations above are historical, not current blockers. Exact-head push runs: foundation 46539161355, modern NIF 46539161439, MCP 46539161424, preview 46539161577, installer 46539161385; all completed successfully. Preview job includes native helper build, unit tests, manual packaging and portable Windows desktop verification. Installer job completed build_app_release and artifact upload. Artifacts are unexpired at inspection:
+
+- `chimster-preview-windows-x64` (78,671,017 bytes), archive SHA-256 `315eb0d88a3ffee300e9f25c5fc40f38204805a107f62873ba0433d0714b3538`.
+- `installer-windows-x64` (74,444,718 bytes), archive SHA-256 `0d741e029b21ee4523011ae60c4c188e2e7aa6e05ba668b808a88b8813c4cff5`.
+
+These are GitHub-reported artifact archive digests, not independently computed executable hashes. Physical installation, upgrade/uninstall, retail acceptance, and remaining native-format ownership audit are open. PRs 60–63 are frozen expansion work; do not merge them as part of alpha closure. No public packaged release authorized.
