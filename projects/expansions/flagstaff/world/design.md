@@ -1,5 +1,5 @@
 # Fallout: Flagstaff — world and level design
-Terrain: USGS Flagstaff recipe; final extent undecided.
+Terrain: approved 1:20 regional baseline in `examples/flagstaff/regional-recipe.json`; 74,898.29 m source extent, 64 x 64 native cells, 2049 x 2049 vertices. The 8 km demo remains a regression fixture. Source center 35.37 N, 111.56 W; all geographic layers use the same projected grid. Local terrain warps and exact kit footprints remain pending.
 Source geometry, authored placement, native records and retail verification are distinct. No fabricated geography or proprietary assets.
 
 ## Initial slice
