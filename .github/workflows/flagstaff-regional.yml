@@ -1,0 +1,35 @@
+name: Flagstaff regional terrain
+on:
+  pull_request:
+    paths:
+      - 'chimster/flagstaff_regional.py'
+      - 'chimster/flagstaff.py'
+      - 'examples/flagstaff/regional-recipe.json'
+      - 'tests/test_flagstaff_regional.py'
+      - '.github/workflows/flagstaff-regional.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regional:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_flagstaff_regional.py -v
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          python -m pip install rasterio==1.4.3 numpy==2.2.6
+          python -m chimster.flagstaff_regional fetch examples/flagstaff/regional-recipe.json regional-dem.tif
+          python -m chimster.flagstaff_regional build examples/flagstaff/regional-recipe.json regional-dem.tif regional-output
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: flagstaff-regional-terrain
+          path: |
+            regional-dem.tif
+            regional-output/
+          retention-days: 3
