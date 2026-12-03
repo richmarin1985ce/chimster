@@ -1,0 +1,44 @@
+{
+  "title": "Fallout: Flagstaff",
+  "target_game": "newvegas",
+  "worldspace_id": "FlagstaffWorld",
+  "center_wgs84": {
+    "longitude": -111.56,
+    "latitude": 35.37
+  },
+  "epsg": 32612,
+  "compression": 20,
+  "game_units_per_m": 70,
+  "cells_per_axis": 64,
+  "units_per_cell": 4096,
+  "intervals_per_cell": 32,
+  "samples": 2049,
+  "extent_m": 74898.28571428571,
+  "vertical_compression": 20,
+  "native_origin_cells": [
+    -32,
+    -32
+  ],
+  "tile_cells": 16,
+  "source": "USGS 3DEP",
+  "local_adjustments": {
+    "mars_hill": {
+      "target_cells": [
+        6,
+        6
+      ],
+      "campus_cells": [
+        4,
+        4
+      ],
+      "status": "provisional allocation; fit measured kit before editing terrain"
+    },
+    "capital": {
+      "status": "local expansion pending"
+    },
+    "volcanic_fields": {
+      "status": "preserve real outlines; local adjustment pending"
+    }
+  },
+  "scope_status": "approved regional baseline; local warps pending"
+}
