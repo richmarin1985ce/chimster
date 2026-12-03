@@ -199,7 +199,8 @@ def main(argv=None):
  if args and args[0]=='--mcp':
   from .mcp_bridge import main as mcp_main
   return mcp_main(args[1:])
- n=build_parser().parse_args(args)
+ p=build_parser()
+ n=p.parse_args(args)
  try:
   if n.cmd=='ui':
    from .ui import launch
