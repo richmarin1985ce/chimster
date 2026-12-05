@@ -12,10 +12,10 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from .project import identifier
-from .mcp_production import Production,LIMIT
+from .mcp_production import Production,LIMIT,VALIDATION_OPERATIONS
 
 OPERATIONS={"native-build","navmesh","font","fuz","texture-material","mesh-lod",
-            "mesh-preview","mesh-model","mesh-create","scene-render","audio-normalize"}
+            "mesh-preview","mesh-model","mesh-create","scene-render","audio-normalize"} | VALIDATION_OPERATIONS
 WIRE_LIMIT=24*1024*1024
 
 def worker(project):

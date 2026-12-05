@@ -42,3 +42,102 @@ language model or autonomous multi-stage planner. It does not bypass host
 approval or grant more project permissions. Geographic source retrieval,
 general regional terrain compilation, native vehicle runtime, complete native
 quest compilation, and retail tests remain separate acceptance gates.
+
+## Persistent production workflows (schema 1)
+
+Chimster can now execute a declarative dependency graph inside a project rather
+than require a client to invoke each production adapter. Import a workflow
+plan as a JSON artifact of kind `other`. Pin every external source artifact
+by its existing SHA-256; downstream inputs refer to IDs produced by prior
+steps. Dependencies are inferred from those inputs and may also be explicitly
+declared by step ID. There is no arbitrary command or Python execution.
+
+Example (replace the hash placeholder with the exact project artifact SHA-256):
+
+```json
+{
+  "schema": 1,
+  "inputs": {"recipe": "REPLACE_WITH_64_HEX_DIGEST"},
+  "steps": [
+    {"id":"create","operation":"mesh-create","input":"recipe","output":"mesh"},
+    {"id":"lod","operation":"mesh-lod","input":"mesh","output":"low"},
+    {"id":"preview","operation":"mesh-preview","input":"low","output":"preview"}
+  ]
+}
+```
+
+The plan may contain up to 64 steps and 128 pinned inputs. The main input
+and optional `aux_id`, `master_ids`, `edits_json` must match the
+adapter contract returned by `headless_workflows`. Multi-output adapters
+use explicit artifact suffixes (e.g., native-build emits the base plugin and
+`.ids` ledger). A workflow cannot overwrite any existing artifact. Case-folded
+collisions, unknown dependencies, cycles, unsupported adapter parameters and
+incompatible known input kinds fail before publication.
+
+Local terminal:
+
+```sh
+chimster workflow status PROJECT PLAN_ID
+chimster workflow run PROJECT PLAN_ID --plan-sha VERIFIED_PLAN_SHA256 --execute
+```
+
+`--max-steps 1` publishes at most one stage. The local run command is an
+explicit creation authorization for the exact pinned plan. It uses the
+existing isolated production subprocess for each stage, with a bounded
+execution timeout, and publishes that stage with its receipt in one project
+revision. It does not write game directories.
+
+A client using privileged local MCP must instead call `workflow_status`,
+then `workflow_preview` with the returned plan hash and revision, and use
+the existing `production_apply` approval path. Read-only clients can
+preview but cannot publish. This retains any configured per-operation host
+approval; it does not expose unrestricted automatic execution via remote MCP.
+
+Restarting a local run at the same plan hash verifies every completed output,
+pinned input, dependency receipt and receipt metadata before skipping work.
+A missing receipt alongside an occupied output is a blocker, not a cache hit.
+Unrelated ready stages may proceed when a dependency chain is blocked.
+Project rollback can revert the atomic output/receipt bundle; interrupted
+staging is unpublished and can be retried. Receipts are normal versioned
+project artifacts named `workflow.PLAN_ID.STEP_ID`. They provide local
+integrity evidence, not signatures against a malicious project owner.
+
+This execution layer is deterministic; free-text proposals are separately reviewed and it does not automatically repair failed stages. Adapter availability and input-kind validation are
+preflight gates; detailed geometry, record or format validation occurs in
+the adapter when it runs. Native game integration and performance still
+require the corresponding format and retail acceptance gates.
+
+### Validation gates
+
+Adapters `validate-quest`, `validate-interior`, `validate-papyrus`,
+`validate-legacy-script`, and (FNV only) `validate-world` publish a JSON
+report and receipt. Set a downstream step's `depends_on` to include the
+gate step ID. A negative report is preserved but the gate is blocked and
+dependent stages cannot publish. The world adapter uses the supplied ordered
+master artifacts plus the input plugin and requests quest-link and navmesh
+structural checks. This is not a test of the game executable. Script results
+are advisory lint only. To revise a failed, immutable plan, use a new plan
+and fresh artifact IDs, or an explicit project rollback; never overwrite
+previous evidence.
+
+### Optional local language interpretation
+
+A configured local Ollama-compatible service on loopback can propose a
+typed workflow from a natural-language project brief. No ChatGPT relay
+is required by the interface. It receives the brief and metadata of
+explicitly selected project artifact IDs, not the artifact contents. The
+adapter schemas and hashes are furnished by Chimster, not the model.
+
+```sh
+chimster workflow propose PROJECT PLAN_ID --model LOCAL_TAG --input RECIPE_ID --brief "Create original mesh and a simplified preview"
+```
+
+Use `--save` to import the proposed inert JSON plan at the verified project
+revision, only then run a separately authorized command with its exact
+returned plan SHA-256. Model outputs are strictly validated, cannot execute
+shell commands or choose unregistered adapters, and may report missing
+capabilities or no executable steps. This supports existing project inputs;
+it does not yet synthesize new arbitrary draft inputs from a brief, perform
+adaptive repair, or bundle a language-model runtime. No local model is
+required to run a typed workflow. Mocked model replies exercise the planner
+contract; live inference requires an installed and configured local model.

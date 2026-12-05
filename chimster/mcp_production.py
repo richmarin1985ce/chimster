@@ -7,6 +7,7 @@ from pathlib import Path
 from .project import Project,identifier,read_json,digest
 
 LIMIT=16*1024*1024
+VALIDATION_OPERATIONS={"validate-quest","validate-interior","validate-papyrus","validate-legacy-script","validate-world"}
 
 class Production:
     def __init__(self,project,recovery,enabled=False):
@@ -32,7 +33,7 @@ class Production:
             if a["size"]>limit or (kind and a["kind"]!=kind):raise ValueError("invalid input artifact")
             return a,self.project._object(a)
         if edits_json is not None and operation!="mesh-model":raise ValueError("unexpected modeling edits")
-        if operation!="native-build" and master_ids:raise ValueError("unexpected masters")
+        if operation not in ("native-build","validate-world") and master_ids:raise ValueError("unexpected masters")
         if operation not in ("fuz","texture-material","lip-preview","native-lip") and aux_id is not None:raise ValueError("unexpected auxiliary input")
         with tempfile.TemporaryDirectory(prefix="chimster-production-") as d:
             root=Path(d)
@@ -66,6 +67,22 @@ class Production:
                     meta=scratch.read()["artifacts"][key]
                     outputs.append((key,meta["kind"],meta["filename"],scratch.object(key).read_bytes()))
                 summary={"kind":a["kind"],"requires_game_testing":True,"script_draft":False}
+            elif operation in VALIDATION_OPERATIONS:
+                from .mcp_operations import diagnose,check_world
+                if operation=="validate-world":
+                    report=check_world(self.project,[*master_ids,id],quest_links=True,navmesh=True)
+                    passed=report["report"]["valid"]
+                    scope="bounded native FNV structural/world/quest-link/navmesh checks; not retail runtime"
+                else:
+                    report=diagnose(self.project,id,operation[len("validate-"):])
+                    result=report["result"]
+                    passed=result["valid"] if "valid" in result else not result["issues"]
+                    scope=result["scope"]
+                if type(passed) is not bool:raise ValueError("invalid validator result")
+                raw=json.dumps({"schema":1,"passed":passed,"scope":scope,"diagnostic":report},
+                               allow_nan=False,separators=(",",":")).encode()
+                outputs.append((output_id,"other",name+".validation.json",raw))
+                summary={"passed":passed,"scope":scope,"retail_verified":False}
             elif operation=="navmesh":
                 from .navmesh import generate
                 _,p=source(id,limit=512*1024)

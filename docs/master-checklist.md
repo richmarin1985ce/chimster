@@ -6,7 +6,10 @@ Pause manual Fallout 66 content production; use its requirements only as a test 
 
 - [x] Original bounded box/cylinder recipe generation through Asset Forge, deterministic triangulation, UV/material groups, isolated MCP staging, checksum publication and undo regression.
 - [x] Project-aware headless workflow prompt catalog with explicit unavailable tools and remaining capability gaps.
-- [ ] Internal natural-language planner and persisted, resumable multi-stage job DAG with scoped permissions, no required ChatGPT relay.
+- [x] Persisted typed production DAG, pinned source/plan hashes, dependency inference, cycle detection, atomic stage receipts, subprocess CLI execution and restart recovery, MCP stage previews through existing approval gates.
+- [x] Internal CLI proposal path for a configured loopback local model; strict adapter schema, pinned project metadata and candidate DAG preflight (mock response tests).
+- [x] Workflow validation gates for quest graph, interior, advisory scripting and FNV native world structure; failed gate report persists and blocks downstream dependencies.
+- [ ] Live local inference verification, broader natural-language draft generation, adaptive multi-stage job replanning and bundled inference strategy (no required ChatGPT relay).
 - [ ] Headless native NIF/collision export, material binding, advanced modeling, textures, rigging and animation.
 - [ ] General GIS/DEM/LiDAR ingest, shared elevation reference, region compiler, explicit checkpoints and linked interiors, terrain and LOD validation.
 - [ ] Native quest/dialogue/script production, transport/shipping systems and vehicle implementation support.
