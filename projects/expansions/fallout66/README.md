@@ -60,3 +60,25 @@ Build (geospatial stack: NumPy, GDAL Python bindings, pyproj):
 python -m chimster.fallout66_terrain route66.geojson route66-overview.tif output --detail flagstaff-3dep.tif
 ```
 NPS ROSI generalized corridor dataset: https://services1.arcgis.com/fBc8EJBxQRMcHlei/ArcGIS/rest/services/ROSI_Generalized_Route_66_Corridor/FeatureServer/0 . USGS 3DEP ImageServer: https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer . Preserve raw downloaded inputs and source hashes for reproducibility.
+
+## Transit checkpoints, underground links and depth target — creator directive (2026-12-05)
+Build the whole corridor as a connected, regionally streamed world. Every regional road crossing must have a diegetic transit checkpoint: a freight inspection gate, repair or supply stop, pass, bridge approach, road cut or other credible location. Use actual geological terrain and surveyed features to fence in the playable corridor wherever possible; avoid arbitrary barriers, fictional mountain ranges on flat terrain or abrupt empty cells. In low-relief areas prefer roadworks, damaged infrastructure, waterways only when verified, overgrown land, ruins or established secure facilities. These are worldbuilding elements, not a requirement to stop each vehicle for a scripted inspection every time.
+
+Some transitions also have optional underground routes: original mines, bunkers, caves, drainage and freight service tunnels as locally appropriate. A dungeon may span two regions through an independently loaded interior; provide reciprocal entrance/exit staging, quest-aware alternate routing, clear navigation, safe player/vehicle separation and recovery. Do not require routine freight players to clear a dungeon each crossing. No new vault numbers, ownership/factions or story claims are decided by the geography pass. Dungeons are a major content pillar throughout the corridor, including standalone dungeons away from regional seams.
+
+The creator's new ambition is approximately **18× Fallout: New Vegas in overall content depth and scale**. This is a development target, not an achieved game size, an area multiplier, or a claim that the current terrain fixture includes gameplay. Track separate baselines for authored locations, quests and quest branches, dungeon interiors and encounters, NPCs/dialogue, usable road length, exploration hours and traversable exterior area. Do not inflate counts by repeated empty cells or generic procedural interiors. Existing 53.01 km² sparse LAND footprint is only a foundation; the final scope includes expanded settlements, feeder roads, underground layers and broad visible terrain. Preserve ordinary retail performance and vanilla-compatible content where possible.
+
+### Checkpoint staging pass v0.001
+The new `chimster.fallout66_checkpoints` builder uses the exact NPS route geometry and the existing native terrain manifest. It intersects source polylines with actual regional grid boundaries, clusters only very close alternative crossings (250 m source, 12.5 m game), and walks up to 600 m of real source road (30 m game) into each region. Every paired endpoint is bound to a decoded terrain CELL/LAND in the 7.96 MB prototype, including local XY and sampled ground Z. The geometric plan produces:
+
+- 102 distinct checkpoint candidates with 204 reciprocal endpoint markers and 60 exact region pairs.
+- One connected component spanning all 59 worldspaces. A diagonal pair from the coarse sampled graph is not a direct crossing in the exact geometry; two alternate paths through neighboring regions exist.
+- 4 rugged, 42 rolling and 56 low-relief candidate sites from measured 4 km elevation relief. Terrain classes are not field-verified geology or hydrology.
+- 16 checkpoints with an approach less than 10 game-world meters from a region envelope edge; authoring and clearance review required before use.
+- 4 rugged first-pass candidates for substantial underground traversal, subject to site survey and original authored layouts. Additional standalone dungeons and optional connectors are a major production priority.
+
+The output contains geographic coordinates, provisional native world/cell/land IDs, reciprocal marker links, candidate surface/underground themes, and clearance warnings. Prototype FormIDs are not a stable production allocation ledger. Runtime door/trigger records, vehicle serialization, collision, navmesh, landing clearance, interior geometry and in-game survival across transitions remain unverified. Implement a two-worldspace checkpoint with one optional dungeon first; load both directions while on foot, then while driving, verify exactly one persistent car and cargo, and test save/reload/recovery. No automatic opening of an arbitrary world boundary or invisible teleport while traveling; only approved transition gates and original interiors.
+
+```sh
+python -m chimster.fallout66_checkpoints route66.geojson manifest.json Fallout66Terrain.esm route66-overview.tif checkpoints.json
+```
