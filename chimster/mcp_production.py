@@ -154,6 +154,16 @@ class Production:
                         key=output_id+"."+suffix+"."+ext
                         new_key(key)
                         outputs.append((key,"texture",name+"_"+suffix+"."+ext,(target/("material_"+suffix+"."+ext)).read_bytes()))
+            elif operation=="mesh-create":
+                from .asset_recipe import create
+                from .scene import load_obj
+                from .asset_forge import Session
+                _,p=source(id,"other",128*1024)
+                session=create(read_json(p,128*1024))
+                target=root/(name+".obj");session.export_obj(target)
+                reread=Session(load_obj(target))
+                outputs.append((output_id,"mesh",target.name,target.read_bytes()))
+                summary={**reread.report(),"native_export":False,"recipe_id":id}
             elif operation=="mesh-model":
                 from .scene import load_obj
                 from .asset_forge import Session
