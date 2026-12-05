@@ -1,5 +1,5 @@
 # Fallout: Flagstaff
-Status: user-established direction plus provisional creative proposals, 2026-11-26. Standalone fan expansion for Fallout: New Vegas, built with Chimster. No official affiliation. Names may evolve.
+Status: user-established direction plus provisional creative proposals, 2026-11-26; scope updated 2026-12-05. Flagstaff is a regional chapter of [Fallout 66](../../projects/expansions/fallout66/README.md), the fan expansion for Fallout: New Vegas built with Chimster. The following is retained local Flagstaff design, not the complete umbrella scope. No official affiliation.
 ## Creative requirements
 - 2281, contemporary with the events of New Vegas and before its final battle. No direct appearances by existing New Vegas characters. References to established history are allowed; do not assume any post-2281 events or later franchise outcomes.
 - The Courier is kidnapped in the Mojave by independent merchant slavers, not Legion soldiers, and transported to a slave pit in the Flagstaff region. Escape is the opening act. The player subsequently gains access to merchants, stores, ranchers and local society through branching choices.
@@ -17,7 +17,7 @@ The Mother Road is an arterial caravan route. Six candidate regions: western car
 ## Production targets (planning assumptions, not promises)
 Compare playable area, traversal time, authored location density, quest complexity and dialogue against New Vegas rather than physical mileage alone. Initial planning range: 6–8 distinct regions, 80–120 discoverable locations, 30–40 hours of content including optional exploration, 150–250 named NPCs, 20–30 original voice profiles and thousands of voiced lines. Tune after a vertical slice, performance tests, and author review.
 ## Visual identity
-Primary title ROUTE 66 / FLAGSTAFF; Courier's Road is a working subtitle. Retro pre-War green highway exit sign, distressed enamel, reflective white lettering, highway shield and exit arrow. No invented historical exit number; use fictional sign details when appropriate. Architecture: mid-century motor courts, roadside atomic-age attractions, fortified civic ruins, ranching estates, reclaimed trade halls and Legion symbols. Avoid modern brands and present-day references.
+Umbrella title Fallout 66; ROUTE 66 / FLAGSTAFF remains the former regional visual identity and can inform chapter-specific signage. Courier's Road was a working subtitle. Retro pre-War green highway exit sign, distressed enamel, reflective white lettering, highway shield and exit arrow. No invented historical exit number; use fictional sign details when appropriate. Architecture: mid-century motor courts, roadside atomic-age attractions, fortified civic ruins, ranching estates, reclaimed trade halls and Legion symbols. Avoid modern brands and present-day references.
 ## Lore guardrails and references
 - Flagstaff capital by 2255, 2281 setting: https://fallout.fandom.com/wiki/Behind_the_Bright_Lights_%26_Big_City
 - New Vegas merchant dialogue on safety/profit and liquor/chem restrictions: https://fallout.fandom.com/wiki/Dale_Barton (reference only, not a character appearance).
