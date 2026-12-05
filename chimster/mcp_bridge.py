@@ -16,6 +16,7 @@ from .mcp_production import Production
 from .mcp_production_jobs import ProductionJobs, OPERATIONS as INTERRUPTIBLE_OPERATIONS
 from .mcp_structure import StructureProposals
 from .headless_workflows import catalog
+from .workflow_graph import Graph
 
 VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_LINE = 1024 * 1024
@@ -126,13 +127,17 @@ class Bridge:
                     continue
                 self.register("asset_inspect_"+op, "Inspect a selected project "+op+" artifact using existing Chimster tooling.",
                               schema({"id":key},["id"]),lambda id,op=op:inspect_asset(project,id,op))
-            operations=["navmesh","fuz","mesh-lod","mesh-preview","mesh-model","mesh-create","audio-normalize"]
+            operations=["navmesh","fuz","mesh-lod","mesh-preview","mesh-model","mesh-create","audio-normalize","validate-quest","validate-interior","validate-papyrus","validate-legacy-script"]
             operations.extend(self.production.audio_tools)
             if importlib.util.find_spec("moderngl") is not None:operations.append("scene-render")
-            if project.read()["game"]=="newvegas":operations.append("native-build")
+            if project.read()["game"]=="newvegas":operations.extend(("native-build","validate-world"))
             if importlib.util.find_spec("fontTools") is not None:operations.append("font")
             if importlib.util.find_spec("PIL") is not None:operations.append("texture-material")
             self.production_operations=tuple(operations)
+            self.register("workflow_status","Validate a persisted production DAG, report ready/blocked/completed stages and verified receipts.",
+                          schema({"plan_id":key},["plan_id"]),self.workflow_status)
+            self.register("workflow_preview","Stage one ready workflow step and its atomic receipt; use production_apply for authorized publication.",
+                          schema({"plan_id":key,"plan_sha256":{"type":"string","maxLength":64},"revision":{"type":"integer","minimum":0},"step_id":key},["plan_id","plan_sha256","revision"]),self.workflow_preview)
             self.register("production_preview","Stage a new derived artifact or atomic bundle without writing the project. Available operations: "+", ".join(operations),
                           schema({"operation":{"type":"string","maxLength":32},"id":key,"output_id":key,"revision":{"type":"integer","minimum":0},
                                   "master_ids":{"type":"array","minItems":0,"maxItems":4,"items":key},"aux_id":key,"edits_json":{"type":"string","maxLength":65536}},
@@ -177,6 +182,13 @@ class Bridge:
                     self.register("project_"+direction,"Recover session edits, up to twenty steps; refuse intervening external revisions.",
                                   schema({"revision":{"type":"integer","minimum":0}},["revision"]),
                                   lambda revision,direction=direction:self.creation.recover(direction,revision),write=True,destructive=True)
+    def workflow_status(self,plan_id):
+        return Graph(self.project,plan_id,self.production_operations).status()
+    def workflow_preview(self,plan_id,plan_sha256,revision,step_id=None):
+        if self.production_jobs.entry is not None:raise ValueError("collect or discard active production job first")
+        g=Graph(self.project,plan_id,self.production_operations)
+        if g.plan_sha!=plan_sha256:raise ValueError("workflow plan changed")
+        return g.stage(self.production,revision,step_id)
     def production_start(self,operation,**args):
         if operation not in self.production_operations or operation not in INTERRUPTIBLE_OPERATIONS:raise ValueError("operation unavailable for isolated staging")
         return self.production_jobs.start({"operation":operation,**args})

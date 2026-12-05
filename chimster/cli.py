@@ -168,6 +168,11 @@ def build_parser():
  b=c.add_parser('export'); b.add_argument('root'); b.add_argument('id'); b.add_argument('output')
  b=c.add_parser('rollback'); b.add_argument('root'); b.add_argument('target',type=int); b.add_argument('--revision',type=int,required=True)
  b=c.add_parser('build'); b.add_argument('root'); b.add_argument('kind',choices=['records','quest']); b.add_argument('source'); b.add_argument('id'); b.add_argument('filename'); b.add_argument('--revision',type=int,required=True); b.add_argument('--master',action='append',default=[]); b.add_argument('--script-draft',action='store_true')
+ a=s.add_parser('workflow'); c=a.add_subparsers(dest='workflow_op',required=True)
+ b=c.add_parser('status'); b.add_argument('root'); b.add_argument('plan_id')
+ b=c.add_parser('propose'); b.add_argument('root'); b.add_argument('plan_id'); b.add_argument('--model',required=True); b.add_argument('--brief',required=True); b.add_argument('--input',action='append',required=True); b.add_argument('--port',type=int,default=11434); b.add_argument('--save',action='store_true',help='Save inert plan as a project artifact, not execute it')
+
+ b=c.add_parser('run'); b.add_argument('root'); b.add_argument('plan_id'); b.add_argument('--plan-sha',required=True); b.add_argument('--max-steps',type=int,default=64); b.add_argument('--execute',action='store_true',required=True,help='Authorize new artifacts for the pinned plan only')
  a=s.add_parser('dependencies'); c=a.add_subparsers(dest='dependency_op',required=True)
  b=c.add_parser('status'); b.add_argument('--config')
  b=c.add_parser('pin'); b.add_argument('config'); b.add_argument('tool'); b.add_argument('executable')
@@ -253,6 +258,30 @@ def main(argv=None):
    from .project import read_json
    from pathlib import Path
    result=export(load(n.book),read_json(Path(n.layout)),n.assets,n.output)
+  elif n.cmd=='workflow':
+   from .workflow_graph import Graph,run
+   from .mcp_bridge import Bridge
+   from .project import Project
+   project=Project(n.root)
+   b=Bridge(project)
+   try:
+    available=b.production_operations
+    if n.workflow_op=='status':result=Graph(project,n.plan_id,available).status()
+    elif n.workflow_op=='run':result=run(project,n.plan_id,available,n.plan_sha,n.max_steps)
+    else:
+     from .workflow_planner import propose
+     from .workflow_graph import plan_bytes
+     from pathlib import Path
+     import tempfile
+     result=propose(project,n.plan_id,available,n.model,n.brief,n.input,n.port)
+     if n.save and result["plan"] is not None:
+      with tempfile.TemporaryDirectory(prefix="chimster-workflow-plan-") as d:
+       f=Path(d)/"workflow-plan.json";f.write_bytes(plan_bytes(result["plan"]))
+       m=project.add(n.plan_id,"other",f,result["revision"])
+      result["saved_revision"]=m["revision"]
+
+   finally:
+    b.jobs.close();b.production_jobs.close()
   elif n.cmd=='project':
    from .project import Project,read_json
    from pathlib import Path
