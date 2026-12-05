@@ -1,4 +1,6 @@
-# Fallout: Flagstaff — game design document
+# Fallout 66 — Flagstaff regional chapter
+
+**Scope update (2026-12-05):** Flagstaff is now a major chapter and initial production slice of [Fallout 66](../fallout66/README.md), the creator-directed transregional Route 66 expansion. Existing Flagstaff content, scope floors, stable IDs and local terrain are preserved; they do not cap the umbrella project.
 Target: newvegas. Status: preproduction/design, no playable release verified.
 
 ## Vision
