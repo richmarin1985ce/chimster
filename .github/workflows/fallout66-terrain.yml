@@ -3,7 +3,9 @@ on:
   pull_request:
     paths:
       - 'chimster/fallout66_terrain.py'
+      - 'chimster/fallout66_checkpoints.py'
       - 'tests/test_fallout66_terrain.py'
+      - 'tests/test_fallout66_checkpoints.py'
       - '.github/workflows/fallout66-terrain.yml'
   workflow_dispatch:
 permissions:
@@ -15,4 +17,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y python3-gdal python3-numpy python3-pyproj
-      - run: /usr/bin/python3 -m unittest discover -s tests -p test_fallout66_terrain.py -v
+      - run: /usr/bin/python3 -m unittest discover -s tests -p 'test_fallout66_*.py' -v
