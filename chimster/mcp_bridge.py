@@ -15,6 +15,7 @@ from .mcp_extended import native_profile, native_browse, native_detail, MeshProp
 from .mcp_production import Production
 from .mcp_production_jobs import ProductionJobs, OPERATIONS as INTERRUPTIBLE_OPERATIONS
 from .mcp_structure import StructureProposals
+from .headless_workflows import catalog
 
 VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_LINE = 1024 * 1024
@@ -52,6 +53,7 @@ class Bridge:
         self.subscriptions=Subscriptions(self.read_resource)
         self.register("chimster_capabilities", "Discover available Chimster commands and their scope.", schema(), self.capabilities)
         if project is not None:
+            self.register("headless_workflows", "Discover prompt contracts, supported operations and explicit missing capabilities.",schema(),lambda:catalog(self))
             self.register("editor_context","Read active dashboard instance and selection for this explicitly scoped project.",schema(),self.editor_context)
             if self.allow_ui:
                 self.register("editor_request","Queue refresh, select, viewport-state (requires GUI consent), viewport-show, viewport-fit, viewport-left/right/up/down or viewport-zoom-in/out; no scene or file changes.",
@@ -124,7 +126,7 @@ class Bridge:
                     continue
                 self.register("asset_inspect_"+op, "Inspect a selected project "+op+" artifact using existing Chimster tooling.",
                               schema({"id":key},["id"]),lambda id,op=op:inspect_asset(project,id,op))
-            operations=["navmesh","fuz","mesh-lod","mesh-preview","mesh-model","audio-normalize"]
+            operations=["navmesh","fuz","mesh-lod","mesh-preview","mesh-model","mesh-create","audio-normalize"]
             operations.extend(self.production.audio_tools)
             if importlib.util.find_spec("moderngl") is not None:operations.append("scene-render")
             if project.read()["game"]=="newvegas":operations.append("native-build")

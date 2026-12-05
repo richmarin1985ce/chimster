@@ -1,5 +1,19 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## Headless-first acceptance gate — 2026-12-05
+
+Pause manual Fallout 66 content production; use its requirements only as a test case for Chimster's general capabilities. The user directs Asset Forge and headless operation to be active priorities; this supersedes the earlier procedural expansion pause. Do not certify the UI or retail game runtime from headless fixtures.
+
+- [x] Original bounded box/cylinder recipe generation through Asset Forge, deterministic triangulation, UV/material groups, isolated MCP staging, checksum publication and undo regression.
+- [x] Project-aware headless workflow prompt catalog with explicit unavailable tools and remaining capability gaps.
+- [ ] Internal natural-language planner and persisted, resumable multi-stage job DAG with scoped permissions, no required ChatGPT relay.
+- [ ] Headless native NIF/collision export, material binding, advanced modeling, textures, rigging and animation.
+- [ ] General GIS/DEM/LiDAR ingest, shared elevation reference, region compiler, explicit checkpoints and linked interiors, terrain and LOD validation.
+- [ ] Native quest/dialogue/script production, transport/shipping systems and vehicle implementation support.
+- [ ] Headless package and integration checks; then Windows UI and lawful retail-engine verification, including world transitions and vehicle physics.
+
+See [headless workflow contracts](headless-workflows.md). Synthetic tests establish implementation evidence only, not 100% product readiness.
+
 ## Controlling release integration board — 2026-11-28
 
 This board supersedes conflicting historical ordering and feature-expansion directions below. The target is a coherent Windows x64 desktop application, with an evidence-based 95% implementation milestone before concentrated internal alpha testing. Keep existing functionality and approved scope; pause new procedural Asset Forge expansion and deferred-title development. All nine active game profiles remain equal targets, including Fallout 4 VR. No external end-user modding utilities are required; license-compatible bundled libraries only. No automatic load-order changes.
