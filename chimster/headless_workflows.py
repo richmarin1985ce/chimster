@@ -4,7 +4,7 @@ from .asset_recipe import RECIPE_EXAMPLE
 PROMPTS = {
     "asset-forge": {
         "prompt": "Create an original asset from my design brief. Inspect project status and capabilities first. Translate the design into an asset recipe using the supported primitives. Stage the recipe as a new JSON draft, then run mesh-create through production_start or production_preview. Inspect the preview summary and publish only with the configured host authorization. Use mesh-model for revisions and mesh-lod or mesh-preview for derived assets. Never label an intermediate OBJ as native NIF.",
-        "operations": ["mesh-create","mesh-model","mesh-lod","mesh-preview","texture-material"],
+        "operations": ["mesh-create","mesh-model","mesh-lod","mesh-preview","texture-material","texture-synthesize"],
         "required_tools": ["project_status","project_preview_create","project_apply_create","production_preview","production_apply"],
         "recipe_example": RECIPE_EXAMPLE,
         "gaps": ["Independent free-text interpretation", "Headless native NIF export and collision binding through this bridge", "Image synthesis, arbitrary sculpting and vehicle rigging"]

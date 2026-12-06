@@ -34,7 +34,7 @@ class Production:
             return a,self.project._object(a)
         if edits_json is not None and operation!="mesh-model":raise ValueError("unexpected modeling edits")
         if operation not in ("native-build","validate-world") and master_ids:raise ValueError("unexpected masters")
-        if operation not in ("fuz","texture-material","lip-preview","native-lip") and aux_id is not None:raise ValueError("unexpected auxiliary input")
+        if operation not in ("fuz","texture-material","texture-synthesize","lip-preview","native-lip") and aux_id is not None:raise ValueError("unexpected auxiliary input")
         with tempfile.TemporaryDirectory(prefix="chimster-production-") as d:
             root=Path(d)
             name="generated-"+output_id
@@ -155,6 +155,28 @@ class Production:
                     lip=q.read_bytes()
                 summary={**xwma_info(raw),"lip_bytes":len(lip),"lip_validated":False}
                 outputs.append((output_id,"audio",name+".fuz",pack_fuz(raw,lip)))
+            elif operation=="texture-synthesize":
+                from PIL import Image
+                from .material_synthesis import synthesize, MapSettings, MAP_NAMES
+                from io import BytesIO
+                _,p=source(id,"texture")
+                settings=MapSettings()
+                if aux_id is not None:
+                    _,q=source(aux_id,"other",16384)
+                    spec=read_json(q,16384)
+                    if not isinstance(spec,dict) or set(spec)-MapSettings.__dataclass_fields__.keys():
+                        raise ValueError("invalid material settings")
+                    settings=MapSettings(**spec)
+                settings.validate()
+                for suffix in MAP_NAMES:new_key(output_id+"."+suffix)
+                with Image.open(p) as image:
+                    maps=synthesize(image,settings)
+                for suffix in MAP_NAMES:
+                    stream=BytesIO();maps[suffix].save(stream,format="PNG")
+                    outputs.append((output_id+"."+suffix,"texture",name+"_"+suffix+".png",stream.getvalue()))
+                summary={"dimensions":list(maps["height"].size),"normal_convention":"opengl",
+                         "map_candidates":list(MAP_NAMES),"native_export":False,
+                         "scope":"Estimated neutral maps; review and map to game-specific channels before native export"}
             elif operation=="texture-material":
                 from PIL import Image
                 from .textures import build_material

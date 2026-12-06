@@ -132,7 +132,7 @@ class Bridge:
             if importlib.util.find_spec("moderngl") is not None:operations.append("scene-render")
             if project.read()["game"]=="newvegas":operations.extend(("native-build","validate-world"))
             if importlib.util.find_spec("fontTools") is not None:operations.append("font")
-            if importlib.util.find_spec("PIL") is not None:operations.append("texture-material")
+            if importlib.util.find_spec("PIL") is not None:operations.extend(["texture-material","texture-synthesize"])
             self.production_operations=tuple(operations)
             self.register("workflow_status","Validate a persisted production DAG, report ready/blocked/completed stages and verified receipts.",
                           schema({"plan_id":key},["plan_id"]),self.workflow_status)

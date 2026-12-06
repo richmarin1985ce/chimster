@@ -29,6 +29,9 @@ CONTRACTS = {
     "validate-papyrus": ({"other"}, {"": "other"}),
     "validate-legacy-script": ({"other"}, {"": "other"}),
     "validate-world": ({"plugin"}, {"": "other"}),
+    "texture-synthesize": ({"texture"}, {".height": "texture", ".normal": "texture",
+        ".roughness": "texture", ".metallic": "texture", ".occlusion": "texture",
+        ".emissive_candidate": "texture", ".light_candidate": "texture"}),
     "texture-material": ({"texture"}, {".n.png": "texture", ".n.dds": "texture",
                                                ".s.png": "texture", ".s.dds": "texture"}),
 }
@@ -98,7 +101,7 @@ class Graph:
             aux = identifier(step["aux_id"]) if "aux_id" in step else None
             masters = list_ids(step.get("master_ids", []), 4)
             edit = step.get("edits_json")
-            if (masters and op not in ("native-build","validate-world") or aux is not None and op not in ("fuz", "texture-material")
+            if (masters and op not in ("native-build","validate-world") or aux is not None and op not in ("fuz", "texture-material", "texture-synthesize")
                     or (op == "texture-material" and aux is None)
                     or (op == "mesh-model" and (not isinstance(edit, str) or len(edit) > 65536))
                     or (op != "mesh-model" and "edits_json" in step)):
@@ -133,7 +136,7 @@ class Graph:
                 if index == 0:
                     allowed = CONTRACTS[op][0]
                 elif "aux_id" in step["args"]:
-                    allowed = {"texture"} if op == "texture-material" else None
+                    allowed = {"texture"} if op == "texture-material" else {"other"} if op == "texture-synthesize" else None
                 else:allowed = {"plugin"}
                 if kind is not None and allowed is not None and kind not in allowed:
                     raise ValueError("adapter input kind mismatch")
