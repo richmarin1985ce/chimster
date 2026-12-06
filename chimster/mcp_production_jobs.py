@@ -14,7 +14,7 @@ from pathlib import Path
 from .project import identifier
 from .mcp_production import Production,LIMIT,VALIDATION_OPERATIONS
 
-OPERATIONS={"native-build","navmesh","font","fuz","texture-material","mesh-lod",
+OPERATIONS={"native-build","navmesh","font","fuz","texture-material","texture-synthesize","mesh-lod",
             "mesh-preview","mesh-model","mesh-create","scene-render","audio-normalize"} | VALIDATION_OPERATIONS
 WIRE_LIMIT=24*1024*1024
 

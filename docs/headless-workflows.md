@@ -141,3 +141,21 @@ it does not yet synthesize new arbitrary draft inputs from a brief, perform
 adaptive repair, or bundle a language-model runtime. No local model is
 required to run a typed workflow. Mocked model replies exercise the planner
 contract; live inference requires an installed and configured local model.
+
+### Original diffuse-to-material map candidates
+
+`texture-synthesize` generates seven aligned PNG intermediates from an
+explicitly supplied texture artifact: `.height`, `.normal`, `.roughness`,
+`.metallic`, `.occlusion`, `.emissive_candidate`, and `.light_candidate`.
+Optional `aux_id` names an inert JSON settings artifact (e.g.
+`{"metallic":0.2,"tileable":true,"strength":3}`). Inputs are limited to
+2–1024 pixels per axis. All outputs publish atomically with the existing
+revision and approval gate; persistent workflow receipts pin their hashes.
+
+This is an adaptation of the owner's reusable Foundry material synthesis
+algorithm, using Chimster's existing Pillow and normal-map tools, with no
+engine, project assets, or additional dependencies imported. Metallic is an
+authored constant, not inferred; height, occlusion and emission are estimates.
+Normal orientation is OpenGL/+Y. These PNGs are neutral intermediates:
+native DDS packing, shader slots, flags, and runtime review remain separate
+per-game requirements. The source image is never overwritten.
