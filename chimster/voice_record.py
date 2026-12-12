@@ -1,4 +1,4 @@
-"""Bounded microphone capture using separately installed sounddevice/PortAudio."""
+"""Bounded microphone capture using sounddevice/PortAudio."""
 from __future__ import annotations
 import io
 import math
@@ -9,8 +9,8 @@ from .audio import publish
 def backend():
     try:
         import sounddevice
-    except ImportError as exc:
-        raise ValueError("install optional sounddevice and PortAudio to record") from exc
+    except (ImportError, OSError) as exc:
+        raise ValueError("Recording backend unavailable; use the complete Windows Chimster package or source recording extra") from exc
     return sounddevice
 
 def devices(sd=None):

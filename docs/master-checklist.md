@@ -10,12 +10,36 @@ Pause manual Fallout 66 content production; use its requirements only as a test 
 - [x] Internal CLI proposal path for a configured loopback local model; strict adapter schema, pinned project metadata and candidate DAG preflight (mock response tests).
 - [x] Workflow validation gates for quest graph, interior, advisory scripting and FNV native world structure; failed gate report persists and blocks downstream dependencies.
 - [ ] Live local inference verification, broader natural-language draft generation, adaptive multi-stage job replanning and bundled inference strategy (no required ChatGPT relay).
-- [ ] Headless native NIF/collision export, material binding, advanced modeling, textures, rigging and animation.
+- [x] Seven-map original diffuse-to-material PNG synthesis through the production workflow (PR #80); neutral intermediate assets only.
+- [ ] Headless native NIF/collision export, material binding, advanced modeling, native textures, rigging and animation.
 - [ ] General GIS/DEM/LiDAR ingest, shared elevation reference, region compiler, explicit checkpoints and linked interiors, terrain and LOD validation.
 - [ ] Native quest/dialogue/script production, transport/shipping systems and vehicle implementation support.
-- [ ] Headless package and integration checks; then Windows UI and lawful retail-engine verification, including world transitions and vehicle physics.
+- [ ] Full headless package and integration checks (runtime dependency closure under review); then Windows UI and lawful retail-engine verification, including world transitions and vehicle physics.
 
 See [headless workflow contracts](headless-workflows.md). Synthetic tests establish implementation evidence only, not 100% product readiness.
+
+## December 12 — Windows dependency closure and headless board
+
+Fresh exact-main baseline `f0515112a05009c31f4d2177d4e25666389849fc` (merged
+PR #80): all five push runs succeeded (Foundation, MCP, modern NIF, preview,
+installer). See [Windows runtime packaging](windows-runtime.md). New branch
+changes unify the full Windows dependency set; frozen artifact verification
+must pass before merger. Source-only results do not imply frozen or retail results.
+
+| Workstream | Current evidence | Next blocking acceptance |
+|---|---|---|
+| 1 Integration/distribution | Green exact-main Windows builds; full runtime packaging increment under review | Frozen legacy NIF/GIS/audio checks on both packages; physical clean install, final license audit |
+| 2 Native records/NIF | Profile adapters, bundled Nifly, legacy mesh path, typed synthetic roundtrips | Cross-profile native writes and roundtrips, native collision/skin/morph/animation, reserved-field preservation |
+| 3 Regional world/navigation/LOD | Synthetic native LAND seam and checkpoint fixtures; GIS wheel closure | General project-scoped region compiler, connected native interiors/checkpoints, production navmesh/LOD |
+| 4 Rendering/materials | Panda/GL/CPU retained; PR #80 seven-map original texture candidates | Native DDS/shader/slot binding, collision visualization and real GPU parity |
+| 5 Quest/dialogue/scripts | Project build and structural validation, native fixtures | Per-family compilers/bindings, native quest transitions, runtime scripts/vehicles |
+| 6 UI/utilities | CI desktop smoke, local projects and wiki | Physical UI test, save/crash and testing workflows; no player-facing load-order expansion |
+| 7 Headless orchestration | Typed DAG, receipts, gate tests and loopback model proposal mock | Bundled inference strategy, live natural-language draft generation, adaptive repair and explicit approvals |
+| 8 Asset Forge | Original mesh and material synthesis; draft expansion PRs held | Native asset/material export, modeling, rigging, animation, vehicle asset pipelines |
+
+No percentage or retail readiness claim. Mod content production remains paused;
+existing expansion/Asset Forge draft branches are preserved for review, not
+merged wholesale into the runtime packaging pass.
 
 ## Controlling release integration board — 2026-11-28
 

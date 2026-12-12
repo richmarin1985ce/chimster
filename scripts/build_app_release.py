@@ -11,9 +11,10 @@ def main():
     root=Path(__file__).resolve().parents[1];output=root/"release-output";output.mkdir(exist_ok=True)
     version=__version__;name="chimster.exe"
     with TemporaryDirectory(prefix="chimster-package-") as d:
-        p=Path(d);entry=root/"build_entry.py"
+        p=Path(d)
         stage=p/"dist"
-        subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--onefile","--name","chimster","--distpath",str(stage),"--workpath",str(p/"work"),"--specpath",str(p),"--paths",str(root),"--collect-all","moderngl","--collect-all","tkinterdnd2","--collect-submodules","fontTools","--collect-all","lz4","--collect-all","glcontext","--collect-all","panda3d","--exclude-module","panda3d.rocket","--copy-metadata","panda3d","--collect-all","simplepbr","--copy-metadata","panda3d-simplepbr","--collect-all","gltf","--copy-metadata","panda3d-gltf","--collect-data","chimster","--add-data",str(root/"docs")+":chimster/manual",str(entry)],check=True,cwd=root)
+        from scripts.package_runtime import freeze,verify
+        freeze(stage,p/"work","onefile")
         native=root/"native-package"
         for required in ("chimster-nifbridge.exe","GPL-3.0.txt","SOURCE-NOTICE.txt","SHA256.txt","source/nifly-source.zip","source/chimster-nifbridge/main.cpp","source/chimster-nifbridge/CMakeLists.txt"):
             if not (native/required).is_file():raise ValueError("Missing native helper or corresponding source: "+required)
@@ -24,6 +25,7 @@ def main():
         active=install.activate(version);exe=active["entrypoint"]
         env=dict(os.environ);env.pop("PYTHONPATH",None);env.pop("PYTHONHOME",None)
         clean=p/"clean-launch";clean.mkdir()
+        runtime=verify(exe)
         subprocess.run([exe,"ui","--smoke-test"],cwd=clean,env=env,check=True,timeout=120)
         subprocess.run([exe,"--help"],check=True,timeout=120)
         # Exercise installation activation/rollback with two independently verified packages.
@@ -56,6 +58,7 @@ def main():
         status=json.loads(replies[3]["result"]["content"][0]["text"])
         if status["name"]!="Sample" or status["revision"]!=0 or not replies[4]["result"]["resources"]:
             raise ValueError("MCP installer project inspection failed")
+        (output/(archive.name+".runtime.json")).write_text(json.dumps(runtime,indent=2)+"\n",encoding="utf-8")
         (output/(archive.name+".sha256")).write_text(report["sha256"]+"  "+archive.name+"\n",encoding="ascii")
         print(json.dumps({"archive":str(archive),"sha256":report["sha256"],"installed_smoke_test":True},indent=2))
 if __name__=="__main__":main()

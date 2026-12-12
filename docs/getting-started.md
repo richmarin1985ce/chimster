@@ -8,7 +8,7 @@ Python 3.10 or later is required for the source version. From the repository roo
     python -m chimster --help
     python -m chimster wiki list
 
-Portable previews are built by GitHub Actions for Windows, Linux and macOS. They are not signed installers. The desktop interface depends on Tk; on some Linux distributions you may need the operating system's Tk package. The optional image decoder is bundled in preview builds. PyFFI and geospatial dependencies are optional and must be installed separately in source environments.
+Official previews and versioned offline installable ZIPs target Windows x64 only. They are not signed installers. Keep the entire portable folder (including the native helper and license notices); no system Python, pip, or separately installed GIS or audio package is intended to be required. The shared Windows freezer includes Tk, rendering, Pillow, fonts, archives, legacy NIF, geospatial and recording dependencies and runs a synthetic runtime check. Source developers on Windows can install the same Python runtime set via `python -m pip install ".[windows-runtime]"`. Native game acceptance and physical machine installation are separate. See [Windows runtime packaging](windows-runtime.md).
 
 ## Typical workflows
 - Inspect a plugin: python -m chimster inspect newvegas Example.esp
