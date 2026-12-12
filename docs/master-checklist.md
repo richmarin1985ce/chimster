@@ -1,5 +1,9 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## Headless native static NIF staging — December 12
+
+Implemented optional profile-scoped OBJ-to-NIF production, explicit scale and material paths, FO3/FNV box collision and immutable staged outputs. Four focused tests and 730-test source suite passed (34 skipped), including an actual isolated legacy export and resume receipt. Compiled modern and frozen application verification remain pending; complex collision, texture delivery, rigging and animation are still open.
+
 ## Headless-first acceptance gate — 2026-12-05
 
 Pause manual Fallout 66 content production; use its requirements only as a test case for Chimster's general capabilities. The user directs Asset Forge and headless operation to be active priorities; this supersedes the earlier procedural expansion pause. Do not certify the UI or retail game runtime from headless fixtures.
