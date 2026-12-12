@@ -35,31 +35,29 @@ class Fallout66TerrainTests(unittest.TestCase):
         self.assertIn(((-1,0),(0,0)),edges)
     def test_patch_seam(self):
         try:
-            from osgeo import gdal,osr
+            import rasterio
             import numpy as np
         except ImportError:self.skipTest("optional geospatial stack")
         from chimster.fallout66_terrain import patch_grid,PATCH
         with tempfile.TemporaryDirectory() as d:
             p=str(Path(d)/"fixture.tif")
-            ds=gdal.GetDriverByName("GTiff").Create(p,100,100,1,gdal.GDT_Float32)
-            ds.SetGeoTransform((-2000,500,0,30000,0,-500))
-            s=osr.SpatialReference();s.ImportFromEPSG(5070);ds.SetProjection(s.ExportToWkt())
-            ds.GetRasterBand(1).WriteArray(np.add.outer(np.arange(100),np.arange(100)).astype(np.float32));ds=None
+            with rasterio.open(p,"w",driver="GTiff",width=100,height=100,count=1,dtype="float32",
+                               crs="EPSG:5070",transform=rasterio.transform.from_origin(-2000,30000,500,500)) as ds:
+                ds.write(np.add.outer(np.arange(100),np.arange(100)).astype(np.float32),1)
             a=patch_grid(p,0,0);b=patch_grid(p,PATCH,0)
             np.testing.assert_array_equal(a[:,-3:],b[:,:3])
     def test_two_region_esm(self):
         try:
-            from osgeo import gdal,osr
+            import rasterio
             import numpy as np
         except ImportError:self.skipTest("optional geospatial stack")
         from chimster.fallout66_terrain import build_esm, verify_seams
         from chimster.world_validator import validate
         with tempfile.TemporaryDirectory() as d:
             p=str(Path(d)/"fixture.tif");out=Path(d)/"fixture.esm"
-            ds=gdal.GetDriverByName("GTiff").Create(p,120,100,1,gdal.GDT_Float32)
-            ds.SetGeoTransform((-30000,500,0,30000,0,-500))
-            s=osr.SpatialReference();s.ImportFromEPSG(5070);ds.SetProjection(s.ExportToWkt())
-            ds.GetRasterBand(1).WriteArray(np.add.outer(np.arange(100),np.arange(120)).astype(np.float32));ds=None
+            with rasterio.open(p,"w",driver="GTiff",width=120,height=100,count=1,dtype="float32",
+                               crs="EPSG:5070",transform=rasterio.transform.from_origin(-30000,30000,500,500)) as ds:
+                ds.write(np.add.outer(np.arange(100),np.arange(120)).astype(np.float32),1)
             regions={(-1,0):[(-1,0)],(0,0):[(0,0)]}
             report=build_esm(regions,p,out)
             seams=verify_seams(out,{"plugin":report})

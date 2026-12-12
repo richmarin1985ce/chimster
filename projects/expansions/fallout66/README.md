@@ -55,7 +55,7 @@ The new `chimster.fallout66_terrain` pipeline reads the NPS generalized Route 66
 
 The first locally built terrain-only ESM covers 59 worldspaces and 15,481 LAND cells (~53.01 km²); 7.96 MB compressed, no master dependencies or proprietary assets. The corrected build decoded 26,441 neighboring cell edges, including 365 across worldspaces, with 0 height or normal mismatches. This is a structural fixture, not an install-ready playable DLC. No portal, worldspace load, collision or Havok runtime proof is implied. Candidate graph contains 61 distinct inter-region route connections. The initial ESM's FormIDs are prototype-only; reserve a persistent allocation ledger before content is authored against them. The existing Flagstaff local terrain recipe remains intact.
 
-Build (geospatial stack: NumPy, GDAL Python bindings, pyproj):
+Build (geospatial stack: NumPy, Rasterio with bundled GDAL, pyproj; source extra `terrain`):
 ```sh
 python -m chimster.fallout66_terrain route66.geojson route66-overview.tif output --detail flagstaff-3dep.tif
 ```

@@ -27,3 +27,7 @@ Baseline `5eae28b89321b7fda93789c53d313249c3cbb1f0`. Earlier observations above 
 - `installer-windows-x64` (74,444,718 bytes), archive SHA-256 `0d741e029b21ee4523011ae60c4c188e2e7aa6e05ba668b808a88b8813c4cff5`.
 
 These are GitHub-reported artifact archive digests, not independently computed executable hashes. Physical installation, upgrade/uninstall, retail acceptance, and remaining native-format ownership audit are open. PRs 60–63 are frozen expansion work; do not merge them as part of alpha closure. No public packaged release authorized.
+
+## December 12 — exact-main evidence
+
+Main `f0515112a05009c31f4d2177d4e25666389849fc` (PR #80): exact-head push runs, all completed successfully: Foundation 47609098797, MCP 47609098801, Modern NIF 47609098825, Preview 47609098837, Installer 47609098833. Path-filtered or PR-only workflows are not counted as push passes. Current dependency pass adds common Windows runtime packaging and checks; do not infer success until both frozen workflows finish.

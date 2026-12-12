@@ -1,6 +1,6 @@
 """Route 66 shared geospatial terrain and bounded FNV ESM fixture exporter.
 
-Requires numpy, GDAL and pyproj for production. Native export is experimental;
+Requires numpy, Rasterio (bundled GDAL) and pyproj for production. Native export is experimental;
 it does not implement runtime portals, navmesh, or a Havok patch.
 """
 import argparse, hashlib, json, math, struct, zlib
@@ -56,17 +56,16 @@ from functools import lru_cache
 
 @lru_cache(maxsize=4)
 def _raster(path):
-    from osgeo import gdal
+    import rasterio
     from pyproj import CRS as ProjCRS, Transformer
     import numpy as np
-    gdal.UseExceptions()
-    ds=gdal.Open(str(path));gt=ds.GetGeoTransform()
-    if gt[2] or gt[4] or gt[1]<=0 or gt[5]>=0:raise ValueError("expected north-up raster")
-    a=ds.ReadAsArray().astype(np.float64)
-    if a.ndim!=2:raise ValueError("expected single-band DEM")
-    nodata=ds.GetRasterBand(1).GetNoDataValue()
-    if nodata is not None:a[a==nodata]=np.nan
-    tr=Transformer.from_crs(CRS,ProjCRS.from_wkt(ds.GetProjection()),always_xy=True)
+    with rasterio.open(path) as ds:
+        gt=ds.transform.to_gdal()
+        if gt[2] or gt[4] or gt[1]<=0 or gt[5]>=0:raise ValueError("expected north-up raster")
+        if ds.count!=1 or ds.width<2 or ds.height<2:raise ValueError("expected single-band DEM at least 2x2")
+        if ds.crs is None:raise ValueError("DEM coordinate reference system required")
+        a=ds.read(1,masked=True).astype(np.float64).filled(np.nan)
+        tr=Transformer.from_crs(CRS,ProjCRS.from_wkt(ds.crs.to_wkt()),always_xy=True)
     return a,gt,tr
 
 def _sample(path,xx,yy):
