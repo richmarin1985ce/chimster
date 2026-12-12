@@ -12,10 +12,12 @@ third-party applications.
 | Pillow, fontTools | Texture/PNG and font tools | PNG roundtrip, imports, font regressions |
 | Panda3D, simplepbr, gltf, ModernGL, glcontext | Render and asset preview | Imports, existing desktop/GPU tests |
 | LZ4 | Native archive codec | Frozen block codec roundtrip |
-| PyFFI 2.2.3 | Existing Morrowind legacy NIF adapter (XML data included) | Original one-triangle NIF export/reopen |
+| PyFFI 2.2.3 + setuptools compatibility | Existing Morrowind legacy NIF adapter (XML data included) | Original one-triangle NIF export/reopen |
 | NumPy, Rasterio/GDAL, pyproj/PROJ | Geospatial processing, DEM sample lattice | Local GeoTIFF, two patch seams, offline CRS transforms |
 | sounddevice + ordinary Windows x64 PortAudio | Voice recording backend | Frozen DLL version query, device capture deferred |
 | Nifly bridge | Modern native NIF, profile-selected helper | Existing pinned helper build/source/notices and original NIF export/reopen |
+
+PyFFI uses the legacy distutils API; its extra explicitly brings setuptools' vendored distutils on Python 3.12, retained by the frozen runtime hook.
 
 The build copies installed wheel metadata and notices and records exact resolved
 distribution versions in `third-party-notices/inventory.json`. The wheel's

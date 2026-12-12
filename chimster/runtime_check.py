@@ -58,7 +58,7 @@ def check(*, audio=True, native=True):
               "png":"passed","lz4":"passed","legacy_nif":"passed","geospatial":"passed",
               "desktop_render_imports":"passed","audio":"not tested","native_helper":"not tested",
               "versions":{name:version(name) for name in ("fonttools","Pillow","lz4","PyFFI","numpy","rasterio",
-                  "pyproj","panda3d","panda3d-simplepbr","panda3d-gltf","moderngl","glcontext","tkinterdnd2")}}
+                  "pyproj","setuptools","panda3d","panda3d-simplepbr","panda3d-gltf","moderngl","glcontext","tkinterdnd2")}}
     if audio:
         from .voice_record import backend
         number, description = backend().get_portaudio_version()

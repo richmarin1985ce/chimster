@@ -11,11 +11,13 @@ class RuntimePackageTests(unittest.TestCase):
         portable = freezer_args(root, Path("stage"), Path("work"), "onedir")
         installer = freezer_args(root, Path("stage"), Path("work"), "onefile")
         self.assertEqual([x.replace("--onedir","--onefile") for x in portable], installer)
-        for name in ("PyFFI","numpy","rasterio","pyproj","sounddevice","lz4"):
+        for name in ("PyFFI","setuptools","numpy","rasterio","pyproj","sounddevice","lz4"):
             self.assertIn(name, DISTRIBUTIONS)
             self.assertIn(("--recursive-copy-metadata",name), list(zip(portable,portable[1:])))
         self.assertIn("--additional-hooks-dir", portable)
         self.assertIn("pyffi", portable)
+        self.assertIn("setuptools._distutils.cmd", portable)
+        self.assertIn('legacy-nif = ["PyFFI==2.2.3", "setuptools', (root/"pyproject.toml").read_text(encoding="utf-8"))
         with self.assertRaises(ValueError):
             freezer_args(root,Path("stage"),Path("work"),"unknown")
 

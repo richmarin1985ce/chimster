@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COLLECT_ALL = ("moderngl", "glcontext", "panda3d", "tkinterdnd2", "lz4", "simplepbr", "gltf", "pyproj")
 DISTRIBUTIONS = ("chimster-workshop", "fonttools", "Pillow", "tkinterdnd2", "moderngl", "glcontext",
                  "panda3d", "panda3d-simplepbr", "panda3d-gltf", "lz4",
-                 "PyFFI", "numpy", "rasterio", "pyproj", "sounddevice")
+                 "PyFFI", "setuptools", "numpy", "rasterio", "pyproj", "sounddevice")
 
 
 def freezer_args(root, stage, work, mode):
@@ -28,7 +28,7 @@ def freezer_args(root, stage, work, mode):
             "--exclude-module", "panda3d.rocket", "--hidden-import", "chimster.ui",
             "--collect-data", "chimster", "--add-data", str(root / "docs") + ":chimster/manual",
             "--collect-submodules", "PIL", "--collect-submodules", "fontTools",
-            "--collect-data", "pyffi"]
+            "--collect-data", "pyffi", "--hidden-import", "setuptools._distutils.cmd"]
     for module in COLLECT_ALL:
         args.extend(("--collect-all", module))
     for name in DISTRIBUTIONS:
