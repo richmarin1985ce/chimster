@@ -17,10 +17,11 @@ EDITOR_GROUPS = {
 class Workspace:
     """Mount editors only on first use; hide rather than destroy on navigation."""
 
-    def __init__(self, notebook, frame_factory, show_error):
+    def __init__(self, notebook, frame_factory, show_error, content_factory=lambda frame:frame):
         self.notebook = notebook
         self.frame_factory = frame_factory
         self.show_error = show_error
+        self.content_factory = content_factory
         self.factories = {}
         self.frames = {}
         self.results = {}
@@ -69,7 +70,7 @@ class Workspace:
             # Cache even None (normal for editor mounts) and failures.
             self.results[name] = None
             try:
-                self.results[name] = self.factories[name](frame)
+                self.results[name] = self.factories[name](self.content_factory(frame))
             except Exception as exc:
                 self.failures[name] = str(exc)
                 logging.getLogger(__name__).exception("Editor failed: %s", name)

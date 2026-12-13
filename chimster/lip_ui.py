@@ -3,16 +3,17 @@ import json
 import queue
 import threading
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
 from . import lip_pipeline as lp
 
 def launch(parent):
-    win=tk.Toplevel(parent);win.title("Chimster — Native lip generation");win.geometry("820x610")
+    win,win_body=scroll_dialog(parent);win.title("Chimster — Native lip generation");win.geometry("820x610")
     values={k:tk.StringVar() for k in ("WAV","Output directory","Backend executable","Fonix data","FFmpeg")}
     from .drop_import import path_field
     for name,v in values.items():
-        row=ttk.Frame(win);row.pack(fill="x",padx=8)
+        row=ttk.Frame(win_body);row.pack(fill="x",padx=8)
         ttk.Label(row,text=name,width=19).pack(side="left")
         field=ttk.Entry(row,textvariable=v);field.pack(side="left",fill="x",expand=True)
         if name=="WAV":path_field(field,v,(".wav",))
@@ -22,15 +23,15 @@ def launch(parent):
             if p:v.set(p)
         ttk.Button(row,text="Browse",command=choose).pack(side="left")
     game=tk.StringVar(value="Skyrim");backend=tk.StringVar(value="facefxwrapper")
-    opts=ttk.Frame(win);opts.pack(fill="x")
+    opts=ttk.Frame(win_body);opts.pack(fill="x")
     ttk.Combobox(opts,textvariable=game,values=("Skyrim","Fallout4"),state="readonly").pack(side="left")
     ttk.Combobox(opts,textvariable=backend,values=("facefxwrapper","openfacefx"),state="readonly").pack(side="left")
     experimental=tk.BooleanVar(value=False)
     ttk.Checkbutton(opts,text="Permit experimental Skyrim export",variable=experimental).pack(side="left")
-    ttk.Label(win,text="Dialogue transcript").pack(anchor="w")
-    transcript=tk.Text(win,height=5,wrap="word");transcript.pack(fill="x",padx=8)
-    result=tk.Text(win,height=12,wrap="word");result.pack(fill="both",expand=True,padx=8)
-    bar=ttk.Frame(win);bar.pack(fill="x")
+    ttk.Label(win_body,text="Dialogue transcript").pack(anchor="w")
+    transcript=tk.Text(win_body,height=5,wrap="word");transcript.pack(fill="x",padx=8)
+    result=tk.Text(win_body,height=12,wrap="word");result.pack(fill="both",expand=True,padx=8)
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
     q=queue.Queue();busy=[False];buttons=[]
     def show(value):
         result.delete("1.0","end");result.insert("1.0",value)

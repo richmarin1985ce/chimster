@@ -1,5 +1,6 @@
 """Local book authoring tab. No game writes."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
 from .books import Book,GAMES,load,export
@@ -49,8 +50,8 @@ def mount(parent):
         try:rows=read_books(p)
         except (OSError,ValueError,KeyError) as e:
             messagebox.showerror("Import",str(e));return
-        win=tk.Toplevel(parent);win.title("Import native book as draft")
-        listing=tk.Listbox(win,width=75,height=20);listing.pack(fill="both",expand=True)
+        win,win_body=scroll_dialog(parent);win.title("Import native book as draft")
+        listing=tk.Listbox(win_body,width=75,height=20);listing.pack(fill="both",expand=True)
         for row in rows:listing.insert("end",row["origin"]+" | "+row["kind"]+" | "+row["editor_id"]+" | "+row["title"])
         def choose():
             selection=listing.curselection()
@@ -62,8 +63,8 @@ def mount(parent):
             fields["kind"].set("book" if row["kind"]=="BOOK" else "note")
             text.delete("1.0","end");text.insert("1.0",row["body"])
             win.destroy()
-        ttk.Button(win,text="Import text draft",command=choose).pack()
-        ttk.Label(win,text="Text records only. Export creates a new record, not an override.").pack()
+        ttk.Button(win_body,text="Import text draft",command=choose).pack()
+        ttk.Label(win_body,text="Text records only. Export creates a new record, not an override.").pack()
     def write():
         parentdir=filedialog.askdirectory(title="Choose parent for new book output")
         if not parentdir:return
@@ -74,18 +75,18 @@ def mount(parent):
     def page_preview():
         try:
             b=book()
-            win=tk.Toplevel(parent);win.title(b.title)
+            win,win_body=scroll_dialog(parent);win.title(b.title)
             index=0
-            heading=ttk.Label(win);heading.pack()
-            page=tk.Text(win,wrap="word",width=65,height=22,padx=20,pady=20)
+            heading=ttk.Label(win_body);heading.pack()
+            page=tk.Text(win_body,wrap="word",width=65,height=22,padx=20,pady=20)
             page.pack(fill="both",expand=True);page._book_fonts=[]
             from .font_picker import FontPicker
             from .font_render import render_text
             from PIL import ImageTk
             picker=FontPicker(win)
             picker.frame.pack(fill="x")
-            raster=ttk.Label(win)
-            ttk.Label(win,text="Imported font preview uses plain text only; native font markup is unchanged.").pack(anchor="w")
+            raster=ttk.Label(win_body)
+            ttk.Label(win_body,text="Imported font preview uses plain text only; native font markup is unchanged.").pack(anchor="w")
             def show(delta=0):
                 nonlocal index
                 index=max(0,min(len(b.pages)-1,index+delta))
@@ -125,7 +126,7 @@ def mount(parent):
                         page._book_fonts.append(font)
                     page.insert("end",value,fonts[key])
                 page.configure(state="disabled")
-            bar=ttk.Frame(win);bar.pack()
+            bar=ttk.Frame(win_body);bar.pack()
             ttk.Button(bar,text="Previous",command=lambda:show(-1)).pack(side="left")
             ttk.Button(bar,text="Next",command=lambda:show(1)).pack(side="left")
             picker.variable.trace_add("write",lambda *_:show())

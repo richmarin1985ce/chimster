@@ -1,12 +1,13 @@
 """Visual quest graph pane: select, create, edit and connect stages."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,simpledialog,messagebox
 from collections import deque
 from .quest_editor import check_id
 def mount(parent,get_project,set_project):
-    win=tk.Toplevel(parent);win.title("Quest graph");win.geometry("900x560")
-    bar=ttk.Frame(win);bar.pack(fill="x")
-    canvas=tk.Canvas(win,bg="#20262d",scrollregion=(0,0,900,600));canvas.pack(fill="both",expand=True)
+    win,win_body=scroll_dialog(parent);win.title("Quest graph");win.geometry("900x560")
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
+    canvas=tk.Canvas(win_body,bg="#20262d",scrollregion=(0,0,900,600));canvas.pack(fill="both",expand=True)
     selected=None;project=None
     def refresh():
         nonlocal project,selected
@@ -70,6 +71,6 @@ def mount(parent,get_project,set_project):
         text=simpledialog.askstring("Connect stage","Choice text",parent=win)
         if text is not None:node.setdefault("choices",[]).append({"id":id,"text":text,"target":target});commit()
     for label,fn in (("Refresh",refresh),("Add stage",add),("Edit selected",edit),("Connect selected",connect)):ttk.Button(bar,text=label,command=fn).pack(side="left")
-    sb=ttk.Scrollbar(win,orient="horizontal",command=canvas.xview);sb.pack(fill="x");canvas.configure(xscrollcommand=sb.set)
+    sb=ttk.Scrollbar(win_body,orient="horizontal",command=canvas.xview);sb.pack(fill="x");canvas.configure(xscrollcommand=sb.set)
     canvas.bind("<MouseWheel>",lambda e:canvas.yview_scroll(-1 if e.delta>0 else 1,"units"))
     refresh()

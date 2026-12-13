@@ -1,18 +1,19 @@
 """Interactive CPU-rendered 3D facial morph preview."""
 import math,time
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
 from . import face_preview as fp,audio_edit as ae,drop_import as di
 
 def launch(parent,rows,duration,profile,wav=None):
-    win=tk.Toplevel(parent);win.title("Chimster — Character facial preview");win.geometry("780x650")
+    win,win_body=scroll_dialog(parent);win.title("Chimster — Character facial preview");win.geometry("780x650")
     state={"rig":None,"grid":None,"playing":False,"start":0.,"offset":0.,"yaw":0.,"pitch":0.,"zoom":1.,"anchor":None,"player":None,"bounds":None,"timer":None}
-    bar=ttk.Frame(win);bar.pack(fill="x")
-    canvas=tk.Canvas(win,bg="#22272d",highlightthickness=0);canvas.pack(fill="both",expand=True)
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
+    canvas=tk.Canvas(win_body,bg="#22272d",highlightthickness=0);canvas.pack(fill="both",expand=True)
     status=tk.StringVar(value="Load a local rig JSON with base OBJ and matching morph targets.")
-    ttk.Label(win,textvariable=status).pack(anchor="w")
-    slider=ttk.Scale(win,from_=0,to=duration);slider.pack(fill="x")
+    ttk.Label(win_body,textvariable=status).pack(anchor="w")
+    slider=ttk.Scale(win_body,from_=0,to=duration);slider.pack(fill="x")
     audio_on=tk.BooleanVar(value=False)
     ttk.Checkbutton(bar,text="Audio (FFplay)",variable=audio_on).pack(side="left")
     def guard(fn):

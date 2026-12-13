@@ -22,6 +22,7 @@ class Session:
         self.materials={}
         self.past=[];self.future=[]
         self.collision=None;self.collision_stale=False
+        self.prompt_plan=None;self.prompt_geometry_sha=None
     def groups(self):
         return sorted({m for _,m in self.mesh.faces})
     def commit(self,mesh,materials,*,collision_update=False,collision=None):
@@ -174,6 +175,10 @@ class Session:
     def export_obj(self,path):
         write_obj(self.mesh,path)
     def export_nif(self,path,game,scale,helper=None,box_collision=False,compound=False):
+        if self.prompt_plan is not None:
+            from .asset_prompt import target
+            if target(game)!=self.prompt_plan["game"]:raise ValueError("Asset plan targets a different game")
+            game=target(game)
         if compound and (self.collision is None or self.collision_stale or box_collision):
             raise ValueError("Review compound collision before export; choose one collision mode")
         if compound and game not in ("fallout3","newvegas"):raise ValueError("Compound collision is FO3/FNV only")

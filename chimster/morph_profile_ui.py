@@ -2,6 +2,7 @@
 import copy,json
 from pathlib import Path
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 from . import audio,morph_calibration as mc
 
@@ -9,22 +10,22 @@ def empty():
     return {"schema":1,"game":"Skyrim","observations":{str(s):{"observed":False,"morph":"","notes":""} for s in range(33)},"phonemes":{}}
 
 def launch(parent):
-    win=tk.Toplevel(parent);win.title("Chimster — Morph profile");win.geometry("900x650")
+    win,win_body=scroll_dialog(parent);win.title("Chimster — Morph profile");win.geometry("900x650")
     state={"profile":empty()}
-    bar=ttk.Frame(win);bar.pack(fill="x")
-    slots=ttk.Treeview(win,columns=("observed","morph","notes"),show="tree headings",height=8)
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
+    slots=ttk.Treeview(win_body,columns=("observed","morph","notes"),show="tree headings",height=8)
     slots.heading("#0",text="Slot")
     for c in ("observed","morph","notes"):slots.heading(c,text=c.title())
     slots.pack(fill="both",expand=True)
-    edit=ttk.Frame(win);edit.pack(fill="x")
+    edit=ttk.Frame(win_body);edit.pack(fill="x")
     observed=tk.BooleanVar();morph=tk.StringVar();notes=tk.StringVar()
     ttk.Checkbutton(edit,text="Observed in game",variable=observed).pack(side="left")
     ttk.Entry(edit,textvariable=morph,width=22).pack(side="left")
     ttk.Entry(edit,textvariable=notes,width=28).pack(side="left")
-    weights=ttk.Treeview(win,columns=("phoneme","slot","weight"),show="headings",height=7)
+    weights=ttk.Treeview(win_body,columns=("phoneme","slot","weight"),show="headings",height=7)
     for c in ("phoneme","slot","weight"):weights.heading(c,text=c.title())
     weights.pack(fill="both",expand=True)
-    inputs=ttk.Frame(win);inputs.pack(fill="x")
+    inputs=ttk.Frame(win_body);inputs.pack(fill="x")
     ph=tk.StringVar();slot=tk.StringVar();weight=tk.StringVar(value="0.5")
     for label,v in (("Phoneme",ph),("Slot",slot),("Weight",weight)):
         ttk.Label(inputs,text=label).pack(side="left");ttk.Entry(inputs,textvariable=v,width=12).pack(side="left")

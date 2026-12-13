@@ -109,6 +109,12 @@ def project(p,camera,w,h):
 def frame(scene,camera,w,h,budget=16000):
     """Painter-sorted shaded polygons, bounded triangle count.
     Approximate depth ordering, no texture mapping, not a game renderer."""
+    palette={"steel":(167,180,192),"iron":(118,124,130),"silver":(207,213,223),
+    "bronze":(162,116,69),"gold":(212,172,79),"leather":(89,55,36),
+    "wood":(142,99,57),"grip_wrap":(67,46,34),"guard_trim":(181,149,91),
+    "pommel_trim":(164,145,109),"decorative_inlay":(225,181,78),
+    "polished_edge":(194,207,218),"recessed_fuller":(103,116,131),"rim_trim":(166,148,111),"boss_trim":(179,158,112),"metal_band":(111,123,133)}
+    material_colors={}
     result=[];total=sum(len(scene.assets[i.asset].faces) for i in scene.instances)
     step=max(1,(total+budget-1)//budget)
     for i in scene.instances:
@@ -118,7 +124,10 @@ def frame(scene,camera,w,h,budget=16000):
             a,b,c=[v[j] for j in tri]
             normal=cross(tuple(b[k]-a[k] for k in range(3)),tuple(c[k]-a[k] for k in range(3)));length=sqrt(sum(x*x for x in normal))
             shade=.55+.45*abs((normal[0]*.3+normal[1]*.4+normal[2]*.866)/length) if length else .55
-            rgb=(77,115,66) if "leaf" in mat or "terrain" in mat else (116,88,58) if "bark" in mat else (150,155,165)
+            if mat not in material_colors:
+                rgb=next((rgb for key,rgb in palette.items() if mat==key or mat.startswith(key+"_")),None)
+                material_colors[mat]=rgb if rgb is not None else (77,115,66) if "leaf" in mat or "terrain" in mat else (116,88,58) if "bark" in mat else (150,155,165)
+            rgb=material_colors[mat]
             color="#"+"".join(f"{min(255,round(x*shade)):02x}" for x in rgb)
             result.append((sum(q[2] for q in coords)/3,i.id,tuple(k for q in coords for k in q[:2]),color))
     result.sort(key=lambda r:r[0]);return result

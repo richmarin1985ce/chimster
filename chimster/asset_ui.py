@@ -1,12 +1,13 @@
 """Unified Asset Forge desktop workbench using existing model generators."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox,simpledialog
 from . import rock_gen,flora,architecture
 from .asset_forge import Session
 from .scene import load_obj,Scene,Instance,Camera,frame,project
 from .lod import bounds
 
-def mount(parent):
+def mount(parent, target_game=None):
     sources={"Rock":(rock_gen.RockRecipe,rock_gen.generate),
              "Tree / shrub / grass":(flora.Recipe,flora.generate),
              "Modular building":(architecture.Building,lambda r:architecture.generate(r)[0])}
@@ -14,6 +15,25 @@ def mount(parent):
     mode=tk.StringVar(value="vertex");selected=tk.StringVar(value="")
     gizmo_mode=tk.StringVar(value="select");show_collision=tk.BooleanVar(value=True)
     state.update(handles=[],drag=None)
+    from . import asset_prompt
+    from .core import PROFILES
+    target_game=target_game if target_game is not None else tk.StringVar(value="newvegas")
+    brief=ttk.LabelFrame(parent,text="Describe your asset",padding=6);brief.pack(fill="x",pady=(0,6))
+    prompt=tk.Text(brief,height=3,width=55,wrap="word");prompt.pack(fill="x")
+    prompt.insert("1.0","Ornate steel sword with a wrapped grip")
+    promptbar=ttk.Frame(brief);promptbar.pack(fill="x",pady=(4,0))
+    detail=tk.StringVar(value="High")
+    ttk.Label(promptbar,text="Detail").pack(side="left")
+    ttk.Combobox(promptbar,textvariable=detail,values=asset_prompt.DETAILS,state="readonly",width=9).pack(side="left",padx=(4,8))
+    ttk.Label(promptbar,text="Target").pack(side="left")
+    ttk.Combobox(promptbar,textvariable=target_game,values=list(PROFILES),state="readonly",width=15).pack(side="left",padx=(4,8))
+    model=tk.StringVar()
+    # Blank means built-in deterministic interpretation. A local model is optional.
+    actionbar=ttk.Frame(brief);actionbar.pack(fill="x",pady=4)
+    ttk.Label(brief,text="Optional installed local model tag (leave blank for offline recipes)").pack(anchor="w")
+    ttk.Entry(brief,textvariable=model).pack(fill="x")
+    plan_summary=tk.StringVar(value="Supports swords, daggers, shields, rocks, vegetation, buildings, crates and barrels.")
+    ttk.Label(brief,textvariable=plan_summary,wraplength=650).pack(fill="x")
     controls=ttk.Frame(parent);controls.pack(fill="x")
     source=tk.StringVar(value="Rock")
     ttk.Label(controls,text="Model source").pack(side="left")
@@ -31,7 +51,7 @@ def mount(parent):
                 ttk.Combobox(params,textvariable=v,values=["tree","shrub","grass"],state="readonly",width=14).grid(row=i//4*2+1,column=i%4)
             else:ttk.Entry(params,textvariable=v,width=14).grid(row=i//4*2+1,column=i%4)
     selector.bind("<<ComboboxSelected>>",parameters);parameters()
-    canvas=tk.Canvas(parent,background="#202631",height=320)
+    canvas=tk.Canvas(parent,background="#202631",height=250,width=480)
     canvas.pack(fill="both",expand=True)
     status=tk.StringVar(value="Generate a model or import a triangulated OBJ.")
     ttk.Label(parent,textvariable=status,wraplength=850).pack(fill="x")
@@ -46,8 +66,8 @@ def mount(parent):
         camera=Camera(yaw=state["yaw"],pitch=state["pitch"],center=center,zoom=min(w,h)*.65/span*state["zoom"])
         state["camera"]=(camera,w,h)
         canvas.delete("all");state["handles"]=[]
-        for _,_,coords,color in frame(Scene({"mesh":m},[Instance("preview","mesh")]),camera,w,h,budget=6000):
-            canvas.create_polygon(*coords,fill=color,outline="#25323d")
+        for _,_,coords,color in frame(Scene({"mesh":m},[Instance("preview","mesh")]),camera,w,h,budget=24000):
+            canvas.create_polygon(*coords,fill=color,outline="")
         if selected.get().strip():
             try:
                 ids=s.selection_vertices(mode.get(),indices())
@@ -81,6 +101,44 @@ def mount(parent):
         candidate=mesh if isinstance(mesh,Session) else Session(mesh)
         if state["session"] is not None and not messagebox.askyesno("Replace asset","Discard the current editing session?"):return
         state["session"]=candidate;selected.set("");draw()
+        if candidate.prompt_plan:
+            p=candidate.prompt_plan
+            prompt.delete("1.0","end");prompt.insert("1.0",p["description"])
+            detail.set(p["detail"]);target_game.set(p["game"])
+            rig=asset_prompt.rig_manifest(candidate)
+            plan_summary.set(f'{p["kind"].title()} | {p["style"]} | {p["material"]} | {rig["engine_family"]} | {rig["attachment_role"]} | native attachment unverified')
+        else:plan_summary.set("Imported or manual geometry; no generated attachment plan.")
+        return True
+    def generate_description():
+        import queue,threading
+        if state.get("prompt_job"):raise ValueError("A description is already being processed")
+        description=prompt.get("1.0","end-1c");game=target_game.get();quality=detail.get();tag=model.get().strip()
+        result=queue.Queue();state["prompt_job"]=True
+        generate_prompt_button.configure(state="disabled")
+        plan_summary.set("Interpreting description and generating mesh…")
+        def worker():
+            try:
+                p=asset_prompt.interpret_local(description,game,quality,tag) if tag else asset_prompt.interpret(description,game,quality)
+                result.put((asset_prompt.generate(p),None))
+            except Exception as exc:result.put((None,str(exc)))
+        def poll():
+            try:candidate,error=result.get_nowait()
+            except queue.Empty:
+                parent.after(80,poll);return
+            state["prompt_job"]=False;generate_prompt_button.configure(state="normal")
+            if error:
+                plan_summary.set("Generation not completed: "+error)
+                return
+            if not replace(candidate):plan_summary.set("Kept the previous asset.")
+        threading.Thread(target=worker,daemon=True).start()
+        parent.after(80,poll)
+    def save_rig():
+        import json
+        report=asset_prompt.rig_manifest(session())
+        path=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("Attachment plan","*.json")])
+        if path:
+            with open(path,"x",encoding="utf-8") as stream:json.dump(report,stream,indent=2)
+            status.set("Saved attachment plan (not a validated native skeleton binding)")
     def generate():
         cls,fn=sources[source.get()]
         values={k:type(v)(fields[k].get()) for k,v in vars(cls()).items()}
@@ -99,7 +157,7 @@ def mount(parent):
     def pick(event):
         if state["session"] is None or state["camera"] is None:return
         s=session();m=s.mesh;cam,w,h=state["camera"]
-        if len(m.faces)>6000 or len(m.vertices)>12000:
+        if len(m.faces)>24000 or len(m.vertices)>30000:
             status.set("Click selection is limited to small meshes; enter zero-based indices.");return
         pts=[project(p,cam,w,h) for p in m.vertices];x,y=event.x,event.y
         def dist(p):return (p[0]-x)**2+(p[1]-y)**2
@@ -161,18 +219,18 @@ def mount(parent):
         if pad is not None:s.add_collision_box(mode.get(),indices(),name,mat,pad);draw()
     def edit_collision():
         import json
-        s=session();win=tk.Toplevel(parent);win.title("Compound collision recipe — review box bounds")
-        txt=tk.Text(win,width=70,height=20);txt.pack(fill="both",expand=True)
+        s=session();win,win_body=scroll_dialog(parent);win.title("Compound collision recipe — review box bounds")
+        txt=tk.Text(win_body,width=70,height=20);txt.pack(fill="both",expand=True)
         txt.insert("1.0",json.dumps(s.collision or {"kind":"compound_aabb","list_material":"stone","boxes":[]},indent=2))
         def apply():
             if s is not state["session"]:raise ValueError("Asset session changed")
             s.set_collision(json.loads(txt.get("1.0","end")));win.destroy();draw()
-        ttk.Button(win,text="Validate and approve",command=guard(apply)).pack()
+        ttk.Button(win_body,text="Validate and approve",command=guard(apply)).pack()
         def clear():
             if s is not state["session"]:raise ValueError("Asset session changed")
             if messagebox.askyesno("Collision","Remove all compound collision boxes?"):
                 s.set_collision(None);win.destroy();draw()
-        ttk.Button(win,text="Clear collision",command=guard(clear)).pack()
+        ttk.Button(win_body,text="Clear collision",command=guard(clear)).pack()
 
     def orbit_start(e):state["orbit"]=(e.x,e.y)
     def orbit(e):
@@ -208,8 +266,8 @@ def mount(parent):
     def uv_view():
         s=session();m=s.mesh;ids=set(indices());s.selection_vertices(mode.get(),ids)
         verts=s.selection_vertices(mode.get(),ids)
-        win=tk.Toplevel(parent);win.title("UV layout (read-only preview)")
-        cv=tk.Canvas(win,width=440,height=440,background="#202631");cv.pack()
+        win,win_body=scroll_dialog(parent);win.title("UV layout (read-only preview)")
+        cv=tk.Canvas(win_body,width=440,height=440,background="#202631");cv.pack()
         cv.create_rectangle(20,20,420,420,outline="#8293a1")
         def uv(i):
             u,v=m.uv[i];return 20+400*u,420-400*v
@@ -274,11 +332,17 @@ def mount(parent):
         if path:s.export_obj(path);status.set("Exported intermediate geometry: "+path)
     def export_nif():
         s=session()
-        game=simpledialog.askstring("Native export","Target: morrowind, openmw, fallout3, newvegas, skyrim, skyrimse, skyrimvr, fallout4, fallout4vr")
+        suggested=s.prompt_plan["game"] if s.prompt_plan else asset_prompt.ALIASES.get(target_game.get(),target_game.get())
+        game=simpledialog.askstring("Native export","Target: morrowind, openmw, fallout3, newvegas, skyrim, skyrimse, skyrimvr, fallout4, fallout4vr",initialvalue=suggested)
         if game is None:return
         game=game.strip().lower()
         from .modern_nif import GAMES
         if game not in GAMES|{"morrowind","openmw"}:raise ValueError("Unsupported native target")
+        if s.prompt_plan:
+            rig=asset_prompt.rig_manifest(s)
+            if game!=rig["game"]:raise ValueError("Generate a plan for this target game before exporting")
+            if rig["rig_type"]=="rigid_equipment" and not messagebox.askyesno("Equipment export","Export geometry only? The native attachment, equip record, scale and orientation still require game-specific validation."):
+                return
         scale=simpledialog.askfloat("Native export","Mesh-to-game unit scale",minvalue=.000001,maxvalue=100000,initialvalue=1)
         if scale is None:return
         helper=None
@@ -293,29 +357,35 @@ def mount(parent):
             try:fn()
             except (ValueError,OSError,OverflowError,RuntimeError,ImportError,KeyError) as e:messagebox.showerror("Asset Forge",str(e))
         return run
+    generate_prompt_button=ttk.Button(actionbar,text="Generate from description",command=guard(generate_description))
+    generate_prompt_button.pack(side="left",padx=4)
+    ttk.Button(actionbar,text="Save attachment plan",command=guard(save_rig)).pack(side="left")
     editbar=ttk.Frame(parent);editbar.pack(fill="x")
-    ttk.Label(editbar,text="Selection (zero-based)").pack(side="left")
+    ttk.Label(editbar,text="Selection").pack(side="left")
     pickmode=ttk.Combobox(editbar,textvariable=mode,values=["vertex","edge","face"],state="readonly",width=8);pickmode.pack(side="left")
     pickmode.bind("<<ComboboxSelected>>",lambda e:(selected.set(""),draw()))
-    entry=ttk.Entry(editbar,textvariable=selected,width=20);entry.pack(side="left");entry.bind("<Return>",draw)
-    for label,fn in (("Move",move_selected),("Split edge",split_selected),("Delete faces",delete_selected),("Assign faces",assign_selected)):
-        ttk.Button(editbar,text=label,command=guard(fn)).pack(side="left")
-    gbar=ttk.Frame(parent);gbar.pack(fill="x")
-    ttk.Label(gbar,text="Gizmo").pack(side="left")
-    g=ttk.Combobox(gbar,textvariable=gizmo_mode,values=["select","move","rotate","scale"],state="readonly",width=8);g.pack(side="left")
+    entry=ttk.Entry(editbar,textvariable=selected,width=18);entry.pack(side="left");entry.bind("<Return>",draw)
+    ttk.Label(editbar,text="Gizmo").pack(side="left",padx=(6,2))
+    g=ttk.Combobox(editbar,textvariable=gizmo_mode,values=["select","move","rotate","scale"],state="readonly",width=8);g.pack(side="left")
     g.bind("<<ComboboxSelected>>",draw)
-    ttk.Checkbutton(gbar,text="Collision overlay",variable=show_collision,command=draw).pack(side="left")
-    ttk.Button(gbar,text="Box from selection",command=guard(add_box)).pack(side="left")
-    ttk.Button(gbar,text="Edit/review boxes",command=guard(edit_collision)).pack(side="left")
-    more=ttk.Frame(parent);more.pack(fill="x")
-    for label,fn in (("Extrude",extrude),("Weld",weld),("Planar UV",uv_project),("UV transform",uv_transform),("UV view",uv_view),("Redo",redo)):
-        ttk.Button(more,text=label,command=guard(fn)).pack(side="left")
-    ttk.Label(more,text="Shift-click multi-select; right-drag orbit; wheel zoom").pack(side="left")
-    for actions in ((("Generate preview",generate),("Import OBJ",import_obj),("Import NIF",import_nif),("Transform",transform),("Material binding",material)),
-                    (("Open asset",open_project),("Save new asset",save_project),("Simplify LOD",simplify),("Undo",undo),("Export OBJ",export_obj),("Export NIF",export_nif))):
-        bar=ttk.Frame(parent);bar.pack(fill="x")
-        for label,fn in actions:ttk.Button(bar,text=label,command=guard(fn)).pack(side="left")
+    ttk.Checkbutton(editbar,text="Collision overlay",variable=show_collision,command=draw).pack(side="left")
+    toolbar=ttk.Frame(parent);toolbar.pack(fill="x",pady=4)
+    def action_menu(label,actions):
+        button=ttk.Menubutton(toolbar,text=label)
+        menu=tk.Menu(button,tearoff=False);button.configure(menu=menu)
+        for text,fn in actions:menu.add_command(label=text,command=guard(fn))
+        button.pack(side="left",padx=(0,4))
+    action_menu("File",(("Open asset",open_project),("Save new asset",save_project),("Import OBJ",import_obj),("Import NIF",import_nif),("Export OBJ",export_obj),("Export NIF",export_nif)))
+    action_menu("Model",(("Generate manual recipe",generate),("Move",move_selected),("Split edge",split_selected),("Delete faces",delete_selected),("Extrude",extrude),("Weld",weld),("Transform",transform),("Simplify LOD",simplify)))
+    action_menu("Materials & UV",(("Material binding",material),("Assign faces",assign_selected),("Planar UV",uv_project),("UV transform",uv_transform),("UV view",uv_view)))
+    action_menu("Collision",(("Box from selection",add_box),("Edit/review boxes",edit_collision)))
     from .font_picker import text_asset_dialog
-    ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
+    action_menu("Other",(("Font Forge text asset",lambda:text_asset_dialog(parent)),))
+    ttk.Button(toolbar,text="Undo",command=guard(undo)).pack(side="left")
+    ttk.Button(toolbar,text="Redo",command=guard(redo)).pack(side="left")
+    ttk.Label(parent,text="Shift-click multi-select; right-drag orbit; wheel zoom").pack(anchor="w")
+    # Manual recipe controls remain available, separate from the prompt workflow.
+    ttk.Button(controls,text="Generate manual",command=guard(generate)).pack(side="left",padx=4)
     from .drop_import import editor_drop
     editor_drop(parent,[([".obj"],import_obj,False),([".nif"],import_nif,False),([".casset"],open_project,False)])
+    return {"generate_description":generate_description,"session":lambda:state["session"],"busy":lambda:state.get("prompt_job",False)}

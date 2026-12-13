@@ -1,5 +1,6 @@
 """Desktop record project authoring and side-by-side revision inspection."""
 import json,tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox,simpledialog
 from pathlib import Path
 from .record_project import export,remove,KINDS
@@ -81,11 +82,11 @@ def mount(parent):
         try:
             if Path(a).name.casefold()!=Path(b).name.casefold():raise ValueError("revision comparison requires same plugin name")
             report=compare(a,b)
-            w=tk.Toplevel(parent);w.title("Record comparison");w.geometry("950x580")
-            rows=report["changed"];lst=tk.Listbox(w,height=8);lst.pack(fill="x")
+            w,w_body=scroll_dialog(parent);w.title("Record comparison");w.geometry("950x580")
+            rows=report["changed"];lst=tk.Listbox(w_body,height=8);lst.pack(fill="x")
             for r in rows:lst.insert("end",f'{r["origin"]} {r["local_id"]:06X} {r["signature_after"]}')
-            ttk.Label(w,text=f'Added: {len(report["added"])} | Removed: {len(report["removed"])} | Changed: {len(rows)}').pack(fill="x")
-            pane=ttk.Panedwindow(w,orient="horizontal");pane.pack(fill="both",expand=True)
+            ttk.Label(w_body,text=f'Added: {len(report["added"])} | Removed: {len(report["removed"])} | Changed: {len(rows)}').pack(fill="x")
+            pane=ttk.Panedwindow(w_body,orient="horizontal");pane.pack(fill="both",expand=True)
             left=tk.Text(pane,wrap="none");right=tk.Text(pane,wrap="none");pane.add(left,weight=1);pane.add(right,weight=1)
             def selected(e=None):
                 if not lst.curselection():return

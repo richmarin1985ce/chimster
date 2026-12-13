@@ -1,5 +1,6 @@
 """Visual portable navmesh authoring and route review."""
 import json,tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
 from .navmesh import generate,quality,route,remove_triangles
@@ -102,18 +103,18 @@ def mount(parent):
         if past:mesh=past.pop();selected.clear();corridor.clear();closed.clear();draw()
     def review():
         if mesh is None:raise ValueError("generate first")
-        win=tk.Toplevel(parent);win.title("Navmesh quality")
-        out=tk.Text(win,width=75,height=25);out.pack(fill="both",expand=True);out.insert("1.0",json.dumps(quality(mesh),indent=2));out.configure(state="disabled")
+        win,win_body=scroll_dialog(parent);win.title("Navmesh quality")
+        out=tk.Text(win_body,width=75,height=25);out.pack(fill="both",expand=True);out.insert("1.0",json.dumps(quality(mesh),indent=2));out.configure(state="disabled")
     def links():
         if mesh is None:raise ValueError("generate first")
-        win=tk.Toplevel(parent);win.title("Portal transition state")
+        win,win_body=scroll_dialog(parent);win.title("Portal transition state")
         for link in mesh.get("links",[]):
-            name=link["id"];v=tk.BooleanVar(win,value=name not in closed)
+            name=link["id"];v=tk.BooleanVar(win_body,value=name not in closed)
             def toggle(name=name,v=v):
                 if v.get():closed.discard(name)
                 else:closed.add(name)
                 corridor.clear();draw()
-            ttk.Checkbutton(win,text=name,variable=v,command=toggle).pack(anchor="w")
+            ttk.Checkbutton(win_body,text=name,variable=v,command=toggle).pack(anchor="w")
     def load(dropped=None):
         p=dropped if dropped is not None else filedialog.askopenfilename(filetypes=[("Navigation source JSON","*.json")])
         if p:

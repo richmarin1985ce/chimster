@@ -1,12 +1,22 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 13 — prompt Asset Forge and smaller-screen access
+
+- [x] Multiline asset description, target game, four detail levels, optional explicitly configured loopback model; built-in deterministic generator needs no extra downloads.
+- [x] Ten supported asset archetypes, including profiled swords, daggers, shields, rocks, foliage, buildings, crates and barrels; weapon grip, bevel, fuller, pommel and wrap topology.
+- [x] Target-specific native NIF adapter and logical rigid attachment/record-role proposal saved in editable schema-3 asset projects; prior project schemas remain supported. Geometry edits invalidate the original attachment geometry digest.
+- [x] Shared scrolling content on all registered desktop editors and app-authored dialogs; compact Asset Forge action menus.
+- [ ] Confirm newer frozen Windows desktop/installer smoke, narrow-screen access and physical laptop usability.
+- [ ] Resolve equipment attachments/scale against reference game skeletons; native equip records, skinned armor/characters, material texture generation, and retail-engine verification. No claim of completed native rigging.
+
 ## December 13 — desktop layout and startup isolation
 
 - [x] Menu-based workbench retains all 32 editors, with Project and 3D viewport pinned and at most one additional tool visible. Window title is Chimster.
 - [x] Only Project mounts at launch; remaining editors and documentation are created on first use. Hidden tools retain their in-session edits and cross-editor navigation.
 - [x] Searchable tool picker, Ctrl+K shortcut, and View > Hide active tool. Hidden viewport no longer renders animated water in the background.
 - [x] Regression tests cover menu completeness, lazy initialization, draft preservation, handoffs and isolated mount failures.
-- [ ] New frozen Windows desktop smoke and updated installer verification; physical user-zero layout and game integration test.
+- [x] PR #86 passed all eight checks, including frozen Windows desktop smoke and installer verification.
+- [ ] Physical user-zero layout and game integration test.
 
 ## December 13 — user-zero Windows installation access
 

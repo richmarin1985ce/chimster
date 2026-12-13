@@ -1,5 +1,6 @@
 """Top-down interior workbench; project JSON remains the source of native export."""
 import json, tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox,simpledialog
 from pathlib import Path
 from .interior_edit import History,cell,make_portal
@@ -97,20 +98,20 @@ def mount(parent):
         if p:
             with Path(p).open("x",encoding="utf-8") as f:json.dump(h.current,f,indent=2)
     def settings():
-        win=tk.Toplevel(parent);win.title("Portable cell systems");cid=active.get();c=current()
-        editor=tk.Text(win,width=78,height=22);editor.pack(fill="both",expand=True)
+        win,win_body=scroll_dialog(parent);win.title("Portable cell systems");cid=active.get();c=current()
+        editor=tk.Text(win_body,width=78,height=22);editor.pack(fill="both",expand=True)
         editor.insert("1.0",json.dumps({k:c[k] for k in ("activation_chains","environment","visibility") if k in c},indent=2))
         def apply_settings():
             h.settings(cid,json.loads(editor.get("1.0","end-1c")));draw();win.destroy()
-        ttk.Button(win,text="Apply",command=lambda:guard(apply_settings)).pack()
+        ttk.Button(win_body,text="Apply",command=lambda:guard(apply_settings)).pack()
     def diagnose():
         from .interior_diagnostics import audit
         report=audit(h.current)
         from .interior_occlusion import audit as visibility_audit
         c=current()
         if "visibility" in c:report["visibility"]=visibility_audit(c["layout"],c["visibility"])
-        win=tk.Toplevel(parent);win.title("Connectivity diagnostics")
-        out=tk.Text(win,width=85,height=28,wrap="word");out.pack(fill="both",expand=True);out.insert("1.0",json.dumps(report,indent=2));out.configure(state="disabled")
+        win,win_body=scroll_dialog(parent);win.title("Connectivity diagnostics")
+        out=tk.Text(win_body,width=85,height=28,wrap="word");out.pack(fill="both",expand=True);out.insert("1.0",json.dumps(report,indent=2));out.configure(state="disabled")
     def export():
         from .fnv_interior import export as native
         path=filedialog.asksaveasfilename(defaultextension=".esp")
