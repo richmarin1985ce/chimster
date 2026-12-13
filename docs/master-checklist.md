@@ -1,5 +1,13 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 13 — desktop layout and startup isolation
+
+- [x] Menu-based workbench retains all 32 editors, with Project and 3D viewport pinned and at most one additional tool visible. Window title is Chimster.
+- [x] Only Project mounts at launch; remaining editors and documentation are created on first use. Hidden tools retain their in-session edits and cross-editor navigation.
+- [x] Searchable tool picker, Ctrl+K shortcut, and View > Hide active tool. Hidden viewport no longer renders animated water in the background.
+- [x] Regression tests cover menu completeness, lazy initialization, draft preservation, handoffs and isolated mount failures.
+- [ ] New frozen Windows desktop smoke and updated installer verification; physical user-zero layout and game integration test.
+
 ## December 13 — user-zero Windows installation access
 
 - [x] Root README links to the successful main-branch Windows x64 installer artifact (run 49014096941); extraction and expiry are documented. The binary is an unsigned developer preview.

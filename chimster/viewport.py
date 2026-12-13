@@ -270,8 +270,11 @@ def mount(parent):
         if p:
             try:materials=load_materials(p);draw()
             except (OSError,ValueError,TypeError,ImportError) as e:messagebox.showerror("Materials",str(e))
+    water_timer=None
     def release(e):
-        nonlocal renderer,panda
+        nonlocal renderer,panda,water_timer
+        if e.widget is parent and water_timer is not None:
+            parent.after_cancel(water_timer);water_timer=None
         if e.widget is parent and panda is not None:
             try:panda.close()
             finally:panda=None
@@ -407,10 +410,11 @@ def mount(parent):
         ttk.Button(buttons,text="Reset to preset",command=reset_fx).pack(side="left")
     ttk.Button(fxbar,text="Advanced lighting",command=advanced_lighting).pack(side="left")
     def tick_water():
+        nonlocal water_timer
         if parent.winfo_exists():
-            if water_enabled.get() and backend.get().startswith("Panda3D"):draw()
-            parent.after(150,tick_water)
-    parent.after(150,tick_water)
+            if parent.winfo_viewable() and water_enabled.get() and backend.get().startswith("Panda3D"):draw()
+            water_timer=parent.after(150,tick_water)
+    water_timer=parent.after(150,tick_water)
     for label,cmd in [("Open scene",open_scene),("Save scene",save_scene),("Import mesh",import_mesh),("Fit",fit),("Add tree",add),("Delete",delete),("Undo",lambda:(scene.undo(),sync())),("Redo",lambda:(scene.redo(),sync()))]:
         ttk.Button(toolbar,text=label,command=cmd).pack(side="left")
     ttk.Button(side,text="Apply transform",command=apply).pack(fill="x")

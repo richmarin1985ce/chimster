@@ -35,6 +35,7 @@ class Calipy:
     def __init__(self, root, tabs, menu):
         self.root, self.tabs = root, tabs
         self.help_engine = self.open_wiki = None
+        self.wiki_loader = None
         self.guides = ()
         self.guide_index = self.card_index = 0
         self.guide_active = False
@@ -105,6 +106,11 @@ class Calipy:
         question = self.question.get().strip() or self.current_tab()
         self.guide_active = True
         self.guides = ()
+        if self.help_engine is None and self.wiki_loader is not None:
+            try:
+                self.wiki_loader()
+            except (OSError, ValueError, ImportError):
+                pass
         if self.help_engine is None:
             self.say("My manual is missing. Try Help > Local wiki.", persistent=True)
             return
