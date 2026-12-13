@@ -3,23 +3,24 @@ import json
 import queue
 import threading
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox,simpledialog
 from pathlib import Path
 from . import phoneme_import as pi,morph_calibration as mc,audio
 
 def launch(parent):
-    win=tk.Toplevel(parent);win.title("Chimster — Phonemes and morph calibration");win.geometry("880x650")
+    win,win_body=scroll_dialog(parent);win.title("Chimster — Phonemes and morph calibration");win.geometry("880x650")
     state={"rows":[],"duration":None,"wav":None};busy=[False];q=queue.Queue();buttons=[]
     status=tk.StringVar(value="Select audio to define the timeline duration.")
-    bar=ttk.Frame(win);bar.pack(fill="x")
-    tree=ttk.Treeview(win,columns=("phoneme","start","end","confidence"),show="headings")
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
+    tree=ttk.Treeview(win_body,columns=("phoneme","start","end","confidence"),show="headings")
     for c in ("phoneme","start","end","confidence"):tree.heading(c,text=c.title())
     tree.pack(fill="both",expand=True,padx=8,pady=8)
-    edit=ttk.Frame(win);edit.pack(fill="x")
+    edit=ttk.Frame(win_body);edit.pack(fill="x")
     fields=[tk.StringVar() for _ in range(3)]
     for name,var in zip(("Phoneme","Start","End"),fields):
         ttk.Label(edit,text=name).pack(side="left");ttk.Entry(edit,textvariable=var,width=14).pack(side="left")
-    ttk.Label(win,textvariable=status,wraplength=850).pack(anchor="w")
+    ttk.Label(win_body,textvariable=status,wraplength=850).pack(anchor="w")
     def guard(fn):
         def run(*_):
             try:fn()
@@ -124,9 +125,9 @@ def launch(parent):
         if state["duration"] is not None:refresh()
         status.set("Imported "+", ".join(p.name for p in paths))
     if di.bind_files(tree,dropped,lambda msg:messagebox.showerror("Drop import",msg,parent=win)):
-        ttk.Label(win,text="Drop WAV, phoneme timeline and/or profile onto the table.").pack(anchor="w")
+        ttk.Label(win_body,text="Drop WAV, phoneme timeline and/or profile onto the table.").pack(anchor="w")
     else:
-        ttk.Label(win,text="File drop unavailable; use Browse or install the dragdrop extra.").pack(anchor="w")
+        ttk.Label(win_body,text="File drop unavailable; use Browse or install the dragdrop extra.").pack(anchor="w")
     def character_preview():
         duration=require()
         cal=choose_profile()
@@ -146,7 +147,7 @@ def launch(parent):
         from .phoneme_synthesis import build
         rows=list(state["rows"]);source=state["wav"]
         start("native",lambda:build(source,rows,cal,out,experimental=True))
-    tools=ttk.Frame(win);tools.pack(fill="x")
+    tools=ttk.Frame(win_body);tools.pack(fill="x")
     for label,fn in (("Load profile",lambda:choose_profile(True)),("Edit morph profile",profile_editor),("Export native Skyrim LIP",native_export),("Character preview",character_preview)):
         b=ttk.Button(tools,text=label,command=guard(fn));b.pack(side="left");buttons.append(b)
     for label,fn in (("Open WAV",wav),("Import phonemes",imported),("Save timeline",save),("MFA align",align),("Generate probes",probes),("Mapped preview",preview)):

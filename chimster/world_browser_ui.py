@@ -1,5 +1,6 @@
 """Desktop Cell View: worldspaces, cells, placements and a bounded grid."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 from pprint import pformat
@@ -331,9 +332,9 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                 from .world_weather import defaults
                 name=simpledialog.askstring("New weather","Editor ID",parent=parent)
                 if not name:return
-                win=tk.Toplevel(parent);win.title("New weather");win.transient(parent)
-                ttk.Label(win,text="Edit the native weather specification. Colors are RGBA, six times per color type; DATA contains wind, cloud speeds, transition, sun, precipitation, lightning and classification bytes.",wraplength=650).pack(anchor="w")
-                editor=tk.Text(win,width=80,height=22);editor.pack(fill="both",expand=True)
+                win,win_body=scroll_dialog(parent);win.title("New weather");win.transient(parent)
+                ttk.Label(win_body,text="Edit the native weather specification. Colors are RGBA, six times per color type; DATA contains wind, cloud speeds, transition, sun, precipitation, lightning and classification bytes.",wraplength=650).pack(anchor="w")
+                editor=tk.Text(win_body,width=80,height=22);editor.pack(fill="both",expand=True)
                 editor.insert("1.0",json.dumps(defaults(),indent=2))
                 def save_weather():
                     try:
@@ -343,7 +344,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                         status.set("Weather staged; assign through a climate or region.")
                         win.destroy()
                     except (ValueError,TypeError,KeyError,OverflowError) as exc:messagebox.showerror("Weather",str(exc),parent=win)
-                ttk.Button(win,text="Stage weather",command=save_weather).pack(pady=6)
+                ttk.Button(win_body,text="Stage weather",command=save_weather).pack(pady=6)
                 return
             elif action=="region":
                 world=state["world"]
@@ -353,9 +354,9 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                 if not name:return
                 x,y=state["center"];x*=4096;y*=4096
                 spec={"areas":[{"points":[[x,y],[x+4096,y],[x+4096,y+4096],[x,y+4096]],"falloff":0}],"weather":[],"music":None,"priority":0,"map_name":name}
-                win=tk.Toplevel(parent);win.title("New region");win.transient(parent)
-                ttk.Label(win,text="Polygon vertices in game units; weather entries: [[plugin, local ID], chance, global or null].").pack(anchor="w")
-                editor=tk.Text(win,width=72,height=18);editor.pack(fill="both",expand=True)
+                win,win_body=scroll_dialog(parent);win.title("New region");win.transient(parent)
+                ttk.Label(win_body,text="Polygon vertices in game units; weather entries: [[plugin, local ID], chance, global or null].").pack(anchor="w")
+                editor=tk.Text(win_body,width=72,height=18);editor.pack(fill="both",expand=True)
                 editor.insert("1.0",json.dumps(spec,indent=2))
                 def save_region():
                     try:
@@ -366,18 +367,18 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                         status.set("Region staged; export ESP to publish.")
                         win.destroy()
                     except (ValueError,TypeError,KeyError,OverflowError) as exc:messagebox.showerror("Region",str(exc),parent=win)
-                ttk.Button(win,text="Stage region",command=save_region).pack(pady=6)
+                ttk.Button(win_body,text="Stage region",command=save_region).pack(pady=6)
                 return
             elif action=="cell_environment":
                 import json
                 row=index.active.get(key,{})
                 if row.get("signature")!="CELL" or row.get("persistent_cell"):raise ValueError("Select a normal cell")
                 if row.get("cell_environment_error"):raise ValueError(row["cell_environment_error"])
-                win=tk.Toplevel(parent);win.title("Cell environment");win.transient(parent)
-                ttk.Label(win,text="Edit only the fields to change. Use null to remove optional overrides. Links: [plugin, local FormID]. Water height: [game units].",wraplength=650).pack(anchor="w")
-                ttk.Label(win,text="Lighting: 12 RGBA bytes, fog near/far, two rotation integers, fade, fog clip and fog power.",wraplength=650).pack(anchor="w")
-                ttk.Label(win,text="Fields: has_water, water_height, lighting, image_space, encounter_zone, climate, water, acoustic_space, music.",wraplength=650).pack(anchor="w")
-                editor=tk.Text(win,width=80,height=18);editor.pack(fill="both",expand=True)
+                win,win_body=scroll_dialog(parent);win.title("Cell environment");win.transient(parent)
+                ttk.Label(win_body,text="Edit only the fields to change. Use null to remove optional overrides. Links: [plugin, local FormID]. Water height: [game units].",wraplength=650).pack(anchor="w")
+                ttk.Label(win_body,text="Lighting: 12 RGBA bytes, fog near/far, two rotation integers, fade, fog clip and fog power.",wraplength=650).pack(anchor="w")
+                ttk.Label(win_body,text="Fields: has_water, water_height, lighting, image_space, encounter_zone, climate, water, acoustic_space, music.",wraplength=650).pack(anchor="w")
+                editor=tk.Text(win_body,width=80,height=18);editor.pack(fill="both",expand=True)
                 editor.insert("1.0",json.dumps(row.get("cell_environment",{"has_water":False}),indent=2))
                 def save_cell_environment():
                     try:
@@ -387,7 +388,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                         status.set("Cell environment staged; export ESP to publish.")
                         win.destroy()
                     except (ValueError,TypeError,KeyError,OverflowError) as exc:messagebox.showerror("Cell environment",str(exc),parent=win)
-                ttk.Button(win,text="Stage environment",command=save_cell_environment).pack(pady=6)
+                ttk.Button(win_body,text="Stage environment",command=save_cell_environment).pack(pady=6)
                 return
             elif action=="cell_regions":
                 row=index.active.get(key,{})
@@ -399,9 +400,9 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                 current=set(row.get("regions",()))
                 available={(r["key"].origin,r["key"].local) for r in candidates}
                 if current-available:raise ValueError("Current membership includes unresolved regions; refusing destructive replacement")
-                win=tk.Toplevel(parent);win.title("Cell region membership");win.transient(parent)
-                ttk.Label(win,text="Select explicit region records for this cell; no selection clears membership.").pack(anchor="w")
-                listing=tk.Listbox(win,selectmode="extended",exportselection=False,width=70,height=14)
+                win,win_body=scroll_dialog(parent);win.title("Cell region membership");win.transient(parent)
+                ttk.Label(win_body,text="Select explicit region records for this cell; no selection clears membership.").pack(anchor="w")
+                listing=tk.Listbox(win_body,selectmode="extended",exportselection=False,width=70,height=14)
                 listing.pack(fill="both",expand=True)
                 for i,r in enumerate(candidates):
                     k=r["key"]
@@ -416,16 +417,16 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                         status.set("Cell region membership staged; export ESP to publish.")
                         win.destroy()
                     except (ValueError,TypeError,KeyError) as exc:messagebox.showerror("Cell regions",str(exc),parent=win)
-                ttk.Button(win,text="Stage membership",command=save_membership).pack(pady=6)
+                ttk.Button(win_body,text="Stage membership",command=save_membership).pack(pady=6)
                 return
             elif action=="climate":
                 name=simpledialog.askstring("New climate","Editor ID",parent=parent)
                 if not name:return
                 weather=[r for r in index.active.values() if r["signature"]=="WTHR"]
                 if not weather:raise ValueError("Load a plugin with weather records first")
-                win=tk.Toplevel(parent);win.title("New climate");win.transient(parent)
-                ttk.Label(win,text="Select weather records and assign chances totaling 100.").pack(anchor="w")
-                tablebox=ttk.Frame(win);tablebox.pack(fill="both",expand=True)
+                win,win_body=scroll_dialog(parent);win.title("New climate");win.transient(parent)
+                ttk.Label(win_body,text="Select weather records and assign chances totaling 100.").pack(anchor="w")
+                tablebox=ttk.Frame(win_body);tablebox.pack(fill="both",expand=True)
                 listing=tk.Listbox(tablebox,selectmode="extended",exportselection=False,height=12,width=55)
                 listing.pack(side="left",fill="both",expand=True)
                 scroll=ttk.Scrollbar(tablebox,command=listing.yview);scroll.pack(side="right",fill="y")
@@ -434,13 +435,13 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                 for row in weather:listing.insert("end",index.name(row)+" ["+label(row["key"])+"]")
                 sun=tk.StringVar();glare=tk.StringVar()
                 for title,var in (("Sun DDS texture",sun),("Sun glare DDS texture",glare)):
-                    ttk.Label(win,text=title).pack(anchor="w");ttk.Entry(win,textvariable=var).pack(fill="x")
+                    ttk.Label(win_body,text=title).pack(anchor="w");ttk.Entry(win_body,textvariable=var).pack(fill="x")
                 timing=tk.StringVar(value="36,48,108,120,0,0")
                 chances=tk.StringVar(value="100")
-                ttk.Label(win,text="Chances in selection order").pack(anchor="w")
-                ttk.Entry(win,textvariable=chances).pack(fill="x")
-                ttk.Label(win,text="Sunrise begin/end, sunset begin/end, volatility, moon byte").pack(anchor="w")
-                ttk.Entry(win,textvariable=timing).pack(fill="x")
+                ttk.Label(win_body,text="Chances in selection order").pack(anchor="w")
+                ttk.Entry(win_body,textvariable=chances).pack(fill="x")
+                ttk.Label(win_body,text="Sunrise begin/end, sunset begin/end, volatility, moon byte").pack(anchor="w")
+                ttk.Entry(win_body,textvariable=timing).pack(fill="x")
                 def save_climate():
                     try:
                         chosen=[weather[i]["key"] for i in listing.curselection()]
@@ -452,7 +453,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                         status.set("Climate staged; assign it in World Environment.")
                         win.destroy()
                     except (ValueError,TypeError,KeyError) as exc:messagebox.showerror("Climate",str(exc),parent=win)
-                ttk.Button(win,text="Create climate",command=save_climate).pack(pady=6)
+                ttk.Button(win_body,text="Create climate",command=save_climate).pack(pady=6)
                 return
             elif action=="environment":
                 world=state["world"]
@@ -460,9 +461,9 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                 import json
                 from .world_environment import FIELDS,LINKS,TEXTURES,effective
                 row=index.worlds[world]
-                win=tk.Toplevel(parent);win.title("Worldspace environment");win.transient(parent)
-                ttk.Label(win,text="Heights in game units. Flags are a numeric bitmask. Links use plugin and local FormID.").pack(anchor="w",padx=8,pady=4)
-                body=ttk.Frame(win,padding=8);body.pack(fill="both",expand=True)
+                win,win_body=scroll_dialog(parent);win.title("Worldspace environment");win.transient(parent)
+                ttk.Label(win_body,text="Heights in game units. Flags are a numeric bitmask. Links use plugin and local FormID.").pack(anchor="w",padx=8,pady=4)
+                body=ttk.Frame(win_body,padding=8);body.pack(fill="both",expand=True)
                 labels={"inheritance":"Parent inheritance flags (0–63)","heights":"Land, water heights","lod_height":"LOD water height","map_size_bounds":"Map size X,Y; NW X,Y; SE X,Y","map_offset":"Map scale, X,Y offsets","flags":"World flags (byte)"}
                 fields={}
                 env=row.get("environment",{})
@@ -487,7 +488,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                     ttk.Label(body,text=name.replace("_"," ").title()).grid(row=i,column=0,sticky="w",pady=3)
                     ttk.Combobox(body,values=list(options),textvariable=value,state="readonly",width=35).grid(row=i,column=1,sticky="ew")
                     choices[name]=(value,options)
-                ttk.Label(win,text="Blank numeric fields unchanged. 0x02: no fast travel; 0x10: no LOD water. Land height does not reshape existing LAND.").pack(anchor="w",padx=8)
+                ttk.Label(win_body,text="Blank numeric fields unchanged. 0x02: no fast travel; 0x10: no LOD water. Land height does not reshape existing LAND.").pack(anchor="w",padx=8)
                 def save():
                     try:
                         changes={}
@@ -511,8 +512,8 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
                             status.set("World environment staged; export ESP to publish")
                         win.destroy()
                     except (ValueError,TypeError,KeyError,OSError) as exc:messagebox.showerror("Environment",str(exc),parent=win)
-                ttk.Label(win,text="Parent bits: land 1, LOD 2, map 4, water 8, climate 16, image space 32.").pack(anchor="w",padx=8)
-                controls=ttk.Frame(win);controls.pack(fill="x",pady=8)
+                ttk.Label(win_body,text="Parent bits: land 1, LOD 2, map 4, water 8, climate 16, image space 32.").pack(anchor="w",padx=8)
+                controls=ttk.Frame(win_body);controls.pack(fill="x",pady=8)
                 ttk.Button(controls,text="Stage changes",command=save).pack(side="left")
                 ttk.Button(controls,text="Effective settings",command=lambda:show(effective(index,world))).pack(side="left")
                 return
@@ -602,10 +603,10 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
         if state["index"] is None:return
         if state["index"].profile!="new-vegas":
             status.set("Static placement is New Vegas only.");return
-        win=tk.Toplevel(parent);win.title("Static Object Window");win.geometry("410x440")
+        win,win_body=scroll_dialog(parent);win.title("Static Object Window");win.geometry("410x440")
         search=tk.StringVar()
-        ttk.Label(win,text="Drag a static onto a cell, grid or open native viewport.").pack(anchor="w")
-        ttk.Entry(win,textvariable=search).pack(fill="x")
+        ttk.Label(win_body,text="Drag a static onto a cell, grid or open native viewport.").pack(anchor="w")
+        ttk.Entry(win_body,textvariable=search).pack(fill="x")
         listing=table(win,(("name","Editor ID",180),("file","Plugin",120)))
         rows={}
         drag={"key":None,"start":None}

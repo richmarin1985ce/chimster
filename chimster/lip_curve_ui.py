@@ -1,22 +1,23 @@
 """Experimental raw facial curve editing; slot names are intentionally unknown."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
 from . import lip_curves as lc
 from .audio import publish
 
 def launch(parent):
-    win=tk.Toplevel(parent);win.title("Chimster — Native facial curves (experimental)");win.geometry("820x590")
+    win,win_body=scroll_dialog(parent);win.title("Chimster — Native facial curves (experimental)");win.geometry("820x590")
     state={"data":None,"meta":None,"cells":[],"changes":{}}
-    bar=ttk.Frame(win);bar.pack(fill="x")
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
     slot=tk.StringVar();slots=ttk.Combobox(bar,textvariable=slot,state="readonly",width=9);slots.pack(side="left")
-    canvas=tk.Canvas(win,height=220,bg="#20252c");canvas.pack(fill="x",padx=8,pady=6)
-    table=ttk.Treeview(win,columns=("frame","value","type"),show="headings",height=10)
+    canvas=tk.Canvas(win_body,height=220,bg="#20252c");canvas.pack(fill="x",padx=8,pady=6)
+    table=ttk.Treeview(win_body,columns=("frame","value","type"),show="headings",height=10)
     for col in ("frame","value","type"):table.heading(col,text=col)
     table.pack(fill="both",expand=True,padx=8)
-    entry=ttk.Entry(win);entry.pack(anchor="w")
+    entry=ttk.Entry(win_body);entry.pack(anchor="w")
     status=tk.StringVar(value="Open native LIP. Raw slots are not calibrated mouth morphs.")
-    ttk.Label(win,textvariable=status).pack(anchor="w")
+    ttk.Label(win_body,textvariable=status).pack(anchor="w")
     def guard(fn):
         def run(*_):
             try:fn()

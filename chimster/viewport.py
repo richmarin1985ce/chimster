@@ -1,5 +1,6 @@
 """Tk desktop viewport with an original portable scene model."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox,simpledialog
 from dataclasses import replace
 from pathlib import Path
@@ -371,8 +372,8 @@ def mount(parent):
     def advanced_lighting():
         nonlocal custom_fx,local_fx,extra_volumes,settings
         import json
-        win=tk.Toplevel(parent);win.title("Lighting and atmospheric controls")
-        ttk.Label(win,text="ModernGL: nested shadow maps and volumetric lighting. Panda: native lights, shadows, distance fog.").pack(padx=8,pady=6)
+        win,win_body=scroll_dialog(parent);win.title("Lighting and atmospheric controls")
+        ttk.Label(win_body,text="ModernGL: nested shadow maps and volumetric lighting. Panda: native lights, shadows, distance fog.").pack(padx=8,pady=6)
         base=preset(effect_name.get())
         keys=("ambient","sun_intensity","sun_color","environment_strength","shadow_size","shadow_extent","shadow_cascades","shadow_bias","fog_density","fog_color","fog_height","fog_falloff","scatter_strength","scatter_anisotropy","volume_steps","volume_distance","water_color","water_deep_color","water_opacity","water_reflectivity","water_absorption","water_foam","underwater_density","ssr_strength","ssr_steps","ssr_distance")
         fields={k:tk.StringVar(value=json.dumps(custom_fx.get(k,getattr(base,k)))) for k in keys}
@@ -382,12 +383,12 @@ def mount(parent):
             fields["local_"+k]=tk.StringVar(value=json.dumps(local_fx.get(k,getattr(light,k) if k!="direction" else (0,0,-1))))
         from dataclasses import asdict
         fields["fog_volumes"]=tk.StringVar(value=json.dumps([asdict(v) for v in extra_volumes]))
-        body=ttk.Frame(win,padding=8);body.pack(fill="both",expand=True)
+        body=ttk.Frame(win_body,padding=8);body.pack(fill="both",expand=True)
         for i,(k,v) in enumerate(fields.items()):
             c=(i//12)*2;r=i%12
             ttk.Label(body,text=k.replace("_"," ")).grid(row=r,column=c,sticky="w",padx=4,pady=2)
             ttk.Entry(body,textvariable=v,width=26).grid(row=r,column=c+1,sticky="ew",padx=4)
-        ttk.Label(win,text='Vectors: [x,y,z]. Fog volumes: [{"center":[0,0,0],"radius":8,"density":0.08}]').pack(padx=8)
+        ttk.Label(win_body,text='Vectors: [x,y,z]. Fog volumes: [{"center":[0,0,0],"radius":8,"density":0.08}]').pack(padx=8)
         def apply_fx():
             nonlocal custom_fx,local_fx,extra_volumes,settings
             try:
@@ -405,7 +406,7 @@ def mount(parent):
         def reset_fx():
             nonlocal custom_fx,local_fx,extra_volumes
             custom_fx={};local_fx={};extra_volumes=();win.destroy();draw()
-        buttons=ttk.Frame(win);buttons.pack(fill="x",padx=8,pady=8)
+        buttons=ttk.Frame(win_body);buttons.pack(fill="x",padx=8,pady=8)
         ttk.Button(buttons,text="Apply overrides",command=apply_fx).pack(side="left")
         ttk.Button(buttons,text="Reset to preset",command=reset_fx).pack(side="left")
     ttk.Button(fxbar,text="Advanced lighting",command=advanced_lighting).pack(side="left")
@@ -478,8 +479,8 @@ def mount(parent):
             if query is None:return
             choices=catalog.choices(query)
             if not choices:raise ValueError("No matching cells")
-            win=tk.Toplevel(parent);win.title("Select Starfield cell (experimental)")
-            rows=tk.Listbox(win,width=72,height=18,exportselection=False);rows.pack(fill="both",expand=True)
+            win,win_body=scroll_dialog(parent);win.title("Select Starfield cell (experimental)")
+            rows=tk.Listbox(win_body,width=72,height=18,exportselection=False);rows.pack(fill="both",expand=True)
             for key,name in choices:rows.insert("end",label(key)+"  "+name)
             def choose():
                 ids=rows.curselection()
@@ -519,7 +520,7 @@ def mount(parent):
                         source.set("Starfield experimental | "+report["cell"]+" | "+str(report["light_records"])+" lights | "+str(report["model_references"])+" mapped models | "+str(report["proxy_references"])+" proxies")
                         win.destroy()
                 except Exception as exc:messagebox.showerror("Starfield preview",str(exc),parent=win)
-            ttk.Button(win,text="Open read-only preview",command=choose).pack()
+            ttk.Button(win_body,text="Open read-only preview",command=choose).pack()
         except Exception as exc:messagebox.showerror("Starfield preview",str(exc),parent=parent)
     ttk.Button(toolbar,text="Starfield cell preview",command=open_starfield).pack(side="left")
     def open_planets():
@@ -533,10 +534,10 @@ def mount(parent):
             if query is None:return
             choices=catalog.choices(query)
             if not choices:raise ValueError("No matching planets")
-            win=tk.Toplevel(parent);win.title("Starfield planets — experimental")
-            rows=tk.Listbox(win,width=72,height=18,exportselection=False);rows.pack(fill="both",expand=True)
+            win,win_body=scroll_dialog(parent);win.title("Starfield planets — experimental")
+            rows=tk.Listbox(win_body,width=72,height=18,exportselection=False);rows.pack(fill="both",expand=True)
             for k,p in choices:rows.insert("end",p["name"]+" | "+label(k)+" | radius "+str(p.get("radius_km","unknown"))+" km")
-            info=tk.StringVar(value="Select a body. Geography is illustrative.");ttk.Label(win,textvariable=info,wraplength=550).pack()
+            info=tk.StringVar(value="Select a body. Geography is illustrative.");ttk.Label(win_body,textvariable=info,wraplength=550).pack()
             def chosen():
                 ids=rows.curselection()
                 return choices[ids[0]] if ids else (None,None)
@@ -607,13 +608,13 @@ def mount(parent):
                 if k is None:return
                 lines=[f"{name or label(world)}: {lat:.5f}, {lon:.5f}" for world,lat,lon,name in catalog.sites(k) if world is not None]
                 messagebox.showinfo("Worldspace landing sites (xEdit coordinate order; unverified)", "\\n".join(lines[:100]) or "No decoded sites",parent=win)
-            ttk.Button(win,text="Globe preview",command=lambda:preview(False)).pack(fill="x")
+            ttk.Button(win_body,text="Globe preview",command=lambda:preview(False)).pack(fill="x")
             def orbit_view():
                 k,p=chosen()
                 if k is None:return
                 candidate,report=system_preview(catalog,k)
                 if load_cell_preview(candidate,report):source.set("Starfield | schematic system orbits")
-            ttk.Button(win,text="System orbit preview",command=orbit_view).pack(fill="x")
+            ttk.Button(win_body,text="System orbit preview",command=orbit_view).pack(fill="x")
             def export_raw():
                 try:
                     src=filedialog.askopenfilename(parent=win,filetypes=[("Heightfield JSON","*.json")])
@@ -622,7 +623,7 @@ def mount(parent):
                     dst=filedialog.asksaveasfilename(parent=win,defaultextension=".r32",filetypes=[("Raw float32 elevations","*.r32")])
                     if dst:export_heightfield(dst,field);messagebox.showinfo("Portable terrain export",f"{field.n} x {field.n} float32 samples; meters, south-to-north rows. Verify import orientation and scaling.",parent=win)
                 except (OSError,ValueError) as exc:messagebox.showerror("Terrain export",str(exc),parent=win)
-            ttk.Button(win,text="Export heightfield R32",command=export_raw).pack(fill="x")
+            ttk.Button(win_body,text="Export heightfield R32",command=export_raw).pack(fill="x")
             def edit_terrain():
                 try:
                     src=filedialog.askopenfilename(parent=win,filetypes=[("Heightfield JSON","*.json")])
@@ -640,9 +641,9 @@ def mount(parent):
                     dst=filedialog.asksaveasfilename(parent=win,defaultextension=".json",filetypes=[("Portable heightfield","*.json")])
                     if dst:save_heightfield(dst,field)
                 except (OSError,ValueError) as exc:messagebox.showerror("Portable terrain editor",str(exc),parent=win)
-            ttk.Button(win,text="Raise/lower portable heightfield",command=edit_terrain).pack(fill="x")
-            ttk.Button(win,text="Landing terrain preview",command=lambda:preview(True)).pack(fill="x")
-            ttk.Button(win,text="Inspect native landing sites",command=inspect).pack(fill="x")
+            ttk.Button(win_body,text="Raise/lower portable heightfield",command=edit_terrain).pack(fill="x")
+            ttk.Button(win_body,text="Landing terrain preview",command=lambda:preview(True)).pack(fill="x")
+            ttk.Button(win_body,text="Inspect native landing sites",command=inspect).pack(fill="x")
             def inspect_surface():
                 k,p=chosen()
                 if k is None:return
@@ -656,7 +657,7 @@ def mount(parent):
                         lines.extend(f"  {raw}: {count}" for raw,count in item["top"])
                     messagebox.showinfo("Native surface array inspection (raw IDs)", "\n".join(lines),parent=win)
                 except (ValueError,OSError,KeyError) as exc:messagebox.showerror("Surface inspection",str(exc),parent=win)
-            ttk.Button(win,text="Inspect native surface tree",command=inspect_surface).pack(fill="x")
+            ttk.Button(win_body,text="Inspect native surface tree",command=inspect_surface).pack(fill="x")
             def inspect_climate():
                 k,p=chosen()
                 if k is None:return
@@ -666,7 +667,7 @@ def mount(parent):
                     climate=catalog.climates.get(b.get("climate"),{})
                     lines.append(f"{b.get('name','Unknown biome')} ({chance:g}) | {climate.get('name','No decoded climate')} | {len(climate.get('weather',[]))} weather entries | {len(climate.get('settings',[]))} settings")
                 messagebox.showinfo("Native biome climates", "\n".join(lines[:100]) or "No biome climate links",parent=win)
-            ttk.Button(win,text="Inspect biome climates",command=inspect_climate).pack(fill="x")
+            ttk.Button(win_body,text="Inspect biome climates",command=inspect_climate).pack(fill="x")
         except (ValueError,OSError,KeyError) as exc:messagebox.showerror("Planet browser",str(exc),parent=parent)
     ttk.Button(toolbar,text="Starfield planets",command=open_planets).pack(side="left")
     load_cell_preview.drop_position=drop_position

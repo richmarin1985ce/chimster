@@ -1,5 +1,6 @@
 """Read-only desktop compatibility workbench."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
 from .game_installations import GAMES,inspect as installation
@@ -53,10 +54,10 @@ def mount(parent,game=None):
         from .archive_overlay import build
         from .compatibility_asset_lookup import resolve
         from tkinter import simpledialog
-        win=tk.Toplevel(parent);win.title("Asset layers — lowest priority first")
+        win,win_body=scroll_dialog(parent);win.title("Asset layers — lowest priority first")
         sources=[]
         cached={}
-        listing=tk.Listbox(win,width=85,height=10);listing.pack(fill="both",expand=True)
+        listing=tk.Listbox(win_body,width=85,height=10);listing.pack(fill="both",expand=True)
         def refresh():
             listing.delete(0,"end")
             for source in sources:listing.insert("end",source)
@@ -82,10 +83,10 @@ def mount(parent,game=None):
                         cached.update(sources=key,catalog=catalog)
                     return resolve(cached["catalog"],query)
                 run(search)
-        buttons=ttk.Frame(win);buttons.pack(fill="x")
+        buttons=ttk.Frame(win_body);buttons.pack(fill="x")
         for label,fn in [("Add archive",lambda:add(True)),("Add directory",lambda:add(False)),("Up",lambda:move(-1)),("Down",lambda:move(1)),("Remove",remove),("Refresh index",lambda:cached.clear()),("Find asset",lookup)]:
             ttk.Button(buttons,text=label,command=fn).pack(side="left")
-        ttk.Label(win,text="Last layer wins in this preview; actual game precedence may differ.").pack()
+        ttk.Label(win_body,text="Last layer wins in this preview; actual game precedence may differ.").pack()
         return None
     def precedence():
         from .archive_overlay import build_profile,conflicts

@@ -1,16 +1,17 @@
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk,filedialog,messagebox
 import threading,queue,tempfile
 from pathlib import Path
 from . import voice_record as vr,voice_takes as vt,audio_edit as ae
 
 def launch(parent):
-    win=tk.Toplevel(parent);win.title("Chimster — Voice takes");win.geometry("850x550")
+    win,win_body=scroll_dialog(parent);win.title("Chimster — Voice takes");win.geometry("850x550")
     values={k:tk.StringVar() for k in ("Registry","Line stem","Performer","Rights","Staging","Seconds")}
     values["Seconds"].set("10")
     from .drop_import import path_field
     for name,v in values.items():
-        row=ttk.Frame(win);row.pack(fill="x")
+        row=ttk.Frame(win_body);row.pack(fill="x")
         ttk.Label(row,text=name,width=14).pack(side="left");field=ttk.Entry(row,textvariable=v);field.pack(side="left",fill="x",expand=True)
         if name=="Registry":path_field(field,v,directory=True)
         if name in ("Registry","Staging"):
@@ -18,13 +19,13 @@ def launch(parent):
                 p=filedialog.askdirectory(parent=win)
                 if p:v.set(p)
             ttk.Button(row,text="Browse",command=choose).pack(side="left")
-    bar=ttk.Frame(win);bar.pack(fill="x")
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
     dev=ttk.Combobox(bar,state="readonly",width=40);dev.pack(side="left")
-    tree=ttk.Treeview(win,columns=("line","performer","seconds","rights"),show="headings")
+    tree=ttk.Treeview(win_body,columns=("line","performer","seconds","rights"),show="headings")
     for c in ("line","performer","seconds","rights"):tree.heading(c,text=c)
     tree.pack(fill="both",expand=True)
     status=tk.StringVar(value="Select a microphone explicitly before recording.")
-    ttk.Label(win,textvariable=status).pack(anchor="w")
+    ttk.Label(win_body,textvariable=status).pack(anchor="w")
     q=queue.Queue();cancel=threading.Event();busy=[False];buttons=[];player=[None]
     def guard(fn):
         def run():
@@ -89,7 +90,7 @@ def launch(parent):
         threading.Thread(target=work,daemon=True).start();win.after(100,poll)
     for label,fn in (("Devices",discover),("Record",capture),("Import WAV",imported),("Refresh",refresh),("Play",preview),("Stage",stage)):
         b=ttk.Button(bar,text=label,command=guard(fn));b.pack(side="left");buttons.append(b)
-    ttk.Button(win,text="Cancel recording",command=cancel.set).pack(anchor="w")
+    ttk.Button(win_body,text="Cancel recording",command=cancel.set).pack(anchor="w")
     def close():
         if busy[0]:cancel.set();status.set("Cancelling; close when recording stops.");return
         stop();win.destroy()

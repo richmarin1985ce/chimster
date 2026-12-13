@@ -1,5 +1,6 @@
 """Font Forge: local font import, preview and basic polygon glyph authoring."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
 from .font_library import FontLibrary, drop_paths
@@ -301,11 +302,11 @@ def mount(parent):
                 messagebox.showerror("Font",str(exc),parent=parent)
     def copy_glyph():
         from .font_picker import FontPicker
-        win=tk.Toplevel(parent);win.title("Copy imported outline")
+        win,win_body=scroll_dialog(parent);win.title("Copy imported outline")
         picker=FontPicker(win,False);picker.frame.pack(fill="x")
-        ttk.Label(win,text="Copy selected character into this project; source font stays unchanged.").pack()
+        ttk.Label(win_body,text="Copy selected character into this project; source font stays unchanged.").pack()
         permission=tk.BooleanVar(master=win,value=False)
-        ttk.Checkbutton(win,text="I have permission to modify and use this outline",variable=permission).pack()
+        ttk.Checkbutton(win_body,text="I have permission to modify and use this outline",variable=permission).pack()
         def copy():
             try:
                 codepoint()
@@ -314,12 +315,12 @@ def mount(parent):
                 if (active or contours) and not messagebox.askyesno("Glyph","Replace current drawing?",parent=win):return
                 clear();contours.extend(new);width.set(str(advance));redraw();win.destroy()
             except (ValueError,OSError,ImportError) as exc:messagebox.showerror("Glyph",str(exc),parent=win)
-        ttk.Button(win,text="Copy outline",command=copy).pack()
+        ttk.Button(win_body,text="Copy outline",command=copy).pack()
     def spacing():
-        win=tk.Toplevel(parent);win.title("Kerning and spacing")
-        listing=tk.Listbox(win,width=45,height=8);listing.pack(fill="both",expand=True)
+        win,win_body=scroll_dialog(parent);win.title("Kerning and spacing")
+        listing=tk.Listbox(win_body,width=45,height=8);listing.pack(fill="both",expand=True)
         pair=tk.StringVar(master=win,value="AV");adjust=tk.StringVar(master=win,value="-80")
-        row=ttk.Frame(win);row.pack(fill="x")
+        row=ttk.Frame(win_body);row.pack(fill="x")
         ttk.Label(row,text="Pair").pack(side="left");ttk.Entry(row,textvariable=pair,width=8).pack(side="left")
         ttk.Label(row,text="Adjustment (em units)").pack(side="left");ttk.Entry(row,textvariable=adjust,width=8).pack(side="left")
         def refresh_pairs():

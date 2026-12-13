@@ -1,5 +1,6 @@
 """Native record workbench; explicit profile, header-derived master order."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk, filedialog, messagebox, simpledialog
 import json
 from pathlib import Path
@@ -78,12 +79,12 @@ def mount(parent, game=None):
         s=state["session"]
         if s is None:raise ValueError("Open a plugin first")
         report=s.validation_summary()
-        dialog=tk.Toplevel(parent)
+        dialog,dialog_body=scroll_dialog(parent)
         dialog.title("Native validation")
-        ttk.Label(dialog,text=f'{s.profile}: {report["records"]} records, {len(report["issues"])} diagnostics').pack(anchor="w")
+        ttk.Label(dialog_body,text=f'{s.profile}: {report["records"]} records, {len(report["issues"])} diagnostics').pack(anchor="w")
         choice=tk.StringVar(value="All")
-        ttk.Combobox(dialog,textvariable=choice,state="readonly",values=["All","Errors","Warnings",*sorted(report["counts"])]).pack(fill="x")
-        frame=ttk.Frame(dialog);frame.pack(fill="both",expand=True)
+        ttk.Combobox(dialog_body,textvariable=choice,state="readonly",values=["All","Errors","Warnings",*sorted(report["counts"])]).pack(fill="x")
+        frame=ttk.Frame(dialog_body);frame.pack(fill="both",expand=True)
         results=ttk.Treeview(frame,columns=("severity","detail"),show="tree headings")
         results.heading("#0",text="Diagnostic")
         results.heading("severity",text="Severity")
@@ -110,12 +111,12 @@ def mount(parent, game=None):
                 if record_path==path:
                     tree.selection_set(item);tree.see(item);inspect();return
         choice.trace_add("write",populate)
-        ttk.Button(dialog,text="Go to record",command=guard(navigate)).pack(anchor="w")
+        ttk.Button(dialog_body,text="Go to record",command=guard(navigate)).pack(anchor="w")
         results.bind("<Double-1>",lambda event:guard(navigate)())
-        ttk.Label(dialog,text="Incomplete schemas are coverage warnings, not proof of corruption.").pack(anchor="w")
+        ttk.Label(dialog_body,text="Incomplete schemas are coverage warnings, not proof of corruption.").pack(anchor="w")
         master_report=state.get("master_report")
         if master_report:
-            ttk.Button(dialog,text="Master diagnostics",command=lambda:show(master_report)).pack(anchor="w")
+            ttk.Button(dialog_body,text="Master diagnostics",command=lambda:show(master_report)).pack(anchor="w")
         populate()
     def load_masters():
         s=state["session"]
@@ -140,11 +141,11 @@ def mount(parent, game=None):
         fields=s.typed_fields(path)
         if not fields:raise ValueError("No supported typed fields on this record")
         revision=s.revision
-        dialog=tk.Toplevel(parent);dialog.title("Native property inspector")
+        dialog,dialog_body=scroll_dialog(parent);dialog.title("Native property inspector")
         dialog.geometry("620x440")
-        ttk.Label(dialog,text=str(s.rows[path]["key"])).pack(anchor="w")
-        ttk.Label(dialog,text="Select a property; changes are staged, never written to the source.").pack(anchor="w")
-        frame=ttk.Frame(dialog);frame.pack(fill="both",expand=True)
+        ttk.Label(dialog_body,text=str(s.rows[path]["key"])).pack(anchor="w")
+        ttk.Label(dialog_body,text="Select a property; changes are staged, never written to the source.").pack(anchor="w")
+        frame=ttk.Frame(dialog_body);frame.pack(fill="both",expand=True)
         grid=ttk.Treeview(frame,columns=("field","occurrence","value"),show="tree headings")
         grid.heading("#0",text="Property");grid.column("#0",width=160)
         for col,label,width in (("field","Native field",85),("occurrence","Entry",65),("value","Current value",220)):
@@ -171,7 +172,7 @@ def mount(parent, game=None):
             if s.data!=old:
                 state["undo"].append(old);state["undo"]=state["undo"][-8:];state["redo"].clear()
             dialog.destroy();restore_selection(path)
-        ttk.Button(dialog,text="Apply selected property",command=guard(apply_property)).pack(anchor="e")
+        ttk.Button(dialog_body,text="Apply selected property",command=guard(apply_property)).pack(anchor="e")
         grid.bind("<Double-1>",lambda event:guard(apply_property)())
 
     def remember(old):
@@ -214,13 +215,13 @@ def mount(parent, game=None):
         path=selected();s=state["session"];revision=s.revision
         fields=s.reference_fields(path)
         if not fields:raise ValueError("No supported references in selected record")
-        dialog=tk.Toplevel(parent);dialog.title("Native reference selector");dialog.geometry("700x480")
+        dialog,dialog_body=scroll_dialog(parent);dialog.title("Native reference selector");dialog.geometry("700x480")
         labels=[f'{f["tag"]} #{f["index"]} +{f["offset"]}: {f["target"]}' for f in fields]
-        choice=ttk.Combobox(dialog,values=labels,state="readonly");choice.pack(fill="x");choice.current(0)
+        choice=ttk.Combobox(dialog_body,values=labels,state="readonly");choice.pack(fill="x");choice.current(0)
         query=tk.StringVar()
-        ttk.Entry(dialog,textvariable=query).pack(fill="x")
-        ttk.Label(dialog,text="Filter by plugin, local ID, record type or Editor ID (first 200 matches).").pack(anchor="w")
-        grid=ttk.Treeview(dialog,columns=("origin","id","type","editor"),show="headings")
+        ttk.Entry(dialog_body,textvariable=query).pack(fill="x")
+        ttk.Label(dialog_body,text="Filter by plugin, local ID, record type or Editor ID (first 200 matches).").pack(anchor="w")
+        grid=ttk.Treeview(dialog_body,columns=("origin","id","type","editor"),show="headings")
         for col,label,width in (("origin","Origin plugin",175),("id","Local ID",85),("type","Type",70),("editor","Editor ID",220)):
             grid.heading(col,text=label);grid.column(col,width=width)
         grid.pack(fill="both",expand=True);entries={}
@@ -239,7 +240,7 @@ def mount(parent, game=None):
             s.apply(revision,[(path,f["index"],f["target"],target,f["offset"])])
             remember(old);dialog.destroy();restore_selection(path)
         choice.bind("<<ComboboxSelected>>",populate);query.trace_add("write",populate)
-        ttk.Button(dialog,text="Retarget selected reference",command=guard(apply_target)).pack(anchor="e")
+        ttk.Button(dialog_body,text="Retarget selected reference",command=guard(apply_target)).pack(anchor="e")
         populate()
     def compare_record():
         path=selected();s=state["session"]
@@ -254,9 +255,9 @@ def mount(parent, game=None):
         if len(matches)!=1:raise ValueError("Same persistent record identity not uniquely found")
         from .native_compare import semantic_compare
         report=semantic_compare(s.profile,s.data,path,s.slots,data,matches[0],other.slots)
-        dialog=tk.Toplevel(parent);dialog.title("Record conflict comparison");dialog.geometry("800x480")
-        ttk.Label(dialog,text=str(key)+" | "+report["semantic_coverage"]).pack(anchor="w")
-        grid=ttk.Treeview(dialog,columns=("status","left","right"),show="tree headings")
+        dialog,dialog_body=scroll_dialog(parent);dialog.title("Record conflict comparison");dialog.geometry("800x480")
+        ttk.Label(dialog_body,text=str(key)+" | "+report["semantic_coverage"]).pack(anchor="w")
+        grid=ttk.Treeview(dialog_body,columns=("status","left","right"),show="tree headings")
         grid.heading("#0",text="Field / occurrence");grid.column("#0",width=130)
         for col in ("status","left","right"):grid.heading(col,text=col.title());grid.column(col,width=175)
         for row in report["fields"]:
@@ -265,7 +266,7 @@ def mount(parent, game=None):
                 return "" if item is None else item["preview"]
             grid.insert("","end",text=f'{row["tag"]} #{row["occurrence"]+1}',values=(row.get("semantic_status",row["status"]),value("left"),value("right")))
         grid.pack(fill="both",expand=True)
-        ttk.Label(dialog,text="Opaque fields are not safe to merge automatically.").pack(anchor="w")
+        ttk.Label(dialog_body,text="Opaque fields are not safe to merge automatically.").pack(anchor="w")
 
     def string_table():
         from .compatibility_strings import parse as parse_table,edit as edit_table
@@ -276,9 +277,9 @@ def mount(parent, game=None):
         encoding=simpledialog.askstring("String table encoding","Encoding:",initialvalue="utf-8",parent=parent)
         if encoding is None:return
         data=p.read_bytes();original=parse_table(data,kind,encoding);changes={}
-        dialog=tk.Toplevel(parent);dialog.title("Native string table: "+p.name);dialog.geometry("720x500")
-        query=tk.StringVar();ttk.Entry(dialog,textvariable=query).pack(fill="x")
-        grid=ttk.Treeview(dialog,columns=("value",),show="tree headings")
+        dialog,dialog_body=scroll_dialog(parent);dialog.title("Native string table: "+p.name);dialog.geometry("720x500")
+        query=tk.StringVar();ttk.Entry(dialog_body,textvariable=query).pack(fill="x")
+        grid=ttk.Treeview(dialog_body,columns=("value",),show="tree headings")
         grid.heading("#0",text="String ID");grid.heading("value",text="Text")
         grid.column("#0",width=110);grid.column("value",width=530);grid.pack(fill="both",expand=True)
         entries={}
@@ -308,9 +309,9 @@ def mount(parent, game=None):
             result=edit_table(data,kind,changes,sha256(data).hexdigest(),encoding)
             with output.open("xb") as stream:stream.write(result)
             messagebox.showinfo("Native strings",f"Exported {len(changes)} changed strings to {output}",parent=dialog)
-        ttk.Label(dialog,text="Filter by ID or text; first 500 matches. Original table is never overwritten.").pack(anchor="w")
-        ttk.Button(dialog,text="Edit string",command=guard(modify)).pack(anchor="e")
-        ttk.Button(dialog,text="Export staged table",command=guard(save_table)).pack(anchor="e")
+        ttk.Label(dialog_body,text="Filter by ID or text; first 500 matches. Original table is never overwritten.").pack(anchor="w")
+        ttk.Button(dialog_body,text="Edit string",command=guard(modify)).pack(anchor="e")
+        ttk.Button(dialog_body,text="Export staged table",command=guard(save_table)).pack(anchor="e")
         grid.bind("<Double-1>",lambda event:guard(modify)());query.trace_add("write",populate);populate()
     def history(reverse):
         s=state["session"]

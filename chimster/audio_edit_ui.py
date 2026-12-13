@@ -1,28 +1,29 @@
 """Local waveform and mouth-cue editor. Never writes original assets."""
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
 from . import audio_edit as ae
 
 def launch(parent):
-    win=tk.Toplevel(parent);win.title("Chimster — Audio editor");win.geometry("900x640")
+    win,win_body=scroll_dialog(parent);win.title("Chimster — Audio editor");win.geometry("900x640")
     state={"clip":None,"path":None,"env":[],"cues":None,"player":None,"anchor":None}
     start=tk.StringVar(value="0");end=tk.StringVar(value="0")
     gain=tk.StringVar(value="0");fi=tk.StringVar(value="0");fo=tk.StringVar(value="0")
     status=tk.StringVar(value="Open a PCM16 WAV. Normalize other formats using the codec tools.")
-    bar=ttk.Frame(win);bar.pack(fill="x")
-    canvas=tk.Canvas(win,height=180,bg="#20252c",highlightthickness=0);canvas.pack(fill="x",padx=8,pady=8)
-    fields=ttk.Frame(win);fields.pack(fill="x")
+    bar=ttk.Frame(win_body);bar.pack(fill="x")
+    canvas=tk.Canvas(win_body,height=180,bg="#20252c",highlightthickness=0);canvas.pack(fill="x",padx=8,pady=8)
+    fields=ttk.Frame(win_body);fields.pack(fill="x")
     for label,v in (("Start (s)",start),("End (s)",end),("Gain (dB)",gain),("Fade in (s)",fi),("Fade out (s)",fo)):
         ttk.Label(fields,text=label).pack(side="left");ttk.Entry(fields,textvariable=v,width=8).pack(side="left")
-    cues=ttk.Treeview(win,columns=("start","end","shape"),show="headings",height=8)
+    cues=ttk.Treeview(win_body,columns=("start","end","shape"),show="headings",height=8)
     for c in ("start","end","shape"):cues.heading(c,text=c.title())
     cues.pack(fill="both",expand=True,padx=8)
-    edits=ttk.Frame(win);edits.pack(fill="x")
+    edits=ttk.Frame(win_body);edits.pack(fill="x")
     ca=tk.StringVar();cb=tk.StringVar();shape=tk.StringVar(value="X")
     for v in (ca,cb):ttk.Entry(edits,textvariable=v,width=12).pack(side="left")
     ttk.Combobox(edits,textvariable=shape,values=list("ABCDEFGHX"),state="readonly",width=5).pack(side="left")
-    ttk.Label(win,textvariable=status).pack(anchor="w")
+    ttk.Label(win_body,textvariable=status).pack(anchor="w")
     def guard(fn):
         def run(*_):
             try:fn()

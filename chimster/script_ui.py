@@ -1,6 +1,7 @@
 """Local source editor; save to new files, never overwrite game scripts."""
 from pathlib import Path
 import tkinter as tk
+from .desktop_scroll import scroll_dialog
 from tkinter import ttk, filedialog, messagebox
 import json
 import queue
@@ -131,8 +132,8 @@ def mount(frame, game):
         try:items=complete(game.get(),language.get(),source(),prefix,enabled(),library=current_library())
         except ValueError as exc:status.set(str(exc));return "break"
         if not items:status.set("No known symbols");return "break"
-        popup=tk.Toplevel(frame);popup.title("Script completions");popup.transient(frame.winfo_toplevel())
-        listing=tk.Listbox(popup,width=85,height=min(12,len(items)),exportselection=False)
+        popup,popup_body=scroll_dialog(frame);popup.title("Script completions");popup.transient(frame.winfo_toplevel())
+        listing=tk.Listbox(popup_body,width=85,height=min(12,len(items)),exportselection=False)
         listing.pack(fill="both",expand=True)
         for s in items:listing.insert("end",f"{s.name}   {s.owner}   [{s.origin}]   {s.signature}")
         listing.selection_set(0);listing.focus_set()
@@ -149,7 +150,7 @@ def mount(frame, game):
             popup.destroy();editor.focus_set()
         listing.bind("<Return>",choose);listing.bind("<Double-Button-1>",choose)
         listing.bind("<Escape>",lambda _:popup.destroy())
-        ttk.Button(popup,text="Insert selected symbol",command=choose).pack(fill="x")
+        ttk.Button(popup_body,text="Insert selected symbol",command=choose).pack(fill="x")
         return "break"
     def symbol_help(_=None):
         before=editor.get("insert linestart","insert")
@@ -193,8 +194,8 @@ def mount(frame, game):
                  if not item.get("source_sha256") or item["source_sha256"]==current_hash]
         matches=[(item,index) for item,index in matches if index]
         if not matches:status.set("No diagnostics for the current saved file");return
-        popup=tk.Toplevel(frame);popup.title("Compiler diagnostics")
-        listing=tk.Listbox(popup,width=100,height=min(15,len(matches)));listing.pack(fill="both",expand=True)
+        popup,popup_body=scroll_dialog(frame);popup.title("Compiler diagnostics")
+        listing=tk.Listbox(popup_body,width=100,height=min(15,len(matches)));listing.pack(fill="both",expand=True)
         for item,index in matches:listing.insert("end",f"{item['severity']} | line {item['line']} | {item['message']}")
         listing.selection_set(0)
         def choose(_=None):
@@ -203,7 +204,7 @@ def mount(frame, game):
                 editor.mark_set("insert",index);editor.see(index);editor.focus_set()
             popup.destroy()
         listing.bind("<Return>",choose);listing.bind("<Double-Button-1>",choose)
-        ttk.Button(popup,text="Go to line",command=choose).pack(fill="x")
+        ttk.Button(popup_body,text="Go to line",command=choose).pack(fill="x")
     def check_lua():
         if busy[0]:return
         if game.get()!="openmw" or language.get()!="lua" or saved["path"] is None or saved["text"]!=source():

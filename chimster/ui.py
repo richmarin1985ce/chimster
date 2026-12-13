@@ -3,10 +3,11 @@ import json, tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .core import PROFILES, catalog, inspect_plugin, plan
 from .desktop_workspace import EDITOR_GROUPS, Workspace
+from .desktop_scroll import editor_content, bounded_size
 
 def launch(smoke_test=False):
  from .drop_import import root as desktop_root, editor_drop
- root=desktop_root(); root.title('Chimster'); root.geometry(f'{min(1180, root.winfo_screenwidth()-40)}x{min(760, root.winfo_screenheight()-100)}')
+ root=desktop_root(); root.title('Chimster'); root.geometry('%dx%d' % bounded_size(1180,760,root.winfo_screenwidth(),root.winfo_screenheight()))
  root.configure(bg='#20252c'); style=ttk.Style(root); style.theme_use('clam')
  top=ttk.Frame(root,padding=(12,8)); top.pack(fill='x')
  ttk.Label(top,text='Chimster',font=('TkDefaultFont',16,'bold')).pack(side='left',padx=(0,18))
@@ -20,7 +21,7 @@ def launch(smoke_test=False):
   ttk.Label(frame,text=f'{name} could not open',font=('TkDefaultFont',14,'bold')).pack(anchor='w')
   ttk.Label(frame,text=str(exc),wraplength=680).pack(anchor='w',pady=6)
   ttk.Label(frame,text='Other tools remain available. Restart Chimster after resolving the error.').pack(anchor='w')
- workspace=Workspace(tabs,lambda name:ttk.Frame(tabs,padding=12),show_error)
+ workspace=Workspace(tabs,lambda name:ttk.Frame(tabs,padding=8),show_error,editor_content)
  menus={}
  for label,names in EDITOR_GROUPS.items():
   submenu=tk.Menu(menu,tearoff=False);menu.add_cascade(label=label,menu=submenu)
@@ -310,7 +311,7 @@ def launch(smoke_test=False):
  workspace.register('Worldspace validator',build_worldspace_validator)
  def build_asset_forge(f):
   from .asset_ui import mount as mount_assets
-  mount_assets(f)
+  return mount_assets(f,game)
  workspace.register('Asset Forge',build_asset_forge)
  def build_font_forge(f):
   from .font_ui import mount as mount_fonts
@@ -442,9 +443,30 @@ def launch(smoke_test=False):
     # Selecting the pinned placeholder should initialize it only now.
     tabs.select(workspace.frames['3D viewport']);workspace.on_selected()
     assert '3D viewport' in workspace.mounted_names
+    root.geometry('800x500')
     for name in tool_names:
      workspace.open(name);root.update_idletasks()
      assert len(workspace.visible_names)<=3, workspace.visible_names
+     frame=workspace.frames[name]
+     canvas=next(child for child in frame.winfo_children() if isinstance(child,tk.Canvas))
+     region=tuple(map(float,canvas.cget('scrollregion').split()))
+     assert len(region)==4 and region[2]>=canvas.winfo_width() and region[3]>=canvas.winfo_height(),name
+    forge=workspace.open('Asset Forge')
+    assert forge and forge['session']() is None
+    forge['generate_description']()
+    import time
+    deadline=time.monotonic()+10
+    while forge['busy']() and time.monotonic()<deadline:
+     root.update();time.sleep(.02)
+    generated=forge['session']()
+    assert generated and generated.prompt_plan['kind']=='sword' and len(generated.mesh.faces)>4000
+    from .desktop_scroll import scroll_dialog
+    dialog,body=scroll_dialog(root)
+    for i in range(40):ttk.Label(body,text=str(i)).pack()
+    last=ttk.Button(body,text='Bottom action');last.pack()
+    root.update_idletasks();body._chimster_scroll.reveal(last);root.update_idletasks()
+    assert body._chimster_scroll.canvas.yview()[0]>0
+    dialog.destroy()
     first=workspace.frames['Quest editor']
     workspace.open('Quest editor');workspace.deactivate_tool()
     assert workspace.visible_names==('Project','3D viewport')
