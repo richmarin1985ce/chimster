@@ -5,7 +5,7 @@ from .core import PROFILES, catalog, inspect_plugin, plan
 
 def launch(smoke_test=False):
  from .drop_import import root as desktop_root, editor_drop
- root=desktop_root(); root.title('CHIMSTER | Bethesda Modding Workshop'); root.geometry('1000x650')
+ root=desktop_root(); root.title('Chimster'); root.geometry('1000x650')
  root.configure(bg='#20252c'); style=ttk.Style(root); style.theme_use('clam')
  top=ttk.Frame(root,padding=12); top.pack(fill='x'); ttk.Label(top,text='CHIMSTER',font=('TkDefaultFont',20,'bold')).pack(side='left')
  game=tk.StringVar(value='newvegas'); ttk.Combobox(top,textvariable=game,values=list(PROFILES),state='readonly').pack(side='right')
@@ -352,6 +352,13 @@ def launch(smoke_test=False):
   root.protocol('WM_DELETE_WINDOW',close_app)
  except (OSError,ValueError,ImportError) as e:
   ttk.Label(f,text='Documentation unavailable: '+str(e)).pack(anchor='w')
+ # Keep mounted editor state intact while reducing visible startup tabs.
+ # Selecting a hidden tab through its existing menu restores it in ttk.Notebook.
+ if not smoke_test:
+  for child in tabs.tabs():
+   if tabs.tab(child,'text') not in ('Project','3D viewport'):
+    tabs.hide(child)
+  tabs.select(tabs.tabs()[0])
  if smoke_test:
   import moderngl, glcontext, panda3d.core, PIL, tkinterdnd2
   from .modern_nif import bundled_smoke
