@@ -19,6 +19,15 @@ class WindowsSetupTests(unittest.TestCase):
         self.assertIn('exit /b 1', install)
         self.assertIn('Download and install on Windows', (ROOT / "README.md").read_text(encoding="utf-8"))
 
+    def test_readme_prioritizes_root_installer(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        section = readme.split("## Download and install on Windows (x64)", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Double-click", section)
+        self.assertIn("**Download ZIP**", section)
+        self.assertIn("[`INSTALL-WINDOWS.cmd`](INSTALL-WINDOWS.cmd)", section)
+        self.assertNotIn("/actions/runs/", section)
+        self.assertNotIn("/releases/download/", section)
+
     @unittest.skipUnless(os.name == "nt", "Windows command interpreter required")
     def test_help_is_noninteractive(self):
         for name in ("INSTALL-WINDOWS.cmd", "LAUNCH-WINDOWS.cmd"):
