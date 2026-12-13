@@ -1,0 +1,54 @@
+name: Windows setup executable smoke test
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Chimster-Setup.exe'
+      - 'Chimster-Setup.exe.sha256'
+      - 'packaging/windows/**'
+      - 'tests/test_windows_installer.py'
+      - '.github/workflows/windows-setup-smoke.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Chimster-Setup.exe'
+      - 'Chimster-Setup.exe.sha256'
+      - 'packaging/windows/**'
+      - '.github/workflows/windows-setup-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  windows-setup:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Verify actual root installer binary
+        run: python -m unittest discover -s tests -p test_windows_installer.py -v
+      - name: Install the root EXE, verify application, uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'ChimsterPreview'
+          $p = Start-Process -FilePath (Join-Path $PWD 'Chimster-Setup.exe') -ArgumentList @('/S', "/D=$dir") -Wait -PassThru
+          if (Test-Path "$dir\setup.log") { Get-Content "$dir\setup.log" }
+          if ($p.ExitCode -ne 0) { throw "Installer returned $($p.ExitCode)" }
+          $python = Join-Path $dir 'app\.venv\Scripts\python.exe'
+          if (!(Test-Path $python)) { throw 'Python environment missing' }
+          if (!(Test-Path (Join-Path $dir 'Uninstall.exe'))) { throw 'Uninstaller missing' }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChimsterPreview'
+          if (!(Test-Path $key)) { throw 'Uninstall registration missing' }
+          Push-Location (Join-Path $dir 'app')
+          try {
+            & $python (Join-Path $env:GITHUB_WORKSPACE 'packaging/windows/smoke-source-ui.py')
+            if ($LASTEXITCODE -ne 0) { throw "Installed application smoke test failed" }
+          } finally { Pop-Location }
+          $u = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "Uninstaller returned $($u.ExitCode)" }
+          for ($i = 0; $i -lt 20 -and (Test-Path (Join-Path $dir 'app')); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path (Join-Path $dir 'app')) { throw 'Installed app remains after uninstall' }
+          if (Test-Path $key) { throw 'Uninstall registry entry remains' }
