@@ -159,3 +159,35 @@ authored constant, not inferred; height, occlusion and emission are estimates.
 Normal orientation is OpenGL/+Y. These PNGs are neutral intermediates:
 native DDS packing, shader slots, flags, and runtime review remain separate
 per-game requirements. The source image is never overwritten.
+
+### Native static mesh staging
+
+The optional `mesh-native-nif` adapter converts a Chimster-style triangulated
+OBJ artifact (positions, UVs, material IDs only) into a separate native NIF
+candidate using the project's selected game profile. It is advertised only
+when the relevant legacy PyFFI adapter or checksum-verified release-adjacent
+Nifly helper is available. No arbitrary executable paths or PATH discovery
+are exposed. Classic Oblivion is not supported by this adapter.
+
+Optional `aux_id` references a project JSON settings artifact (up to 64 KiB).
+For example, an original Fallout 3/New Vegas static prop:
+
+```json
+{"scale":10,"box_collision":true,"materials":{"body":{"diffuse":"textures/chimster/body.dds","normal":"textures/chimster/body_n.dds"}}}
+```
+
+Scale defaults to 1; box collision defaults to false and is only available in
+Fallout 3/New Vegas. It is a single static bounding box, not a fitted physics
+mesh, articulated collision or vehicle suspension. Material names must match
+the OBJ; cutout and normal binding require a diffuse reference. Legacy NIF
+does not support normal binding or arbitrary alpha flags. Texture references
+are game-relative DDS paths, not automatically created or checked against
+installed assets. The adapter refuses unsupported OBJ attributes rather than
+silently dropping them. Normals are regenerated from geometry.
+
+Workflow steps can chain `mesh-create` into `mesh-native-nif`; settings
+artifacts are pinned like other inputs. Preview, isolated jobs, project
+revision checks, approval, immutable output and receipt verification all
+use the existing production infrastructure. No game folders are written.
+Native backend roundtrip is not independent retail validation; keep collision
+visual review, DDS delivery, rigging, animation, and game testing separate.

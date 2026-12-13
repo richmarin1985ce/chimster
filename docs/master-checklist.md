@@ -1,5 +1,9 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## Headless native static NIF staging — December 12
+
+Implemented optional profile-scoped OBJ-to-NIF production, explicit scale and material paths, FO3/FNV box collision and immutable staged outputs. Four focused tests and 730-test source suite passed (34 skipped), including an actual isolated legacy export and resume receipt. The original PR head subsequently passed compiled modern, legacy and frozen preview checks; repeat applicable checks after reconciliation with PR #81. Complex collision, texture delivery, rigging and animation are still open.
+
 ## Headless-first acceptance gate — 2026-12-05
 
 Pause manual Fallout 66 content production; use its requirements only as a test case for Chimster's general capabilities. The user directs Asset Forge and headless operation to be active priorities; this supersedes the earlier procedural expansion pause. Do not certify the UI or retail game runtime from headless fixtures.
@@ -14,36 +18,45 @@ Pause manual Fallout 66 content production; use its requirements only as a test 
 - [ ] Headless native NIF/collision export, material binding, advanced modeling, native textures, rigging and animation.
 - [ ] General GIS/DEM/LiDAR ingest, shared elevation reference, region compiler, explicit checkpoints and linked interiors, terrain and LOD validation.
 - [ ] Native quest/dialogue/script production, transport/shipping systems and vehicle implementation support.
-- [ ] Full headless package and integration checks (runtime dependency closure under review); then Windows UI and lawful retail-engine verification, including world transitions and vehicle physics.
+- [ ] Full headless package and integration checks (bundled runtime dependency closure verified on PR #81; full native workflows still open); then Windows UI and lawful retail-engine verification, including world transitions and vehicle physics.
 
 See [headless workflow contracts](headless-workflows.md). Synthetic tests establish implementation evidence only, not 100% product readiness.
 
-## December 12 — Windows dependency closure and headless board
+## December 13 — current priorities and acceptance board
 
-Fresh exact-main baseline `f0515112a05009c31f4d2177d4e25666389849fc` (merged
-PR #80): all five push runs succeeded (Foundation, MCP, modern NIF, preview,
-installer). See [Windows runtime packaging](windows-runtime.md). New branch
-changes unify the full Windows dependency set; frozen artifact verification
-must pass before merger. Source-only results do not imply frozen or retail results.
+Latest verified main `4587f7e469a1b1e3b3d5f83a4e6328face987e19` (PR #81):
+all five actual push workflows passed, including the two frozen Windows build
+workflows. See the [release blockers ledger](release-blockers.md) for exact
+runs and artifact digests. PR #82's prior head passed nine runs, but requires
+fresh checks after reconciling with PR #81. The desktop-first workstream below
+is the next application focus; native correctness and headless regression remain
+mandatory dependencies, not lower-quality exceptions.
 
-| Workstream | Current evidence | Next blocking acceptance |
+| Workstream | Verified or bounded evidence | Next actionable acceptance |
 |---|---|---|
-| 1 Integration/distribution | Green exact-main Windows builds; full runtime packaging increment under review | Frozen legacy NIF/GIS/audio checks on both packages; physical clean install, final license audit |
-| 2 Native records/NIF | Profile adapters, bundled Nifly, legacy mesh path, typed synthetic roundtrips | Cross-profile native writes and roundtrips, native collision/skin/morph/animation, reserved-field preservation |
-| 3 Regional world/navigation/LOD | Synthetic native LAND seam and checkpoint fixtures; GIS wheel closure | General project-scoped region compiler, connected native interiors/checkpoints, production navmesh/LOD |
-| 4 Rendering/materials | Panda/GL/CPU retained; PR #80 seven-map original texture candidates | Native DDS/shader/slot binding, collision visualization and real GPU parity |
-| 5 Quest/dialogue/scripts | Project build and structural validation, native fixtures | Per-family compilers/bindings, native quest transitions, runtime scripts/vehicles |
-| 6 UI/utilities | CI desktop smoke, local projects and wiki | Physical UI test, save/crash and testing workflows; no player-facing load-order expansion |
-| 7 Headless orchestration | Typed DAG, receipts, gate tests and loopback model proposal mock | Bundled inference strategy, live natural-language draft generation, adaptive repair and explicit approvals |
-| 8 Asset Forge | Original mesh and material synthesis; draft expansion PRs held | Native asset/material export, modeling, rigging, animation, vehicle asset pipelines |
+| 1 Desktop, utilities and integration | Windows portable opens expected core tabs, bundled wiki and drag/drop; smoke selects tabs but does not exercise all actions | Expand packaged smoke to critical workbench initialization and synthetic project create/open/edit/validate/undo/reopen; route diagnostics and utility actions through a common project session. Save Fixer must start with backed-up, read-only per-game save inspection; writing plugin files is not save-game repair. |
+| 2 Rendering and native preview | Panda scene graph, modern NIF and dependency imports pass on main; seven neutral material-map candidates | Native DDS/shader slot and flag mapping; material/collision/terrain/selection preview end-to-end; GPU/fallback comparison on original meshes; keep Panda, GL and CPU paths. |
+| 3 Native records, NIF and serialization | Profile-owned adapters, Nifly and PyFFI, synthetic native records; bounded static NIF staging in PR #82 | Reconcile #82, verify new exact head; retain unknown data, identity/master mapping, history and native roundtrips; native collision/skin/morph/animation and wider profile schemas. |
+| 4 Quest Studio, dialogue and scripts | Project build and structural gate fixtures | Native stage/topic/response/condition edits, per-family compile/bind, localized text, runnable script output and verified project transaction/undo. |
+| 5 Worldspace, terrain, navigation and LOD | Synthetic LAND seam/checkpoint fixtures, offline Rasterio/PROJ | General project-scoped regional compiler, native interior/checkpoint links, placement, navmesh and LOD export with structural verification. |
+| 6 Asset Forge | Original deterministic mesh and PNG map generation; #82 native static candidate | Native asset/material export, rigging and animation, vehicle assets; review reusable original algorithm increments from Foundry one-way only, without production mod content or private assets. |
+| 7 Headless orchestration | Typed DAG, approvals, receipts, validation gates, mock loopback planning | Real supported native adapters with capability discovery; resumable approval-aware workflow; live local inference and draft creation remain open. |
+| 8 Distribution and regression (continuous gate) | Both offline Windows packages verified in CI, including bundled legacy NIF/GIS/audio libraries | Keep exact-head checks green and package dependencies/license inventory current; verify full native/headless workflows in frozen app; physical installation and retail acceptance remain deferred. |
 
-No percentage or retail readiness claim. Mod content production remains paused;
-existing expansion/Asset Forge draft branches are preserved for review, not
-merged wholesale into the runtime packaging pass.
+This is an execution ranking, not an implementation percentage. Dependencies
+and merge gates still apply to every lane. Begin with the existing desktop
+activation and utility paths; rendering follows. Work on native and headless
+dependencies while waiting for applicable CI. Preserve all nine active
+profiles, existing renderer and source, and package game-specific formats
+under bundled plugins. Fallout 66 and other production mod content remain
+paused; use original synthetic acceptance cases. No paid capacity, public
+packaged release, unlicensed content, or OpenMW launch troubleshooting.
+Manual UI/GPU, physical install, microphone capture and retail verification
+are not certified by automation.
 
-## Controlling release integration board — 2026-11-28
+## Historical release integration board — 2026-11-28
 
-This board supersedes conflicting historical ordering and feature-expansion directions below. The target is a coherent Windows x64 desktop application, with an evidence-based 95% implementation milestone before concentrated internal alpha testing. Keep existing functionality and approved scope; pause new procedural Asset Forge expansion and deferred-title development. All nine active game profiles remain equal targets, including Fallout 4 VR. No external end-user modding utilities are required; license-compatible bundled libraries only. No automatic load-order changes.
+This records the earlier dependency order; use the current priorities above for execution. The target is a coherent Windows x64 desktop application, with an evidence-based 95% implementation milestone before concentrated internal alpha testing. Keep existing functionality and approved scope; pause new procedural Asset Forge expansion and deferred-title development. All nine active game profiles remain equal targets, including Fallout 4 VR. No external end-user modding utilities are required; license-compatible bundled libraries only. No automatic load-order changes.
 
 | Department (dependency order) | Acceptance gate / next work |
 |---|---|

@@ -31,3 +31,39 @@ These are GitHub-reported artifact archive digests, not independently computed e
 ## December 12 — exact-main evidence
 
 Main `f0515112a05009c31f4d2177d4e25666389849fc` (PR #80): exact-head push runs, all completed successfully: Foundation 47609098797, MCP 47609098801, Modern NIF 47609098825, Preview 47609098837, Installer 47609098833. Path-filtered or PR-only workflows are not counted as push passes. Current dependency pass adds common Windows runtime packaging and checks; do not infer success until both frozen workflows finish.
+
+
+## Current evidence — 2026-12-13
+
+Main `4587f7e469a1b1e3b3d5f83a4e6328face987e19`, PR #81 merged. Exact
+SHA Actions push results (not PR-only results): Foundation [49014096890](https://github.com/richmarin1985ce/chimster/actions/runs/49014096890),
+Panda [49014096965](https://github.com/richmarin1985ce/chimster/actions/runs/49014096965),
+modern NIF [49014096943](https://github.com/richmarin1985ce/chimster/actions/runs/49014096943),
+preview [49014096983](https://github.com/richmarin1985ce/chimster/actions/runs/49014096983),
+installer [49014096941](https://github.com/richmarin1985ce/chimster/actions/runs/49014096941):
+all success. Windows preview job verified the frozen dependency self-test,
+offline manual and desktop smoke; installer job built the shared frozen
+runtime and uploaded versioned output. Unexpired GitHub artifact archives:
+
+- Preview ID 16633704174, 125,283,265 bytes, SHA-256
+  `e9505e766b3bc8e0c4ed077c93619ec6d85603bc7da246d4a87d9272ddac003b`.
+- Installer ID 16634210678, 119,522,889 bytes, SHA-256
+  `9264a60761ee63112bebb1c51e12ea92496b4d7418daed4456a9437d1983b900`.
+
+These are GitHub-reported archive digests, not independently downloaded
+executable hashes. CI smoke selects tabs and checks imports, not every
+editor operation. Physical installation, actual game acceptance, input
+devices and GPU-specific behavior remain pending. No public binary release.
+
+PR #82 prior head `b604d6e440e09d611190b0d58ace6e1b9fa26e07`: nine successful
+exact-head runs (eight PR plus one push); three commits behind main. The
+branch reconciliation must pass fresh CI. #74 remains 24 commits behind
+and frozen as expansion work. #60, #61, #62 and #63 are drafts, 82 commits
+behind, with existing work preserved. #61 and #63 preview failures occurred
+in unit-test steps (46289923078, 46356604936); #62/#63 asset-quality push
+failures returned no assigned jobs (46482030392, 46356599154). Do not treat
+old successes as fresh or re-run these frozen branches unmodified.
+
+Next focus: desktop activation and common project/workbench workflows,
+then native rendering/material preview. Preserve native/headless gates and
+cross-cutting revisions; see the current master checklist.

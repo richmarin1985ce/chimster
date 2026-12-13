@@ -14,6 +14,7 @@ from .mcp_production import LIMIT,VALIDATION_OPERATIONS
 # Explicit adapter contracts; auxiliary inputs and multi-output bundles are
 # resolved during preflight, rather than guessing names from an AI response.
 CONTRACTS = {
+    "mesh-native-nif": ({"mesh"}, {"": "mesh"}),
     "mesh-create": ({"other"}, {"": "mesh"}),
     "mesh-model": ({"mesh"}, {"": "mesh"}),
     "mesh-lod": ({"mesh"}, {"": "mesh"}),
@@ -101,7 +102,7 @@ class Graph:
             aux = identifier(step["aux_id"]) if "aux_id" in step else None
             masters = list_ids(step.get("master_ids", []), 4)
             edit = step.get("edits_json")
-            if (masters and op not in ("native-build","validate-world") or aux is not None and op not in ("fuz", "texture-material", "texture-synthesize")
+            if (masters and op not in ("native-build","validate-world") or aux is not None and op not in ("fuz", "texture-material", "texture-synthesize", "mesh-native-nif")
                     or (op == "texture-material" and aux is None)
                     or (op == "mesh-model" and (not isinstance(edit, str) or len(edit) > 65536))
                     or (op != "mesh-model" and "edits_json" in step)):
@@ -136,7 +137,7 @@ class Graph:
                 if index == 0:
                     allowed = CONTRACTS[op][0]
                 elif "aux_id" in step["args"]:
-                    allowed = {"texture"} if op == "texture-material" else {"other"} if op == "texture-synthesize" else None
+                    allowed = {"texture"} if op == "texture-material" else {"other"} if op in ("texture-synthesize","mesh-native-nif") else None
                 else:allowed = {"plugin"}
                 if kind is not None and allowed is not None and kind not in allowed:
                     raise ValueError("adapter input kind mismatch")
