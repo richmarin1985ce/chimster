@@ -2,17 +2,15 @@
 
 ## Download and install on Windows (x64)
 
-**Already have the repository on your Windows PC? Double-click [`INSTALL-WINDOWS.cmd`](INSTALL-WINDOWS.cmd) in its main folder.** No build command or GitHub Actions download is required.
+**[Download Chimster-Setup.exe](Chimster-Setup.exe)** — the actual Windows Setup executable is in the root of this repository. Open the file on GitHub and use **Download raw file**, or run the file directly if you have cloned the repository. No ZIP or GitHub Actions artifact is needed.
 
-If you have not downloaded the repository yet:
+1. Double-click `Chimster-Setup.exe` on your Windows 10 or 11 x64 computer.
+2. Follow the setup wizard. It automatically prepares missing free prerequisites using Windows Package Manager and pip; internet access is needed.
+3. Open the desktop or Start Menu shortcut. Uninstall using Windows Settings → Apps. Project files are kept in Documents outside the installation directory.
 
-1. Open this repository's main page in GitHub (sign in if it is private).
-2. Click the green **Code** button, then **Download ZIP**. If using Git, clone or pull the main branch instead.
-3. Extract the entire ZIP to a writable folder. Do not run files from inside the ZIP viewer.
-4. Open the extracted folder and double-click **INSTALL-WINDOWS.cmd**. Approve prerequisite installation if prompted; when a prerequisite needs a new session, reopen the installer.
-5. Use the Start Menu shortcut or [`LAUNCH-WINDOWS.cmd`](LAUNCH-WINDOWS.cmd) next time. Keep the extracted folder in place.
+[SHA-256 checksum](Chimster-Setup.exe.sha256). This is an unsigned development-preview setup; Windows may display an unknown-publisher warning. This installer installs the Python-based desktop workbench and its Python libraries. The separately built native Nifly helper is not included; this is not the full offline native-helper package.
 
-Windows x64, Python 3.11 or 3.12; internet access is needed for setup. This is the online source-based desktop setup. It installs the Python runtime dependencies but does not bundle the native Nifly bridge. The separate unsigned packaged builds remain developer previews, accessible via the Actions tab to signed-in users. The source setup is the simplest way to open the current application.
+**Developer fallback only:** click **Code** → **Download ZIP**, extract the repository completely, then double-click [`INSTALL-WINDOWS.cmd`](INSTALL-WINDOWS.cmd). Use `LAUNCH-WINDOWS.cmd` for the source folder only. The Setup executable above is the user-facing installer.
 
 Independent hobby project: an AI-assisted Bethesda modding workshop for Morrowind, classic Oblivion, Fallout 3, New Vegas, Skyrim LE, SE/AE and VR, Fallout 4 and Fallout 4 VR. Starfield and other deferred profiles are not current release targets. No WorkKit or Endable dependency. Manual workflows must remain available.
 

@@ -1,0 +1,23 @@
+{
+  "filename": "Chimster-Setup.exe",
+  "title": "Chimster",
+  "id": "ChimsterPreview",
+  "publisher": "Rich Marin",
+  "mode": "chimster",
+  "version_text": "0.2.0-preview",
+  "version_num": "0.2.0.0",
+  "include": [
+    "chimster",
+    "docs",
+    "examples",
+    "tools",
+    "native",
+    "projects",
+    "pyproject.toml",
+    "setup.py",
+    "MANIFEST.in",
+    "build_entry.py",
+    "LICENSE",
+    "README.md"
+  ]
+}
