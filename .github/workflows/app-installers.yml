@@ -6,6 +6,9 @@ on:
     paths:
       - 'chimster/**'
       - 'scripts/build_app_release.py'
+      - 'scripts/package_runtime.py'
+      - 'scripts/pyinstaller_hooks/**'
+      - 'build_entry.py'
       - 'scripts/build_native_package.ps1'
       - 'native/nifbridge/**'
       - '.github/workflows/app-installers.yml'
@@ -32,7 +35,7 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - run: python -m pip install ".[viewport,advanced-viewport,dragdrop,archives]" "pyinstaller>=6.12,<7"
+      - run: python -m pip install ".[windows-runtime]" "pyinstaller>=6.12,<7"
       - run: python -m scripts.build_app_release
       - uses: actions/upload-artifact@v4
         with:

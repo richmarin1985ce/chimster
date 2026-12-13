@@ -55,7 +55,7 @@ class CheckpointTests(unittest.TestCase):
 
     def test_staging_against_native_land(self):
         try:
-            from osgeo import gdal, osr
+            import rasterio
             from pyproj import Transformer
             import numpy as np
         except ImportError:
@@ -67,10 +67,9 @@ class CheckpointTests(unittest.TestCase):
         from chimster.fallout66_checkpoints import build
         with TemporaryDirectory() as d:
             p=Path(d);dem=p/'fixture.tif';esm=p/'fixture.esm';route=p/'route.geojson'
-            ds=gdal.GetDriverByName('GTiff').Create(str(dem),120,100,1,gdal.GDT_Float32)
-            ds.SetGeoTransform((-30000,500,0,30000,0,-500))
-            s=osr.SpatialReference();s.ImportFromEPSG(5070);ds.SetProjection(s.ExportToWkt())
-            ds.GetRasterBand(1).WriteArray(np.full((100,120),100,dtype=np.float32));ds=None
+            with rasterio.open(dem,"w",driver="GTiff",width=120,height=100,count=1,dtype="float32",
+                               crs="EPSG:5070",transform=rasterio.transform.from_origin(-30000,30000,500,500)) as ds:
+                ds.write(np.full((100,120),100,dtype=np.float32),1)
             t=Transformer.from_crs(5070,4326,always_xy=True)
             route.write_text(json.dumps({'features':[{'geometry':{'type':'LineString','coordinates':[t.transform(-900,600),t.transform(900,600)]}}]}))
             plugin=build_esm({(-1,0):[(-1,0)],(0,0):[(0,0)]},dem,esm)

@@ -1,4 +1,4 @@
-"""Optional PyFFI-backed legacy NIF geometry export. No third-party code bundled."""
+"""PyFFI-backed legacy NIF geometry export; bundled in the full Windows runtime."""
 from pathlib import Path
 from math import sqrt,isfinite
 from ...lod import validate_mesh
