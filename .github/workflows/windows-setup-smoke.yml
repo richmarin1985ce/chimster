@@ -44,7 +44,7 @@ jobs:
           if (!(Test-Path $key)) { throw 'Uninstall registration missing' }
           Push-Location (Join-Path $dir 'app')
           try {
-            & $python -m chimster ui --smoke-test
+            & $python (Join-Path $env:GITHUB_WORKSPACE 'packaging/windows/smoke-source-ui.py')
             if ($LASTEXITCODE -ne 0) { throw "Installed application smoke test failed" }
           } finally { Pop-Location }
           $u = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
