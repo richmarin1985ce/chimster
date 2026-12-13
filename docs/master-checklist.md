@@ -1,5 +1,11 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 13 — user-zero Windows installation access
+
+- [x] Root README links to the successful main-branch Windows x64 installer artifact (run 49014096941); extraction and expiry are documented. The binary is an unsigned developer preview.
+- [x] Root `INSTALL-WINDOWS.cmd` and `LAUNCH-WINDOWS.cmd` provide an online source setup, local virtual environment and Start Menu shortcut, with a regression test for their entry-point contract.
+- [ ] Physical Windows verification of source setup, native helper and actual game integration. Source setup does not provide the native helper; the packaged build remains the preferred path. Keep final public binary redistribution and licensing gates intact.
+
 ## Headless-first acceptance gate — 2026-12-05
 
 Pause manual Fallout 66 content production; use its requirements only as a test case for Chimster's general capabilities. The user directs Asset Forge and headless operation to be active priorities; this supersedes the earlier procedural expansion pause. Do not certify the UI or retail game runtime from headless fixtures.

@@ -1,5 +1,11 @@
 # Chimster
 
+## Download and install on Windows (x64)
+
+**Recommended — [Download Windows x64 installer preview](https://github.com/richmarin1985ce/chimster/actions/runs/49014096941/artifacts/16634210678)** (sign in to GitHub; [build details](https://github.com/richmarin1985ce/chimster/actions/runs/49014096941)). This successful main-branch build includes the Python runtime and native helper; it is not a signed production release. The artifact expires March 12, 2027. Extract the outer artifact ZIP, then extract the inner `chimster-*-windows-x86_64.zip` to a writable folder. Keep all extracted files together and double-click `chimster.exe`. A separate SHA-256 and installed-runtime report accompany the package. [Latest main installer builds](https://github.com/richmarin1985ce/chimster/actions/workflows/app-installers.yml?query=branch%3Amain+is%3Asuccess).
+
+**Install from the current main source instead:** [Download the complete source ZIP](https://github.com/richmarin1985ce/chimster/archive/refs/heads/main.zip), extract it, then double-click [`INSTALL-WINDOWS.cmd`](INSTALL-WINDOWS.cmd) in the main folder. Setup uses Python 3.11 or 3.12 x64, installs into a local `.venv`, and creates a Start Menu shortcut. Internet access is required for missing prerequisites and Python packages. Use [`LAUNCH-WINDOWS.cmd`](LAUNCH-WINDOWS.cmd) or the Start Menu entry thereafter. Do not move or delete the extracted source folder after setup. The source setup does not build or supply the native Nifly bridge; use the packaged installer preview for that helper. No game installation, retail assets, or proprietary tools are included.
+
 Independent hobby project: an AI-assisted Bethesda modding workshop for Morrowind, classic Oblivion, Fallout 3, New Vegas, Skyrim LE, SE/AE and VR, Fallout 4 and Fallout 4 VR. Starfield and other deferred profiles are not current release targets. No WorkKit or Endable dependency. Manual workflows must remain available.
 
 ## Supported platform
