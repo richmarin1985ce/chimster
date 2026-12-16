@@ -48,3 +48,14 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(g.deletion_review(target)["invalid_records"],[])
         g.records[target]["flags"]=0x20
         self.assertFalse(g.deletion_review(target)["safe"])
+
+    def test_remap_one_shot_iterables(self):
+        a=Slots("P.esp",["A.esm"])
+        b=Slots("P.esp",["B.esm","A.esm"])
+        parts=[(b"LNAM",struct.pack("<I",0x800)),(b"LNAM",bytes(4))]
+        expected=[(b"LNAM",struct.pack("<I",0x01000800)),parts[1]]
+        self.assertEqual(remap_fields("FLST",iter(parts),a,b),expected)
+        opaque=[(b"UNKN",b"opaque")]
+        self.assertEqual(remap_fields("FLST",iter(opaque),a,a),opaque)
+        with self.assertRaises(ValueError):
+            remap_fields("FLST",iter(opaque),a,b)
