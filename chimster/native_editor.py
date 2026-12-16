@@ -258,6 +258,14 @@ class NativeSession:
             self.node(path)
             if self.rows.get(path,{}).get("key") not in self.types:
                 raise ValueError("Cannot duplicate an unresolved or ambiguous record")
+        if operation=="native_container":
+            if "slots" in args or "records" in args:
+                raise ValueError("Container inventory uses the current session index")
+            entries=list(args.get("entries",()))
+            args["entries"]=entries
+            if entries:
+                args["slots"]=self.slots
+                args["records"]={key:{"signature":self.types[key]} for key,_ in entries if key in self.types}
         data=apply(self.profile,self.data,[{"kind":operation,**args}],revision)
         candidate=self.reopen(data)
         new=set(candidate.paths)-set(self.paths)

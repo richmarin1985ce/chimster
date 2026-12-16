@@ -52,6 +52,7 @@ def _common_kind(profile,sig,tag,parts):
             return {("s",b"STRV"):"text",("i",b"INTV"):"int",("f",b"FLTV"):"float"}.get((name[:1],tag))
         return None
     if profile not in _SCALAR_PROFILES:return None
+    if sig==b"KEYM" and profile in ("fallout3","new-vegas") and tag==b"FULL":return "text"
     if sig in _DISPLAY_RECORDS and tag==b"FULL":return "text"
     if sig==b"GMST" and tag==b"DATA":
         name=_cstring(_one(parts,b"EDID"))
@@ -78,6 +79,9 @@ def common_fields(profile,node,localized=False):
 
 def _fixed_properties(profile,sig,tag,raw):
     """Candidate exact-length property adapters, with no reference-bearing bytes exposed."""
+    if profile=="new-vegas" and (sig,tag)==(b"CONT",b"DATA"):
+        flags,weight=struct.unpack("<Bf",raw)
+        return {"respawns":bool(flags&2),"weight":weight}
     if profile=="morrowind":
         key=(sig.decode("ascii"),tag.decode("ascii"))
         if key in tes3_items.SCHEMAS:
@@ -235,6 +239,20 @@ def edit(profile,data,path,tag,occurrence,changes,revision):
         elif sig in (b"NPC_",b"CREA") and tag==b"FLAG":
             updated=tes3_actor_data.flags_edit(sig,raw,**changes)
         else:raise ValueError("No registered typed editor for field")
+    elif profile=="new-vegas" and (sig,tag)==(b"CONT",b"DATA"):
+        if len(raw)!=5 or set(changes)-{"respawns","weight"}:
+            raise ValueError("Unsupported container data")
+        result=bytearray(raw)
+        if "respawns" in changes:
+            flag=changes["respawns"]
+            if type(flag)!=bool:raise ValueError("Expected boolean respawn flag")
+            result[0]=(result[0]&~2)|(2 if flag else 0)
+        if "weight" in changes:
+            weight=changes["weight"]
+            if type(weight) not in (int,float) or not 0<=weight<=1e6:
+                raise ValueError("Invalid container weight")
+            struct.pack_into("<f",result,1,weight)
+        updated=bytes(result)
     elif _property_layout(profile,sig,tag) is not None:
         if len(matches)!=1:raise ValueError("Ambiguous fixed property field")
         updated=_edit_fixed(profile,sig,tag,raw,changes)

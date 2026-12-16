@@ -1,5 +1,13 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 16 — creation, duplication and inventory (Department 2)
+
+- [x] Expose the existing key templates in Fallout 3 and New Vegas and static objects and empty containers in New Vegas through New record. Allow explicit object bounds.
+- [x] Keep compression, unrelated subrecord framing and header metadata when duplicating supported classic Fallout records. Check Editor ID collisions using case folding.
+- [x] Bind New Vegas container entries to current session identities. Filter retarget choices using the inventory writer's supported types. Edit container weight and respawn without changing unrelated bits.
+- [x] 43 focused synthetic tests passed locally, including five new creation and inventory tests.
+- [ ] Exercise the desktop menu on Windows and verify staged plugin copies in game. Populated container creation is available through the session API.
+
 ## December 16 — master resolution and revision history (Department 2)
 
 - [x] Check master order against TES4 headers. Reject duplicate headers and report invalid compressed streams as format errors.

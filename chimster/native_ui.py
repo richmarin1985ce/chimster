@@ -187,27 +187,54 @@ def mount(parent, game=None):
         else:
             identity=s.create_or_duplicate(s.revision,"native_duplicate",path=path,new_id=new)
         remember(old);restore_selection(s.resolve_identity(identity))
-    def create_record():
+    def create_record(kind,label):
         s=state["session"]
         if s is None:raise ValueError("Open a plugin first")
-        if s.profile not in ("morrowind","new-vegas","fallout3"):
-            raise ValueError("Creation templates for this profile are not yet verified")
-        editor_id=simpledialog.askstring("Create miscellaneous item","Editor ID:",parent=parent)
+        revision=s.revision
+        title="Create "+label
+        editor_id=simpledialog.askstring(title,"Editor ID:",parent=parent)
         if editor_id is None:return
-        name=simpledialog.askstring("Create miscellaneous item","Display name:",parent=parent)
-        if name is None:return
-        model=simpledialog.askstring("Create miscellaneous item","Relative NIF model path:",parent=parent)
+        args={}
+        if kind!="static":
+            name=simpledialog.askstring(title,"Display name:",parent=parent)
+            if name is None:return
+            args["name"]=name
+        model=simpledialog.askstring(title,"Relative NIF model path:",parent=parent)
         if model is None:return
-        value=simpledialog.askinteger("Create miscellaneous item","Value:",minvalue=0,maxvalue=2147483647,parent=parent)
-        if value is None:return
-        weight=simpledialog.askfloat("Create miscellaneous item","Weight:",minvalue=0,maxvalue=1000000,parent=parent)
-        if weight is None:return
+        if kind in ("key","misc"):
+            value=simpledialog.askinteger(title,"Value:",minvalue=0,maxvalue=2147483647,parent=parent)
+            if value is None:return
+            args["value"]=value
+        if kind!="static":
+            weight=simpledialog.askfloat(title,"Weight:",minvalue=0,maxvalue=1000000,parent=parent)
+            if weight is None:return
+            args["weight"]=weight
+        if kind=="container":
+            respawns=messagebox.askyesnocancel(title,"Should this container respawn?",parent=parent)
+            if respawns is None:return
+            args["respawns"]=respawns
+        if s.profile!="morrowind":
+            bounds=simpledialog.askstring(title,"Bounds (min X Y Z, max X Y Z):",initialvalue="0 0 0 0 0 0",parent=parent)
+            if bounds is None:return
+            args["bounds"]=[int(x) for x in bounds.replace(","," ").split()]
+        if state["session"] is not s:raise ValueError("Plugin changed during creation")
         old=s.data
         if s.profile=="morrowind":
-            identity=s.create_or_duplicate(s.revision,"create",signature="MISC",new_id=editor_id,name=name,model=model,properties={"value":value,"weight":weight})
+            identity=s.create_or_duplicate(revision,"create",signature="MISC",new_id=editor_id,name=name,model=model,properties={"value":value,"weight":weight})
         else:
-            identity=s.create_or_duplicate(s.revision,"native_misc",editor_id=editor_id,name=name,model=model,value=value,weight=weight,bounds=[0]*6)
+            identity=s.create_or_duplicate(revision,"native_"+kind,editor_id=editor_id,model=model,**args)
         remember(old);restore_selection(s.resolve_identity(identity))
+    def populate_creation_menu():
+        menu.delete(0,"end")
+        session=state["session"]
+        options={"morrowind":("misc",),"fallout3":("misc","key"),
+                 "new-vegas":("misc","key","static","container")}
+        labels={"misc":"Miscellaneous item","key":"Key","static":"Static object","container":"Empty container"}
+        available=options.get(session.profile,()) if session else ()
+        if not available:
+            menu.add_command(label="No templates for this plugin" if session else "Open a plugin first",state="disabled")
+        for kind in available:
+            menu.add_command(label=labels[kind],command=guard(lambda k=kind:create_record(k,labels[k])))
     def retarget():
         path=selected();s=state["session"];revision=s.revision
         fields=s.reference_fields(path)
@@ -343,7 +370,10 @@ def mount(parent, game=None):
     ttk.Button(bar,text="Edit typed field",command=guard(edit_field)).pack(side="left")
     actions=ttk.Frame(parent);actions.pack(fill="x",before=pane)
     ttk.Button(actions,text="Native strings",command=guard(string_table)).pack(side="left")
-    ttk.Button(actions,text="New item",command=guard(create_record)).pack(side="left")
+    new_button=ttk.Menubutton(actions,text="New record")
+    menu=tk.Menu(new_button,tearoff=False,postcommand=populate_creation_menu)
+    new_button.configure(menu=menu)
+    new_button.pack(side="left")
     ttk.Button(actions,text="Duplicate",command=guard(duplicate_record)).pack(side="left")
     ttk.Button(actions,text="Retarget",command=guard(retarget)).pack(side="left")
     ttk.Button(actions,text="Compare",command=guard(compare_record)).pack(side="left")
