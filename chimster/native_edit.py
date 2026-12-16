@@ -19,9 +19,14 @@ def edit_reference(profile,node,slots,index,expected,target,record_types, offset
     if len(candidates)!=1 or index in opaque:
         raise ValueError("ambiguous, stale or unsupported reference")
     field_offset,kinds=candidates[0]
+    if profile=="new-vegas" and sig=="CONT" and tag==b"CNTO" and target is None:
+        raise ValueError("Container inventory requires a non-null item")
     if target is not None and (target not in record_types or
         kinds and record_types[target] not in kinds):
         raise ValueError("unresolved or wrong-type target")
+    if expected==target:
+        # No semantic change: retain exact payload, including the original zlib stream.
+        return node
     compressed=bool(struct.unpack_from("<I",node.header,8)[0]&0x40000)
     data=bytearray(zlib.decompress(node.payload[4:]) if compressed else node.payload)
     pos=0

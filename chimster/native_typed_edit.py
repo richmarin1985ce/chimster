@@ -52,6 +52,7 @@ def _common_kind(profile,sig,tag,parts):
             return {("s",b"STRV"):"text",("i",b"INTV"):"int",("f",b"FLTV"):"float"}.get((name[:1],tag))
         return None
     if profile not in _SCALAR_PROFILES:return None
+    if sig==b"KEYM" and profile in ("fallout3","new-vegas") and tag==b"FULL":return "text"
     if sig in _DISPLAY_RECORDS and tag==b"FULL":return "text"
     if sig==b"GMST" and tag==b"DATA":
         name=_cstring(_one(parts,b"EDID"))
@@ -78,6 +79,9 @@ def common_fields(profile,node,localized=False):
 
 def _fixed_properties(profile,sig,tag,raw):
     """Candidate exact-length property adapters, with no reference-bearing bytes exposed."""
+    if profile=="new-vegas" and (sig,tag)==(b"CONT",b"DATA"):
+        flags,weight=struct.unpack("<Bf",raw)
+        return {"respawns":bool(flags&2),"weight":weight}
     if profile=="morrowind":
         key=(sig.decode("ascii"),tag.decode("ascii"))
         if key in tes3_items.SCHEMAS:
@@ -87,6 +91,13 @@ def _fixed_properties(profile,sig,tag,raw):
         if (sig,tag)==(b"INGR",b"IRDT"):
             d=tes3_items.ingredient_data(raw);return {k:d[k] for k in ("weight","value")}
         if sig in (b"NPC_",b"CREA") and tag==b"NPDT":return tes3_actor_data.decode(sig,raw)
+        if tag==b"FLAG" and sig in (b"NPC_",b"CREA",b"CONT"):
+            if len(raw)!=4:raise ValueError("Invalid FLAG")
+            names=tes3_actor_data.FLAGS[sig] if sig!=b"CONT" else ("organic","respawn")
+            flags=int.from_bytes(raw,"little")
+            return {name:bool(flags&(1<<index)) for index,name in enumerate(names)}
+        if sig in (b"NPC_",b"CREA") and tag in tes3_ai_packages.FORMATS:
+            return tes3_ai_packages.decode(tag,raw)
         if sig in (b"NPC_",b"CREA") and tag==b"AIDT":
             return {**tes3_actor_data.ai_decode(raw),**tes3_items.decode_services(raw)}
         if sig in (b"NPC_",b"CREA",b"CONT") and tag==b"NPCO":
@@ -133,14 +144,23 @@ def _edit_fixed(profile,sig,tag,raw,changes):
     fmt,keys=spec
     if set(changes)-set(keys):raise ValueError("Unsupported property")
     if len(raw)!=struct.calcsize(fmt):raise ValueError("Unexpected property layout size")
-    values=dict(zip(keys,struct.unpack(fmt,raw)))
-    values.update(changes)
+    # Patch only the requested scalar bytes. Repacking untouched floats can
+    # canonicalize signaling NaNs or otherwise rewrite unrelated source bytes.
+    offsets={}
+    offset=0
+    for key,code in zip(keys,fmt[1:]):
+        offsets[key]=(offset,"<"+code)
+        offset+=struct.calcsize("<"+code)
+    output=bytearray(raw)
     for key,v in changes.items():
         if key=="weight":
             if type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=1e6:raise ValueError("Invalid weight")
         elif type(v)!=int or v<0:raise ValueError("Invalid integer property")
-    try:return struct.pack(fmt,*(values[k] for k in keys))
-    except (struct.error,OverflowError) as exc:raise ValueError("Property outside native range") from exc
+        try:
+            offset,field_fmt=offsets[key]
+            struct.pack_into(field_fmt,output,offset,v)
+        except (struct.error,OverflowError) as exc:raise ValueError("Property outside native range") from exc
+    return bytes(output)
 
 def property_fields(profile,node,localized=False):
     """Field-level editor rows, including repeated typed inventory/effect entries."""
@@ -151,11 +171,13 @@ def property_fields(profile,node,localized=False):
     for tag,raw in parts:
         occurrence=counts.get(tag,0);counts[tag]=occurrence+1
         try:
-            if tag not in (b"CNTO",b"NPCO",b"ENAM",b"LVLO",b"INTV") and sum(k==tag for k,_ in parts)!=1:continue
+            repeated=tag in (b"CNTO",b"NPCO",b"ENAM",b"LVLO",b"INTV") or (
+                tes3 and node.signature in (b"NPC_",b"CREA") and tag in tes3_ai_packages.FORMATS)
+            if not repeated and sum(k==tag for k,_ in parts)!=1:continue
             values=_fixed_properties(profile,node.signature,tag,raw)
             if values is None and profile in _SCALAR_PROFILES and tag==b"CNTO" and node.signature in (b"NPC_",b"CONT",b"CREA"):
                 if len(raw)==8:values={"count":struct.unpack_from("<i",raw,4)[0]}
-            if values is not None and all(type(v) in (int,float,bool) and (type(v)!=float or math.isfinite(v)) for v in values.values()):
+            if values is not None and all(type(v) in (int,float,bool,str) and (type(v)!=float or math.isfinite(v)) for v in values.values()):
                 rows.append({"tag":tag.decode("ascii"),"occurrence":occurrence,"type":"properties","value":values})
         except (ValueError,UnicodeError,struct.error,OverflowError):continue
     return rows
@@ -182,6 +204,8 @@ def edit(profile,data,path,tag,occurrence,changes,revision):
     if type(occurrence)!=int or not 0<=occurrence<len(matches):raise ValueError("Missing field")
     raw=matches[occurrence]
     sig=node.signature
+    if not tes3 and tag not in (b"CNTO",b"LVLO") and len(matches)!=1:
+        raise ValueError("Ambiguous singleton property field")
     kind=_common_kind(profile,sig,tag,parts)
     if kind:
         if len(matches)!=1 or set(changes)!={"value"} or (localized and kind=="text"):
@@ -215,6 +239,20 @@ def edit(profile,data,path,tag,occurrence,changes,revision):
         elif sig in (b"NPC_",b"CREA") and tag==b"FLAG":
             updated=tes3_actor_data.flags_edit(sig,raw,**changes)
         else:raise ValueError("No registered typed editor for field")
+    elif profile=="new-vegas" and (sig,tag)==(b"CONT",b"DATA"):
+        if len(raw)!=5 or set(changes)-{"respawns","weight"}:
+            raise ValueError("Unsupported container data")
+        result=bytearray(raw)
+        if "respawns" in changes:
+            flag=changes["respawns"]
+            if type(flag)!=bool:raise ValueError("Expected boolean respawn flag")
+            result[0]=(result[0]&~2)|(2 if flag else 0)
+        if "weight" in changes:
+            weight=changes["weight"]
+            if type(weight) not in (int,float) or not 0<=weight<=1e6:
+                raise ValueError("Invalid container weight")
+            struct.pack_into("<f",result,1,weight)
+        updated=bytes(result)
     elif _property_layout(profile,sig,tag) is not None:
         if len(matches)!=1:raise ValueError("Ambiguous fixed property field")
         updated=_edit_fixed(profile,sig,tag,raw,changes)
