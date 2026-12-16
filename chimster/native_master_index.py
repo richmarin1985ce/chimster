@@ -4,8 +4,12 @@ from .record_graph import Slots
 from .native_catalog import inspect_node
 from .loadorder import plugin_name
 import struct
+import zlib
 
 def index_masters(profile,directory,roots):
+    roots=tuple(plugin_name(n) for n in roots)
+    if len(set(roots))!=len(roots):raise ValueError("Duplicate master root")
+    rank={n:i for i,n in enumerate(roots)}
     files={}
     for p in directory.iterdir():
         if p.is_file() and p.suffix.lower() in (".esm",".esp",".esl"):
@@ -19,11 +23,19 @@ def index_masters(profile,directory,roots):
     issues=[]
     provenance={}
     ambiguous=set()
-    def visit(name,depth=0):
+    # If any dependency chain is incomplete, its unseen records could override
+    # even a successfully parsed master. Never advertise partial winners as
+    # trusted reference targets.
+    fatal={"cycle","missing-master","unreadable-master","master-order-conflict"}
+    def visit(name,depth=0,root=None):
         if depth>254:raise ValueError("master nesting limit")
         name=plugin_name(name)
+        if root is None:root=name
         if name in active:
             issues.append(("cycle",name));return
+        if rank.get(name,-1)>rank[root]:
+            issues.append(("master-order-conflict",root,name))
+            return
         if name in loaded:return
         if name not in files:
             issues.append(("missing-master",name));return
@@ -34,7 +46,7 @@ def index_masters(profile,directory,roots):
                 raise ValueError("wrong header")
             masters=[raw.rstrip(b"\0").decode("cp1252") for tag,raw in subrecords(profile,nodes[0]) if tag==b"MAST"]
             slots=Slots(name,masters)
-            for master in masters:visit(master,depth+1)
+            for master in masters:visit(master,depth+1,root)
             local={}
             local_records={}
             def walk(records):
@@ -51,8 +63,9 @@ def index_masters(profile,directory,roots):
                             if deleted:local_records[key]=None
                             else:
                                 try:local_records[key]=inspect_node(profile,node,slots)
-                                except (ValueError,struct.error) as exc:
+                                except (ValueError,struct.error,zlib.error) as exc:
                                     local_records[key]={"edges":[],"opaque":[-1]}
+                                    ambiguous.add(key)
                                     issues.append(("unreadable-record",name,str(key),str(exc)))
             walk(nodes)
             for key,kind in local.items():
@@ -64,8 +77,13 @@ def index_masters(profile,directory,roots):
             types.update(local)
             records.update(local_records)
             loaded.add(name)
-        except (OSError,ValueError,struct.error) as exc:
+        except (OSError,ValueError,struct.error,zlib.error) as exc:
             issues.append(("unreadable-master",name,str(exc)))
         finally:active.remove(name)
     for name in roots:visit(name)
-    return {k:v for k,v in types.items() if v is not None and k not in ambiguous},{"loaded":sorted(loaded),"issues":issues,"records":{k:v for k,v in records.items() if v is not None and k not in ambiguous},"provenance":provenance,"ambiguous":sorted(ambiguous)}
+    complete=not any(issue[0] in fatal for issue in issues)
+    trusted={k:v for k,v in types.items() if v is not None and k not in ambiguous} if complete else {}
+    return trusted,{"loaded":sorted(loaded),"issues":issues,
+                    "records":{k:records[k] for k in trusted},
+                    "provenance":provenance,"ambiguous":sorted(ambiguous),
+                    "complete_dependency_chain":complete}

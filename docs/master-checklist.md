@@ -1,5 +1,14 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 16 — native record integrity (Department 2)
+
+- [x] Preserve exact original compression and XXXX framing for no-op native payload and reference edits; keep existing extended framing for equal-length changes.
+- [x] Patch only requested fixed-layout property bytes and reject ambiguous TES4 singleton fields consistently with the inspector.
+- [x] Expose existing TES3 actor/container FLAG codecs and repeated AI package fields through the typed inspector; reserved bits and package padding remain intact.
+- [x] Fail closed on missing, cyclic, unreadable or explicitly misordered master dependency chains; withhold unreadable/ambiguous master records from target selection. A local override with a conflicting known origin type remains inspectable but cannot be used as a typed target.
+- [x] 30 focused tests passed against exact-main source dependencies plus this change (13 new, 17 existing); no retail game files used.
+- [ ] Full repository CI, Windows desktop smoke and independent native game fixtures remain acceptance gates. Next: stable origin-slot binding/remap across more native layouts, cross-profile reference catalog coverage and native VCS semantics.
+
 ## December 13 — desktop layout and startup isolation
 
 - [x] Menu-based workbench retains all 32 editors, with Project and 3D viewport pinned and at most one additional tool visible. Window title is Chimster.

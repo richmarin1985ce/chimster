@@ -45,7 +45,16 @@ def replace(profile,data,path,tag,occurrence,expected,replacement,revision,*,ope
                             n=len(replacement)
                             output_tag=insert_tag if insert_tag is not None else tag
                             prefix=struct.pack("<4sI",output_tag,n) if tes3 else (struct.pack("<4sH",output_tag,n) if n<=65535 else struct.pack("<4sHI4sH",b"XXXX",4,n,output_tag,0))
-                            encoded=prefix+replacement
+                            # A same-size replacement does not need new framing. Preserve
+                            # the original XXXX encoding and any ignored short-size bytes.
+                            if operation=="replace" and n==size:
+                                if expected==replacement:
+                                    # Preserve the exact compressed stream as well as framing.
+                                    payload=node.payload
+                                    break
+                                encoded=raw[start:pos]+replacement
+                            else:
+                                encoded=prefix+replacement
                             if operation=="remove":encoded=b""
                             elif operation=="before":encoded+=raw[start:end]
                             elif operation=="after":encoded=raw[start:end]+encoded
@@ -54,7 +63,8 @@ def replace(profile,data,path,tag,occurrence,expected,replacement,revision,*,ope
                     pos=end
                 else:raise ValueError("Subrecord not found")
                 if len(raw)>64*1024*1024:raise ValueError("Payload limit")
-                payload=struct.pack("<I",len(raw))+zlib.compress(raw) if compressed else raw
+                if operation!="replace" or expected!=replacement:
+                    payload=struct.pack("<I",len(raw))+zlib.compress(raw) if compressed else raw
                 struct.pack_into("<I",header,4,len(payload))
             out.append(bytes(header)+payload)
         return b"".join(out)

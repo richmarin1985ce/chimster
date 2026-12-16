@@ -35,9 +35,12 @@ class NativeSession:
                     if key is not None:
                         self.paths.setdefault(key,[]).append(path)
                         deleted=(any(k==b"DELE" for k,_ in row["parts"]) or bool(struct.unpack_from("<I",node.header,12)[0]&0x20)) if self.profile=="morrowind" else bool(struct.unpack_from("<I",node.header,8)[0]&0x20)
-                        if deleted:
+                        kind=node.signature.decode("ascii")
+                        if deleted or (key in self.external_types and self.external_types[key]!=kind):
+                            # An override cannot change the type of its origin record.
+                            # Keep it inspectable, but do not bind or edit through it.
                             self.types.pop(key,None)
-                        else:self.types[key]=node.signature.decode("ascii")
+                        else:self.types[key]=kind
         walk(self.nodes)
         for key,paths in self.paths.items():
             if len(paths)!=1:self.types.pop(key,None)
