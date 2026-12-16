@@ -23,6 +23,7 @@ def index_masters(profile,directory,roots):
     issues=[]
     provenance={}
     ambiguous=set()
+    signatures={}
     # If any dependency chain is incomplete, its unseen records could override
     # even a successfully parsed master. Never advertise partial winners as
     # trusted reference targets.
@@ -49,17 +50,21 @@ def index_masters(profile,directory,roots):
             for master in masters:visit(master,depth+1,root)
             local={}
             local_records={}
+            local_signatures={}
             def walk(records):
                 for node in records:
                     if node.signature==b"GRUP":walk(node.children)
-                    elif node.signature!=b"TES4":
+                    elif node.signature in (b"TES3",b"TES4"):
+                        raise ValueError("Unexpected second plugin header")
+                    else:
                         key=slots.decode(struct.unpack_from("<I",node.header,12)[0])
                         if key is not None:
                             if key in local:
                                 issues.append(("duplicate-identity",name,str(key)))
                                 ambiguous.add(key)
                             deleted=bool(struct.unpack_from("<I",node.header,8)[0]&0x20)
-                            local[key]=None if deleted else node.signature.decode("ascii")
+                            local_signatures[key]=node.signature.decode("ascii")
+                            local[key]=None if deleted else local_signatures[key]
                             if deleted:local_records[key]=None
                             else:
                                 try:local_records[key]=inspect_node(profile,node,slots)
@@ -67,12 +72,17 @@ def index_masters(profile,directory,roots):
                                     local_records[key]={"edges":[],"opaque":[-1]}
                                     ambiguous.add(key)
                                     issues.append(("unreadable-record",name,str(key),str(exc)))
-            walk(nodes)
+            walk(nodes[1:])
             for key,kind in local.items():
-                previous=types.get(key)
-                if previous is not None and kind is not None and previous!=kind:
-                    issues.append(("override-type-conflict",name,str(key),previous,kind))
+                previous=signatures.get(key)
+                signature=local_signatures[key]
+                if key.origin!=name and previous is None:
+                    issues.append(("missing-override-origin",name,str(key)))
                     ambiguous.add(key)
+                if previous is not None and previous!=signature:
+                    issues.append(("override-type-conflict",name,str(key),previous,signature))
+                    ambiguous.add(key)
+                signatures.setdefault(key,signature)
                 provenance.setdefault(key,[]).append((name,kind))
             types.update(local)
             records.update(local_records)

@@ -1,5 +1,13 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 16 — master resolution and revision history (Department 2)
+
+- [x] Check master order against TES4 headers. Reject duplicate headers and report invalid compressed streams as format errors.
+- [x] After Load masters, keep unverified overrides inspectable and exclude them from typed editing, duplication and reference selection. Preserve this constraint through edits, undo and redo. Restore selection by persistent identity.
+- [x] Detect orphan master overrides and type changes across deletion. Recompute field remaps from the declared schema and compare optional caller-supplied master orders before application.
+- [x] 38 focused synthetic tests passed locally across four existing test modules and eight new cases. Desktop source compiled.
+- [ ] Verify the packaged desktop and independent game fixtures. Master indexing remains explicit. Field remap previews do not rewrite a whole plugin.
+
 ## December 16 — native record integrity (Department 2)
 
 - [x] Preserve exact original compression and XXXX framing for no-op native payload and reference edits; keep existing extended framing for equal-length changes.

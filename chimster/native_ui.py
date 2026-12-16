@@ -123,13 +123,11 @@ def mount(parent, game=None):
         if s.slots is None:raise ValueError("TES3 master indexing not supported yet")
         directory=filedialog.askdirectory(title="Choose plugin master directory")
         if not directory:return
-        from .native_master_index import index_masters
-        types,report=index_masters(s.profile,Path(directory),s.slots.names[:-1])
-        candidate=NativeSession(s.profile,s.data,s.slots,types,report.pop("records",{}))
+        candidate,report=s.with_masters(Path(directory))
         state["session"]=candidate
         state["master_report"]=report
         refresh()
-        show({"master_index":report,"external_types":len(types),"diagnostics":candidate.validate()})
+        show({"master_index":report,"external_types":len(candidate.external_types),"diagnostics":candidate.validate()})
     def restore_selection(path):
         refresh()
         for item,record_path in state["paths"].items():
@@ -318,9 +316,15 @@ def mount(parent, game=None):
         source="redo" if reverse else "undo";destination="undo" if reverse else "redo"
         if not state[source]:raise ValueError("No history in that direction")
         path=selected() if tree.selection() else ()
-        candidate=NativeSession(s.profile,state[source][-1],s.slots,s.external_types,s.external_records)
+        key=s.rows.get(path,{}).get("key")
+        candidate=s.reopen(state[source][-1])
         state[source].pop();state[destination].append(s.data);state["session"]=candidate
-        restore_selection(path)
+        matches=candidate.paths.get(key,())
+        if len(matches)==1:
+            restore_selection(matches[0])
+        else:
+            refresh()
+            show("Selection unavailable in this revision")
     def export():
         s=state["session"];source=state["source"]
         if s is None:raise ValueError("Open a plugin first")

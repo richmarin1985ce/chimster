@@ -2,7 +2,7 @@
 from hashlib import sha256
 import struct
 from .native_identity import token, parse_token
-from .native_parser import parse
+from .native_parser import parse, subrecords
 from .native_catalog import inspect_node
 from .native_serialization import serialize, replace_payload
 from .native_edit import edit_reference
@@ -10,16 +10,38 @@ from .native_dependencies import Dependencies
 from .native_remap_plan import plan
 
 class NativeSession:
-    def __init__(self, profile, data, slots, external_types=None, external_records=None):
+    def __init__(self, profile, data, slots, external_types=None, external_records=None, *, masters_indexed=False):
         self.profile=profile
         self.data=bytes(data)
         self.slots=slots
+        self.masters_indexed=masters_indexed
         self.external_types=dict(external_types or {})
         self.external_records=dict(external_records or {})
         self.refresh()
 
+    def with_masters(self,directory):
+        """Attach explicit dependency evidence, including failed or empty indexes."""
+        from .native_master_index import index_masters
+        if self.slots is None:raise ValueError("TES3 master indexing unsupported")
+        types,report=index_masters(self.profile,directory,self.slots.names[:-1])
+        session=NativeSession(self.profile,self.data,self.slots,types,report.pop("records"),
+                              masters_indexed=True)
+        return session,report
+
+    def reopen(self,data):
+        """Keep the same identity and dependency constraints across staged revisions."""
+        return NativeSession(self.profile,data,self.slots,self.external_types,self.external_records,
+                             masters_indexed=self.masters_indexed)
+
     def refresh(self):
         self.nodes=parse(self.profile,self.data)
+        if self.nodes and self.nodes[0].signature==b"TES4":
+            from .loadorder import plugin_name
+            masters=tuple(plugin_name(raw.rstrip(b"\0").decode("cp1252"))
+                          for tag,raw in subrecords(self.profile,self.nodes[0]) if tag==b"MAST")
+            if self.slots is None or masters!=self.slots.names[:-1]:
+                raise ValueError("Master slots disagree with plugin header")
+        self.unverified_overrides=set()
         self.rows={}
         self.paths={}
         self.types=dict(self.external_types)
@@ -28,7 +50,9 @@ class NativeSession:
                 path=prefix+(i,)
                 if node.signature==b"GRUP":
                     walk(node.children,path)
-                elif node.signature not in (b"TES3",b"TES4"):
+                elif node.signature in (b"TES3",b"TES4"):
+                    if path!=(0,):raise ValueError("Unexpected second plugin header")
+                else:
                     row=inspect_node(self.profile,node,self.slots)
                     self.rows[path]=row
                     key=row["key"]
@@ -36,7 +60,10 @@ class NativeSession:
                         self.paths.setdefault(key,[]).append(path)
                         deleted=(any(k==b"DELE" for k,_ in row["parts"]) or bool(struct.unpack_from("<I",node.header,12)[0]&0x20)) if self.profile=="morrowind" else bool(struct.unpack_from("<I",node.header,8)[0]&0x20)
                         kind=node.signature.decode("ascii")
-                        if deleted or (key in self.external_types and self.external_types[key]!=kind):
+                        if (self.masters_indexed and self.slots is not None
+                                and key.origin!=self.slots.names[-1] and key not in self.external_types):
+                            self.unverified_overrides.add(key)
+                        if deleted or key in self.unverified_overrides or (key in self.external_types and self.external_types[key]!=kind):
                             # An override cannot change the type of its origin record.
                             # Keep it inspectable, but do not bind or edit through it.
                             self.types.pop(key,None)
@@ -57,7 +84,7 @@ class NativeSession:
         for key,row in external.items():
             edges.extend((key,e[2]) for e in row["edges"])
             if row["opaque"]:opaque.add(key)
-        self.dependencies=Dependencies(edges,set(self.paths)|set(external),opaque)
+        self.dependencies=Dependencies(edges,(set(self.paths)|set(external)) & set(self.types),opaque)
         self.revision=sha256(self.data).hexdigest()
 
     def identity_token(self,path):
@@ -92,6 +119,8 @@ class NativeSession:
             key=row["key"]
             if key is None:
                 issues.append(("unidentified-record",path))
+            elif key in self.unverified_overrides:
+                issues.append(("unverified-override",path,key))
             elif key in self.external_types:
                 actual=self.node(path).signature.decode("ascii")
                 if actual!=self.external_types[key]:
@@ -132,7 +161,7 @@ class NativeSession:
         if revision!=self.revision:
             raise ValueError("stale session")
         if not isinstance(edits,(list,tuple)) or not 1<=len(edits)<=256:raise ValueError("expected bounded reference edit batch")
-        candidate=NativeSession(self.profile,self.data,self.slots,self.external_types,self.external_records)
+        candidate=self.reopen(self.data)
         for edit in edits:
             if len(edit)==4:
                 path,index,expected,target=edit
@@ -149,7 +178,7 @@ class NativeSession:
                 raise ValueError("missing, deleted or ambiguous record identity")
             updated=edit_reference(self.profile,node,self.slots,index,expected,target,candidate.types,offset=offset)
             data=replace_payload(self.profile,candidate.data,path,node.payload,updated.payload)
-            candidate=NativeSession(self.profile,data,self.slots,self.external_types,self.external_records)
+            candidate=self.reopen(data)
         self.__dict__.update(candidate.__dict__)
         return self.revision
 
@@ -158,6 +187,7 @@ class NativeSession:
         from .native_typed_edit import property_fields
         path=tuple(path)
         if path not in self.rows:raise ValueError("Select a record")
+        if self.rows[path]["key"] not in self.types:return []
         root=self.nodes[0]
         localized=root.signature==b"TES4" and bool(struct.unpack_from("<I",root.header,8)[0]&0x80)
         return property_fields(self.profile,self.node(path),localized)
@@ -168,7 +198,7 @@ class NativeSession:
         if revision!=self.revision:raise ValueError("stale session")
         if not isinstance(edits,(list,tuple)) or not 1<=len(edits)<=256:
             raise ValueError("expected bounded nonempty edit batch")
-        candidate=NativeSession(self.profile,self.data,self.slots,self.external_types,self.external_records)
+        candidate=self.reopen(self.data)
         for selector,tag,occurrence,changes in edits:
             path=candidate.resolve_identity(selector) if isinstance(selector,str) else tuple(selector)
             if path not in candidate.rows:raise ValueError("not an editable record")
@@ -177,7 +207,7 @@ class NativeSession:
                 raise ValueError("missing, deleted or ambiguous record identity")
             if not isinstance(tag,bytes) or len(tag)!=4:raise ValueError("invalid field tag")
             data=edit(self.profile,candidate.data,path,tag,occurrence,changes,candidate.revision)
-            updated=NativeSession(self.profile,data,self.slots,self.external_types,self.external_records)
+            updated=self.reopen(data)
             if updated.paths!=candidate.paths or updated.types!=candidate.types:
                 raise ValueError("typed edit changed record identities or types")
             candidate=updated
@@ -222,8 +252,14 @@ class NativeSession:
         from .native_transactions import apply
         if operation not in ("create","duplicate","native_misc","native_key","native_static","native_container","native_duplicate"):
             raise ValueError("unsupported creation operation")
+        if "kind" in args:raise ValueError("Conflicting operation kind")
+        if operation in ("duplicate","native_duplicate"):
+            path=(args.get("index"),) if operation=="duplicate" else tuple(args.get("path",()))
+            self.node(path)
+            if self.rows.get(path,{}).get("key") not in self.types:
+                raise ValueError("Cannot duplicate an unresolved or ambiguous record")
         data=apply(self.profile,self.data,[{"kind":operation,**args}],revision)
-        candidate=NativeSession(self.profile,data,self.slots,self.external_types,self.external_records)
+        candidate=self.reopen(data)
         new=set(candidate.paths)-set(self.paths)
         if len(new)!=1 or not set(self.paths)<=set(candidate.paths):
             raise ValueError("creation changed existing identities")

@@ -47,7 +47,10 @@ def subrecords(profile, node, limit=64*1024*1024):
         if expected > limit:
             raise ValueError("decompression limit")
         dec = zlib.decompressobj()
-        data = dec.decompress(data[4:], expected+1)
+        try:
+            data = dec.decompress(data[4:], expected+1)
+        except zlib.error as exc:
+            raise ValueError("invalid compressed record stream") from exc
         if len(data)!=expected or not dec.eof or dec.unused_data or dec.unconsumed_tail:
             raise ValueError("invalid compressed record")
     if len(data)>limit:
