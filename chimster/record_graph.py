@@ -71,6 +71,7 @@ def references(signature, parts, slots):
 
 def remap_fields(signature, parts, source, destination):
     """Review-only transform: refuse slot changes when any opaque field exists."""
+    parts=list(parts)
     edges,opaque=references(signature,parts,source)
     if opaque and source.names!=destination.names:
         raise ValueError("opaque fields prevent safe remap")
