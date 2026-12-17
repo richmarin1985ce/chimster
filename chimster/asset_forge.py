@@ -22,10 +22,29 @@ class Session:
         self.materials={}
         self.past=[];self.future=[]
         self.collision=None;self.collision_stale=False
+        self.rig=None;self.concept=None
+    def attach_concept(self,path):
+        from .asset_concept import reference
+        self.concept=reference(path)
+    def set_rig(self,rig):
+        from .asset_rig import Rig
+        self.rig=Rig.from_data(rig.data(),len(self.mesh.vertices))
+        # Old geometry revisions cannot be restored with a new binding.
+        self.past.clear();self.future.clear()
+    def posed(self,angles=None):
+        if self.rig:return self.rig.deform(self.mesh,angles)
+        if angles:raise ValueError("No skeletal binding")
+        return self.mesh
+    def export_glb(self,path,pose=None):
+        from .asset_glb import export
+        return export(self,path,pose)
     def groups(self):
         return sorted({m for _,m in self.mesh.faces})
     def commit(self,mesh,materials,*,collision_update=False,collision=None):
         checked(mesh)
+        if self.rig and (mesh.vertices!=self.mesh.vertices or
+                         [t for t,_ in mesh.faces]!=[t for t,_ in self.mesh.faces]):
+            raise ValueError("Rigged rest geometry is locked; rebind skin before topology or vertex changes")
         self.past.append((self.mesh,self.materials,self.collision,self.collision_stale))
         self.past=self.past[-5:];self.future.clear()
         if collision_update:
@@ -172,8 +191,10 @@ class Session:
         return {**self.mesh.stats(),"bounds":bounds(self.mesh),"materials":self.groups(),
                 "bindings":deepcopy(self.materials)}
     def export_obj(self,path):
+        if self.rig:raise ValueError("OBJ cannot retain skin; use GLB")
         write_obj(self.mesh,path)
     def export_nif(self,path,game,scale,helper=None,box_collision=False,compound=False):
+        if self.rig:raise ValueError("Native skinned NIF export is not supported; use portable GLB")
         if compound and (self.collision is None or self.collision_stale or box_collision):
             raise ValueError("Review compound collision before export; choose one collision mode")
         if compound and game not in ("fallout3","newvegas"):raise ValueError("Compound collision is FO3/FNV only")

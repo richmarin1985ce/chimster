@@ -1,5 +1,14 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 17 — Asset Forge concept-to-rig study
+
+- [x] Original concept art and four authored Roman-salvage blockout assets; both outfits fitted to original 16-joint mannequins with elbow/knee blend and rigid weapon attachments.
+- [x] Bounded PNG/JPEG concept reference embedding with SHA-256, versioned color/rig project persistence, rest/pose viewport and protected rig geometry.
+- [x] Portable GLB export with normalized weights, inverse bind matrices, joint hierarchy, vertex colors and a repeatable pose animation; original DDS swatches for static native export.
+- [x] Local asset regression run: 18 passed, including seven new rig/reference/export tests; native weapon roundtrip added to compiled-helper CI.
+- [ ] Verify exact CI head and merged revision. Production UVs, texture/detail pass, full interactive rig/weight tools, native skinned NIF partition/slot/skeleton mapping, and retail equip/animation tests remain open. No overall readiness change.
+
+
 ## December 17 — native record integrity deep dive
 
 - [x] Shared bounded decompression and subrecord span parsing; malformed compressed streams report structural errors instead of leaking codec exceptions.

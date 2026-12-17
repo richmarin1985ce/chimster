@@ -80,3 +80,19 @@ class ModernNifTests(unittest.TestCase):
                     collision=extract_collision(p,os.environ["CHIMSTER_NIFBRIDGE"],7)
                     self.assertEqual(len(collision["vertices"]),8*8)
                     self.assertEqual(len(collision["triangles"]),8*12)
+
+
+    @unittest.skipUnless(os.environ.get("CHIMSTER_NIFBRIDGE"),"optional compiled native backend")
+    def test_original_legion_weapons(self):
+        from chimster.asset_legion import NAMES,weapon
+        import subprocess
+        with TemporaryDirectory() as d:
+            for name in NAMES[:2]:
+                s=weapon(name);p=Path(d)/(name+".nif")
+                result=s.export_nif(p,"newvegas",1,os.environ["CHIMSTER_NIFBRIDGE"])
+                self.assertEqual(result["triangles"],len(s.mesh.faces))
+                r=subprocess.run([os.environ["CHIMSTER_NIFBRIDGE"],"extract-mesh",str(p)],
+                                 capture_output=True,text=True,timeout=60)
+                self.assertEqual(r.returncode,0,r.stderr)
+                self.assertIn("CHIMSTER_IMPORT_1 "+str(len(s.groups())),r.stdout)
+                self.assertIn("legion_study",r.stdout)
