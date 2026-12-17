@@ -35,6 +35,7 @@ OFFSETS={
  b"SPEL":{b"EFID":[0]},b"ALCH":{b"ENIT":[8,16],b"EFID":[0]},
 }
 def rewrite(sig,parts,remap):
+    parts=list(parts)
     tags="".join(k.decode("ascii") for k,_ in parts)
     if sig not in PATTERNS or re.fullmatch(PATTERNS[sig],tags) is None:raise ValueError("unknown generated record layout")
     result=[];changed=0;perk=None

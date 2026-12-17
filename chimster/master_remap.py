@@ -1,7 +1,7 @@
 """Conservative master-table changes for known generated FNV layouts."""
 from pathlib import Path
 import struct,hashlib,zlib
-from .native_parser import Node,subrecords
+from .native_parser import Node,record_payload,subrecord_spans
 from .historical_schema import BASE,PARENTS
 from .world_remap_schema import PATTERNS as WORLD_PATTERNS,rewrite_world
 from .quest_remap_schema import PATTERNS as QUEST_PATTERNS,rewrite_quest
@@ -71,7 +71,9 @@ def reorder(source,output,masters,*,allow_set_change=False):
         if actual not in kinds:raise ValueError("wrong typed reference: "+str(key))
         return remap_link(v)
     sig,n,flags,form,*_=HEADER.unpack_from(raw)
-    header=list(subs(raw[24:24+n]));tags=[k for k,_ in header]
+    header_raw=raw[24:24+n]
+    header_spans=list(subrecord_spans("new-vegas",header_raw))
+    header=[(k,header_raw[start:end]) for k,_,start,end in header_spans];tags=[k for k,_ in header]
     prefix=3 if tags[:3]==[b"HEDR",b"CNAM",b"SNAM"] else 2
     if tags[:2]!=[b"HEDR",b"CNAM"] or tags[prefix:]!=[k for _ in old for k in (b"MAST",b"DATA")]:raise ValueError("unsupported TES4 header schema")
     if prefix==3:text(header[2][1])
@@ -79,7 +81,20 @@ def reorder(source,output,masters,*,allow_set_change=False):
     if len(header[0][1])!=12:raise ValueError("invalid HEDR")
     text(header[1][1])
     if any(len(v)!=8 for k,v in header[prefix:] if k==b"DATA"):raise ValueError("invalid master DATA")
-    body=b"".join(sub(k,v) for k,v in header[:prefix])+b.header()
+    # Retain the original master metadata and exact subrecord framing for
+    # existing masters. Generate headers only for explicitly added masters.
+    original_masters={}
+    for slot,name in enumerate(old):
+        m=header_spans[prefix+slot*2]
+        d=header_spans[prefix+slot*2+1]
+        original_masters[name]=header_raw[m[1]:d[3]]
+    new_master_frames=[]
+    for name,path in zip(b.names,b.paths):
+        if name in original_masters:
+            new_master_frames.append(original_masters[name])
+        else:
+            new_master_frames.append(sub(b"MAST",path.name.encode("cp1252")+b"\0")+sub(b"DATA",struct.pack("<Q",path.stat().st_size)))
+    body=header_raw[:header_spans[prefix-1][3]]+b"".join(new_master_frames)
     result=[raw[:4]+struct.pack("<I",len(body))+raw[8:24]+body];i=24+n
     links=0
     group_changes=0;compressed_count=0
@@ -119,20 +134,20 @@ def reorder(source,output,masters,*,allow_set_change=False):
             if k==b"REFR" and bool(flags&0x400)!=(typ==8):raise ValueError("reference persistence bucket mismatch")
             compressed=bool(flags&0x40000)
             original=raw[j+24:stop]
-            parts=list(subrecords("new-vegas",Node(k,raw[j:j+24],original)))
+            unpacked=record_payload("new-vegas",Node(k,raw[j:j+24],original))
+            spans=list(subrecord_spans("new-vegas",unpacked))
+            parts=[(tag,unpacked[start:end]) for tag,_,start,end in spans]
             tags=tuple(t for t,_ in parts)
             if k==b"FLST":
                 if not tags or tags[0]!=b"EDID" or any(t!=b"LNAM" for t in tags[1:]):raise ValueError("unknown list fields")
+                text(parts[0][1])
                 new=[]
                 for tag,v in parts:
                     if tag==b"LNAM":
                         if len(v)!=4:raise ValueError("invalid LNAM")
-                        before=struct.unpack("<I",v)[0];after=remap(before)
+                        before=struct.unpack("<I",v)[0]
                         if not before:raise ValueError("null list reference")
-                        if before>>24<len(old):
-                            rec=b.records.get((slots[before>>24],before&0xffffff))
-                            if rec is None or rec["flags"]&0x20:raise ValueError("unresolved external reference")
-                        elif not any(r["origin"]==slots[-1] and r["local_id"]==before&0xffffff and not r["flags"]&0x20 for r in report["records"]):raise ValueError("unresolved local reference")
+                        after=remap_link(before)
                         v=struct.pack("<I",after);links+=int(after!=before)
                     new.append(sub(tag,v))
                 payload=b"".join(new)
@@ -163,11 +178,22 @@ def reorder(source,output,masters,*,allow_set_change=False):
                     elif k==b"GMST" and tag==b"DATA":
                         prefix=text(parts[0][1])[:1]
                         if prefix=="s":text(v)
-                        elif prefix not in "if" or len(v)!=4:raise ValueError("unknown setting")
+                        elif prefix not in ("i","f") or len(v)!=4:raise ValueError("unknown setting")
                 payload=b"".join(sub(tag,value) for tag,value in parts)
+            # All supported remaps are fixed-width. Copy only changed value
+            # bytes into the original frames, preserving XXXX and unknown
+            # header/reserved bytes instead of normalizing the field stream.
+            rewritten=list(subs(payload))
+            if len(rewritten)!=len(parts):raise ValueError("remap changed subrecord count")
+            preserved=bytearray(unpacked)
+            for (tag,_,field_start,field_end),(new_tag,value) in zip(spans,rewritten):
+                if new_tag!=tag or len(value)!=field_end-field_start:
+                    raise ValueError("remap changed field extent")
+                preserved[field_start:field_end]=value
+            payload=bytes(preserved)
             if compressed:
                 compressed_count+=1
-                payload=struct.pack("<I",len(payload))+zlib.compress(payload)
+                payload=original if payload==unpacked else struct.pack("<I",len(payload))+zlib.compress(payload)
             records.append(raw[j:j+4]+struct.pack("<III",len(payload),flags,remap(fid))+raw[j+16:j+24]+payload)
             previous=struct.pack("<I",fid);j=stop
         records=b"".join(records)

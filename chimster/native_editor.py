@@ -35,9 +35,10 @@ class NativeSession:
                     if key is not None:
                         self.paths.setdefault(key,[]).append(path)
                         deleted=(any(k==b"DELE" for k,_ in row["parts"]) or bool(struct.unpack_from("<I",node.header,12)[0]&0x20)) if self.profile=="morrowind" else bool(struct.unpack_from("<I",node.header,8)[0]&0x20)
-                        if deleted:
+                        actual=node.signature.decode("ascii")
+                        if deleted or (key in self.external_types and actual!=self.external_types[key]):
                             self.types.pop(key,None)
-                        else:self.types[key]=node.signature.decode("ascii")
+                        else:self.types[key]=actual
         walk(self.nodes)
         for key,paths in self.paths.items():
             if len(paths)!=1:self.types.pop(key,None)
@@ -54,7 +55,10 @@ class NativeSession:
         for key,row in external.items():
             edges.extend((key,e[2]) for e in row["edges"])
             if row["opaque"]:opaque.add(key)
-        self.dependencies=Dependencies(edges,set(self.paths)|set(external),opaque)
+        # Tombstones, duplicate identities and incompatible overrides must
+        # not turn an unresolved dependency into a complete indexed closure.
+        indexed=(set(self.paths)|set(external)) & set(self.types)
+        self.dependencies=Dependencies(edges,indexed,opaque)
         self.revision=sha256(self.data).hexdigest()
 
     def identity_token(self,path):

@@ -58,26 +58,48 @@ FIELDS={
     ("ALCH",b"EFID"):(4,0,{"MGEF"}),
     ("REFR",b"NAME"):(4,0,None),
 }
-def references(signature, parts, slots):
+# Multi-reference fields already described by the generated FNV schema.
+# Keep these even when surrounding fields are unknown, rather than dropping
+# a second FormID or incorrectly treating its bytes as a scalar.
+MULTI_FIELDS={
+    ("AMMO",b"DAT2"):(20,((4,{"PROJ"}),(12,None))),
+    ("ALCH",b"ENIT"):(20,((8,{"SPEL"}),(16,{"SOUN"}))),
+}
+
+def reference_offsets(signature, parts, slots, include_null=False):
     edges=[];opaque=[]
     for i,(tag,raw) in enumerate(parts):
+        multi=MULTI_FIELDS.get((signature,tag))
         spec=FIELDS.get((signature,tag))
-        if spec is None or len(raw)!=spec[0]:
+        if multi is not None:
+            length,offsets=multi
+        elif spec is not None:
+            length,offset,kinds=spec
+            offsets=((offset,kinds),)
+        else:
             opaque.append(i);continue
-        _,offset,kinds=spec
-        identity=slots.decode(struct.unpack_from("<I",raw,offset)[0])
-        if identity is not None:edges.append((i,identity,kinds))
+        if len(raw)!=length:
+            opaque.append(i);continue
+        for offset,kinds in offsets:
+            identity=slots.decode(struct.unpack_from("<I",raw,offset)[0])
+            if identity is not None or include_null:
+                edges.append((i,offset,identity,kinds))
     return edges,opaque
+
+def references(signature, parts, slots):
+    """Compatibility view; use reference_offsets for unambiguous field offsets."""
+    edges,opaque=reference_offsets(signature,parts,slots)
+    return [(i,identity,kinds) for i,_,identity,kinds in edges],opaque
 
 def remap_fields(signature, parts, source, destination):
     """Review-only transform: refuse slot changes when any opaque field exists."""
     parts=list(parts)
-    edges,opaque=references(signature,parts,source)
+    edges,opaque=reference_offsets(signature,parts,source)
     if opaque and source.names!=destination.names:
         raise ValueError("opaque fields prevent safe remap")
     output=list(parts)
-    for i,identity,_ in edges:
-        tag,raw=output[i];offset=FIELDS[signature,tag][1]
+    for i,offset,identity,_ in edges:
+        tag,raw=output[i]
         value=bytearray(raw)
         struct.pack_into("<I",value,offset,destination.encode(identity))
         output[i]=(tag,bytes(value))

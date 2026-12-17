@@ -6,7 +6,7 @@ PERK fields. This is not a complete native schema or deletion safety proof.
 from dataclasses import dataclass
 from collections import defaultdict, deque
 from .remap_schema import PATTERNS, rewrite
-from .record_graph import references, Identity
+from .record_graph import reference_offsets, Identity
 import struct
 
 @dataclass(frozen=True)
@@ -75,16 +75,9 @@ def inspect(signature, parts, slots, include_null=False):
                             kinds = ("SPEL",) if offset == 8 else ("SOUN",)
                         edges.append(Reference(i, offset, target, kinds))
             return edges, ()
-    from .record_graph import FIELDS
-    edges, opaque = references(signature, parts, slots)
-    result = [Reference(i, FIELDS[signature, parts[i][0]][1], target, tuple(sorted(kinds or ())))
-              for i, target, kinds in edges]
-    if include_null:
-        for i, (tag, raw) in enumerate(parts):
-            spec = FIELDS.get((signature, tag))
-            if spec and len(raw) == spec[0] and struct.unpack_from("<I", raw, spec[1])[0] == 0:
-                result.append(Reference(i, spec[1], None, tuple(sorted(spec[2] or ()))))
-    return result, tuple(opaque)
+    edges, opaque = reference_offsets(signature, parts, slots, include_null=include_null)
+    return [Reference(i, offset, target, tuple(sorted(kinds or ())))
+            for i, offset, target, kinds in edges], tuple(opaque)
 
 class ReferenceIndex:
     """In-memory bidirectional index of caller-selected winning records.

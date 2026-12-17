@@ -11,12 +11,20 @@ class Bindings:
         self.names=[plugin_name(p.name) for p in self.paths]
         if len(self.names)>253 or len(set(self.names))!=len(self.names) or plugin_name(Path(output).name) in self.names:raise ValueError("invalid dependency list")
         self.slots=Slots(Path(output).name,self.names)
-        self.hashes=[fingerprint(p) for p in self.paths];self.records={}
+        self.hashes=[fingerprint(p) for p in self.paths];self.records={};origin_types={}
         for i,p in enumerate(self.paths):
             r=scan(p)
             if any(plugin_name(m) not in self.names[:i] for m in r["masters"]):raise ValueError("missing or out-of-order dependency")
+            seen=set()
             for rec in r["records"]:
-                self.records[(rec["origin"],rec["local_id"])]=rec
+                key=(rec["origin"],rec["local_id"])
+                if key in seen:raise ValueError("duplicate dependency identity: "+str(key))
+                seen.add(key)
+                if key[0]==self.names[i]:
+                    origin_types[key]=rec["signature"]
+                elif origin_types.get(key)!=rec["signature"]:
+                    raise ValueError("missing or incompatible dependency origin: "+str(key))
+                self.records[key]=rec
         self.check()
     @property
     def slot(self):return len(self.names)<<24

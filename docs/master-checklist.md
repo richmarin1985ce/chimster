@@ -1,5 +1,15 @@
 # Master checklist — production reassessment (2026-11-26)
 
+## December 17 — native record integrity deep dive
+
+- [x] Shared bounded decompression and subrecord span parsing; malformed compressed streams report structural errors instead of leaking codec exceptions.
+- [x] Same-width edits retain original XXXX frames, reserved header bytes and untouched siblings. No-op reference and payload edits retain the exact original compressed stream and revision hash.
+- [x] FNV fallback reference inspection and remapping retain both AMMO DAT2 and ALCH ENIT offsets, including typed and null links; opaque data remains gated.
+- [x] FNV master remapping retains original MAST/DATA frames, unchanged compressed records and field framing, checks list links using the shared identity index, and rejects duplicate/incompatible dependency origins.
+- [x] Master audit rejects incomplete/cyclic dependency chains; editor dependency closures no longer certify deleted, ambiguous or incompatible identities. Save rejects wrong or nested duplicate plugin headers.
+- [x] Local source subset: 60 synthetic tests passed (including 10 new integrity regressions); nine active profiles covered for lossless structural edits, not new retail write schemas.
+- [ ] Exact review-head and merged-main CI, frozen Windows installer and independent retail-game verification. No readiness percentage change.
+
 ## December 13 — desktop layout and startup isolation
 
 - [x] Menu-based workbench retains all 32 editors, with Project and 3D viewport pinned and at most one additional tool visible. Window title is Chimster.
