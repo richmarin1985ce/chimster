@@ -13,7 +13,7 @@ def mount(parent):
     state={"session":None,"camera":None,"yaw":35,"pitch":32,"zoom":1.0,"orbit":None};fields={}
     mode=tk.StringVar(value="vertex");selected=tk.StringVar(value="")
     gizmo_mode=tk.StringVar(value="select");show_collision=tk.BooleanVar(value=True)
-    state.update(handles=[],drag=None)
+    state.update(handles=[],drag=None,posed=False)
     controls=ttk.Frame(parent);controls.pack(fill="x")
     source=tk.StringVar(value="Rock")
     ttk.Label(controls,text="Model source").pack(side="left")
@@ -40,7 +40,7 @@ def mount(parent):
         return state["session"]
     def draw(event=None):
         if state["session"] is None:return
-        s=session();m=s.mesh;b=bounds(m);center=tuple((lo+hi)/2 for lo,hi in b)
+        s=session();m=s.posed(preview_angles(s)) if state["posed"] else s.mesh;b=bounds(m);center=tuple((lo+hi)/2 for lo,hi in b)
         span=max(max(hi-lo for lo,hi in b),.001)
         w=max(canvas.winfo_width(),100);h=max(canvas.winfo_height(),100)
         camera=Camera(yaw=state["yaw"],pitch=state["pitch"],center=center,zoom=min(w,h)*.65/span*state["zoom"])
@@ -48,7 +48,7 @@ def mount(parent):
         canvas.delete("all");state["handles"]=[]
         for _,_,coords,color in frame(Scene({"mesh":m},[Instance("preview","mesh")]),camera,w,h,budget=6000):
             canvas.create_polygon(*coords,fill=color,outline="#25323d")
-        if selected.get().strip():
+        if selected.get().strip() and not state["posed"]:
             try:
                 ids=s.selection_vertices(mode.get(),indices())
                 for i in sorted(ids)[:2000]:
@@ -67,7 +67,7 @@ def mount(parent):
                         canvas.create_text(*end,text="XYZ"[axis],fill=color,anchor="sw")
                         state["handles"].append((axis,origin[:2],end,(dx,dy)))
             except ValueError:pass
-        if show_collision.get() and s.collision:
+        if show_collision.get() and s.collision and not state["posed"]:
             for box in s.collision["boxes"]:
                 lo,hi=box["min"],box["max"]
                 pts=[project((x,y,z),camera,w,h) for z in (lo[2],hi[2]) for y in (lo[1],hi[1]) for x in (lo[0],hi[0])]
@@ -75,12 +75,12 @@ def mount(parent):
                     for bit in (1,2,4):
                         j=i^bit
                         if i<j:canvas.create_line(*pts[i][:2],*pts[j][:2],fill="#ef8559" if s.collision_stale else "#79dfd5",dash=(4,3))
-        status.set(f"{len(m.vertices)} vertices | {len(m.faces)} triangles | {len(s.groups())} material groups | {len(s.materials)} bindings | preview only")
+        status.set(f"{len(m.vertices)} vertices | {len(m.faces)} triangles | {len(s.groups())} material groups | {len(s.materials)} bindings | {len(s.rig.bones) if s.rig else 0} joints | {'posed' if state['posed'] else 'rest'} | {s.concept['name'] if s.concept else 'no concept'}")
     canvas.bind("<Configure>",draw)
     def replace(mesh):
         candidate=mesh if isinstance(mesh,Session) else Session(mesh)
         if state["session"] is not None and not messagebox.askyesno("Replace asset","Discard the current editing session?"):return
-        state["session"]=candidate;selected.set("");draw()
+        state["session"]=candidate;state["posed"]=False;selected.set("");draw()
     def generate():
         cls,fn=sources[source.get()]
         values={k:type(v)(fields[k].get()) for k,v in vars(cls()).items()}
@@ -97,7 +97,7 @@ def mount(parent):
     def indices():
         return [int(x) for x in selected.get().replace(","," ").split()]
     def pick(event):
-        if state["session"] is None or state["camera"] is None:return
+        if state["session"] is None or state["camera"] is None or state["posed"]:return
         s=session();m=s.mesh;cam,w,h=state["camera"]
         if len(m.faces)>6000 or len(m.vertices)>12000:
             status.set("Click selection is limited to small meshes; enter zero-based indices.");return
@@ -129,6 +129,7 @@ def mount(parent):
         else:selected.set(str(i))
         draw()
     def press(e):
+        if state["posed"]:return
         if gizmo_mode.get()!="select":
             for axis,origin,end,pixels in state["handles"]:
                 if (e.x-end[0])**2+(e.y-end[1])**2<=144:
@@ -274,6 +275,7 @@ def mount(parent):
         if path:s.export_obj(path);status.set("Exported intermediate geometry: "+path)
     def export_nif():
         s=session()
+        if s.rig:raise ValueError("Native skinned NIF is not supported. Export GLB.")
         game=simpledialog.askstring("Native export","Target: morrowind, openmw, fallout3, newvegas, skyrim, skyrimse, skyrimvr, fallout4, fallout4vr")
         if game is None:return
         game=game.strip().lower()
@@ -288,6 +290,39 @@ def mount(parent):
         if path:
             report=s.export_nif(path,game,scale,helper,box,compound)
             status.set(str(report.get("status","Native export completed; runtime unverified")))
+    def preview_angles(s):
+        from .asset_legion import POSE
+        return {b.name:POSE.get(b.name,0) for b in s.rig.bones} if s.rig else {}
+    def toggle_pose():
+        s=session()
+        if not s.rig:raise ValueError("Open a rigged asset first")
+        state["posed"]=not state["posed"];selected.set("");draw()
+    def concept_view():
+        from io import BytesIO
+        from PIL import Image,ImageTk
+        from .asset_concept import decode
+        s=session()
+        if not s.concept:raise ValueError("Attach a concept image first")
+        with Image.open(BytesIO(decode(s.concept))) as im:
+            im.thumbnail((920,680))
+            win=tk.Toplevel(parent);win.title(s.concept["name"])
+            picture=ImageTk.PhotoImage(im)
+            label=ttk.Label(win,image=picture);label.image=picture;label.pack()
+        ttk.Label(win,text="Reference only — mesh geometry is authored separately.").pack()
+    def attach_concept():
+        s=session()
+        path=filedialog.askopenfilename(filetypes=[("Concept art","*.png *.jpg *.jpeg")])
+        if path:s.attach_concept(path);draw();concept_view()
+    def legion_sample():
+        from .asset_legion import NAMES,sample
+        choice=simpledialog.askstring("Original concept studies","Choose: "+", ".join(NAMES))
+        if choice is None:return
+        choice=next((n for n in NAMES if n.casefold()==choice.strip().casefold()),choice)
+        replace(sample(choice,with_weapon=True))
+    def export_glb():
+        s=session()
+        path=filedialog.asksaveasfilename(defaultextension=".glb",filetypes=[("Portable skinned GLB","*.glb")])
+        if path:s.export_glb(path,preview_angles(s) if s.rig else None);status.set("Exported portable GLB: "+path)
     def guard(fn):
         def run():
             try:fn()
@@ -315,6 +350,10 @@ def mount(parent):
                     (("Open asset",open_project),("Save new asset",save_project),("Simplify LOD",simplify),("Undo",undo),("Export OBJ",export_obj),("Export NIF",export_nif))):
         bar=ttk.Frame(parent);bar.pack(fill="x")
         for label,fn in actions:ttk.Button(bar,text=label,command=guard(fn)).pack(side="left")
+    rigbar=ttk.Frame(parent);rigbar.pack(fill="x")
+    for label,fn in (("Original outfit / weapon",legion_sample),("Attach concept",attach_concept),
+                     ("View concept",concept_view),("Rest / pose",toggle_pose),("Export GLB",export_glb)):
+        ttk.Button(rigbar,text=label,command=guard(fn)).pack(side="left")
     from .font_picker import text_asset_dialog
     ttk.Button(parent,text="Font Forge text asset",command=guard(lambda:text_asset_dialog(parent))).pack(anchor="w")
     from .drop_import import editor_drop
