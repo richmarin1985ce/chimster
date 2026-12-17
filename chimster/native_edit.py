@@ -1,7 +1,7 @@
 """Bounded typed replacement; preserve untouched subrecord framing."""
 import struct
 import zlib
-from .native_parser import subrecords
+from .native_parser import subrecords, record_payload, subrecord_spans
 from .native_catalog import references
 from .native_profiles import PROFILES
 from dataclasses import replace
@@ -10,8 +10,10 @@ def edit_reference(profile,node,slots,index,expected,target,record_types, offset
     if PROFILES[profile].family=="TES3":
         raise ValueError("TES3 reference editing unsupported")
     sig=node.signature.decode("ascii")
-    parts=list(subrecords(profile,node))
-    if not 0<=index<len(parts):
+    original=record_payload(profile,node)
+    spans=list(subrecord_spans(profile,original))
+    parts=[(tag,original[start:end]) for tag,_,start,end in spans]
+    if type(index) is not int or not 0<=index<len(parts):
         raise ValueError("missing field")
     tag,raw=parts[index]
     edges,opaque=references(profile,sig,parts,slots,include_null=True)
@@ -19,28 +21,17 @@ def edit_reference(profile,node,slots,index,expected,target,record_types, offset
     if len(candidates)!=1 or index in opaque:
         raise ValueError("ambiguous, stale or unsupported reference")
     field_offset,kinds=candidates[0]
-    if target is not None and (target not in record_types or
+    if target is not None and (record_types.get(target) is None or
         kinds and record_types[target] not in kinds):
         raise ValueError("unresolved or wrong-type target")
+    if target==expected:
+        return node
     compressed=bool(struct.unpack_from("<I",node.header,8)[0]&0x40000)
-    data=bytearray(zlib.decompress(node.payload[4:]) if compressed else node.payload)
-    pos=0
-    extended=None
-    i=0
-    while pos<len(data):
-        t,n=struct.unpack_from("<4sH",data,pos)
-        pos+=6
-        if t==b"XXXX":
-            extended=struct.unpack_from("<I",data,pos)[0]
-            pos+=4
-            continue
-        if extended is not None:
-            n,extended=extended,None
-        if i==index:
-            struct.pack_into("<I",data,pos+field_offset,slots.encode(target))
-            break
-        pos+=n
-        i+=1
+    data=bytearray(original)
+    _,_,start,end=spans[index]
+    if not 0<=field_offset<=end-start-4:
+        raise ValueError("reference offset outside field")
+    struct.pack_into("<I",data,start+field_offset,slots.encode(target))
     payload=struct.pack("<I",len(data))+zlib.compress(data) if compressed else bytes(data)
     result=replace(node,payload=payload)
     list(subrecords(profile,result))

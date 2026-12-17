@@ -2,7 +2,7 @@
 import hashlib
 import struct
 import zlib
-from .native_parser import parse, subrecords
+from .native_parser import parse, record_payload, subrecord_spans
 from ...native_profiles import PROFILES
 
 def replace(profile,data,path,tag,occurrence,expected,replacement,revision,*,operation="replace",insert_tag=None):
@@ -27,34 +27,32 @@ def replace(profile,data,path,tag,occurrence,expected,replacement,revision,*,ope
                 struct.pack_into("<I",header,4,len(header)+len(payload))
             else:
                 if node.signature==b"GRUP":raise ValueError("Cannot edit group")
-                list(subrecords(profile,node))
                 compressed=not tes3 and bool(struct.unpack_from("<I",header,8)[0]&0x40000)
-                raw=zlib.decompress(node.payload[4:]) if compressed else node.payload
-                pos=0;seen=0;extended=None;start=0
-                while pos<len(raw):
-                    if extended is None:start=pos
-                    key,size=struct.unpack_from("<4sI" if tes3 else "<4sH",raw,pos)
-                    pos+=8 if tes3 else 6
-                    if not tes3 and key==b"XXXX":
-                        extended=struct.unpack_from("<I",raw,pos)[0];pos+=4;continue
-                    if extended is not None:size=extended;extended=None
-                    end=pos+size
-                    if key==tag:
-                        if seen==occurrence:
-                            if raw[pos:end]!=expected:raise ValueError("Stale subrecord value")
-                            n=len(replacement)
-                            output_tag=insert_tag if insert_tag is not None else tag
-                            prefix=struct.pack("<4sI",output_tag,n) if tes3 else (struct.pack("<4sH",output_tag,n) if n<=65535 else struct.pack("<4sHI4sH",b"XXXX",4,n,output_tag,0))
-                            encoded=prefix+replacement
-                            if operation=="remove":encoded=b""
-                            elif operation=="before":encoded+=raw[start:end]
-                            elif operation=="after":encoded=raw[start:end]+encoded
-                            raw=raw[:start]+encoded+raw[end:];break
-                        seen+=1
-                    pos=end
+                original=record_payload(profile,node)
+                raw=original
+                spans=list(subrecord_spans(profile,raw))
+                seen=0
+                for key,start,pos,end in spans:
+                    if key!=tag:continue
+                    if seen!=occurrence:
+                        seen+=1;continue
+                    if raw[pos:end]!=expected:raise ValueError("Stale subrecord value")
+                    n=len(replacement)
+                    output_tag=insert_tag if insert_tag is not None else tag
+                    if operation=="replace" and n==end-pos:
+                        # Preserve even noncanonical XXXX framing and ignored length bytes.
+                        prefix=raw[start:pos]
+                    else:
+                        prefix=struct.pack("<4sI",output_tag,n) if tes3 else (struct.pack("<4sH",output_tag,n) if n<=65535 else struct.pack("<4sHI4sH",b"XXXX",4,n,output_tag,0))
+                    encoded=prefix+replacement
+                    if operation=="remove":encoded=b""
+                    elif operation=="before":encoded+=raw[start:end]
+                    elif operation=="after":encoded=raw[start:end]+encoded
+                    raw=raw[:start]+encoded+raw[end:];break
                 else:raise ValueError("Subrecord not found")
                 if len(raw)>64*1024*1024:raise ValueError("Payload limit")
-                payload=struct.pack("<I",len(raw))+zlib.compress(raw) if compressed else raw
+                # A no-op must not recompress the source or change its revision hash.
+                payload=node.payload if raw==original else (struct.pack("<I",len(raw))+zlib.compress(raw) if compressed else raw)
                 struct.pack_into("<I",header,4,len(payload))
             out.append(bytes(header)+payload)
         return b"".join(out)

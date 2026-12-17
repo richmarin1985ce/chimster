@@ -15,6 +15,8 @@ def index_masters(profile,directory,roots):
     types={}
     records={}
     loaded=set()
+    failed=set()
+    origin_types={}
     active=set()
     issues=[]
     provenance={}
@@ -24,9 +26,9 @@ def index_masters(profile,directory,roots):
         name=plugin_name(name)
         if name in active:
             issues.append(("cycle",name));return
-        if name in loaded:return
+        if name in loaded or name in failed:return
         if name not in files:
-            issues.append(("missing-master",name));return
+            issues.append(("missing-master",name));failed.add(name);return
         active.add(name)
         try:
             nodes=parse(profile,files[name].read_bytes())
@@ -35,19 +37,30 @@ def index_masters(profile,directory,roots):
             masters=[raw.rstrip(b"\0").decode("cp1252") for tag,raw in subrecords(profile,nodes[0]) if tag==b"MAST"]
             slots=Slots(name,masters)
             for master in masters:visit(master,depth+1)
+            if any(plugin_name(master) not in loaded for master in masters):
+                raise ValueError("missing or invalid transitive dependency")
             local={}
             local_records={}
+            local_ambiguous=set()
+            local_origins={}
             def walk(records):
                 for node in records:
                     if node.signature==b"GRUP":walk(node.children)
                     elif node.signature!=b"TES4":
                         key=slots.decode(struct.unpack_from("<I",node.header,12)[0])
+                        if key is None:raise ValueError("null record identity")
                         if key is not None:
                             if key in local:
                                 issues.append(("duplicate-identity",name,str(key)))
-                                ambiguous.add(key)
+                                local_ambiguous.add(key)
+                            kind=node.signature.decode("ascii")
+                            if key.origin==name:
+                                local_origins[key]=kind
+                            elif origin_types.get(key)!=kind:
+                                issues.append(("missing-or-incompatible-origin",name,str(key),kind))
+                                local_ambiguous.add(key)
                             deleted=bool(struct.unpack_from("<I",node.header,8)[0]&0x20)
-                            local[key]=None if deleted else node.signature.decode("ascii")
+                            local[key]=None if deleted else kind
                             if deleted:local_records[key]=None
                             else:
                                 try:local_records[key]=inspect_node(profile,node,slots)
@@ -55,6 +68,8 @@ def index_masters(profile,directory,roots):
                                     local_records[key]={"edges":[],"opaque":[-1]}
                                     issues.append(("unreadable-record",name,str(key),str(exc)))
             walk(nodes)
+            ambiguous.update(local_ambiguous)
+            origin_types.update(local_origins)
             for key,kind in local.items():
                 previous=types.get(key)
                 if previous is not None and kind is not None and previous!=kind:
@@ -66,6 +81,7 @@ def index_masters(profile,directory,roots):
             loaded.add(name)
         except (OSError,ValueError,struct.error) as exc:
             issues.append(("unreadable-master",name,str(exc)))
+            failed.add(name)
         finally:active.remove(name)
     for name in roots:visit(name)
     return {k:v for k,v in types.items() if v is not None and k not in ambiguous},{"loaded":sorted(loaded),"issues":issues,"records":{k:v for k,v in records.items() if v is not None and k not in ambiguous},"provenance":provenance,"ambiguous":sorted(ambiguous)}
