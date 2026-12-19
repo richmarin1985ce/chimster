@@ -1,4 +1,6 @@
-# Master checklist — production reassessment (2026-11-26)
+# Master checklist — historical engineering ledger
+
+**Current controlling dashboard:** [Consolidated Big Board (2026-12-19)](BIG_BOARD.md). Use its current scope, sector scores and execution queue. The detailed dated notes below are retained for provenance and technical requirements; earlier ordering and scores are historical.
 
 ## December 17 — Asset Forge concept-to-rig study
 
