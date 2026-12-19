@@ -23,7 +23,7 @@ Game-specific record adapters; isolated workspaces; semantic version control; fr
 ## Licensing
 No third-party executables, assets or code are bundled by default. Evaluate OpenMW/OpenMW-CS (GPLv3) for reuse, and JPEXS (GPLv3+, library LGPLv3+) for UI editing. Original Chimster code is MIT licensed. Combined derivative distributions incorporating GPL-covered code must comply with the applicable GPL; separately installed tools retain their licenses. See LICENSE and docs/licensing.md. Proprietary tools remain separately installed.
 
-See [the controlling release integration board](docs/master-checklist.md) for current scope, blockers and acceptance gates, and docs/roadmap.md for historical design and source references. This is early development, not a complete Creation Kit replacement.
+See [the controlling Big Board](docs/BIG_BOARD.md) for current scope, milestone scores, blockers and acceptance gates. The [master checklist](docs/master-checklist.md) retains detailed historical requirements and evidence; docs/roadmap.md provides historical design and source references. This is early development, not a complete Creation Kit replacement.
 
 ## Run the prototype
 
