@@ -19,6 +19,8 @@ def plan(profile,signature,parts,source,destination):
     snapshot=fingerprint(parts)
     if source is None or destination is None:
         return {"changes":[],"blockers":[(-1,b"","plugin-relative slots required")],"applicable":False,"snapshot":snapshot}
+    if source.names[-1]!=destination.names[-1]:
+        return {"changes":[],"blockers":[(-1,b"","plugin identity changed")],"applicable":False,"snapshot":snapshot}
     try:
         edges,opaque=references(profile,signature,parts,source)
     except (ValueError, KeyError, struct.error) as exc:
@@ -35,15 +37,30 @@ def plan(profile,signature,parts,source,destination):
             continue
         if old!=new:
             changes.append((i,offset,old,new))
-    return {"changes":changes,"blockers":blockers,"applicable":not blockers,"snapshot":snapshot}
+    return {"changes":changes,"blockers":blockers,"applicable":not blockers,"snapshot":snapshot,
+            "profile":profile,"signature":signature,"source":source.names,"destination":destination.names}
 
-def apply(parts,proposal):
+def apply(parts,proposal,*,source=None,destination=None):
+    """Recompute offsets and target values before applying a preview to field bytes."""
+    from .record_graph import Slots
     if not proposal["applicable"] or proposal["blockers"]:
         raise ValueError("unsafe remap")
     out=list(parts)
     if proposal.get("snapshot")!=fingerprint(out):
         raise ValueError("stale remap: source fields changed")
-    for i,offset,old,new in proposal["changes"]:
+    try:
+        before,after=proposal["source"],proposal["destination"]
+        original=Slots(before[-1],before[:-1])
+        target=Slots(after[-1],after[:-1])
+        if ((source is not None and source.names!=original.names) or
+                (destination is not None and destination.names!=target.names)):
+            raise ValueError("stale remap: master order changed")
+        verified=plan(proposal["profile"],proposal["signature"],out,original,target)
+    except (KeyError,IndexError,TypeError) as exc:
+        raise ValueError("invalid remap context") from exc
+    if not verified["applicable"] or verified["changes"]!=proposal.get("changes"):
+        raise ValueError("remap changes disagree with reference schema")
+    for i,offset,old,new in verified["changes"]:
         tag,raw=out[i]
         if struct.unpack_from("<I",raw,offset)[0]!=old:
             raise ValueError("stale remap")

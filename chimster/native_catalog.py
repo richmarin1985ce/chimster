@@ -67,6 +67,9 @@ for profile in ("fallout3","new-vegas"):
     extend(profile,
         ("LVLI",b"LVLO",12,4,()),
         ("LVLN",b"LVLO",12,4,("NPC_","LVLN")))
+# Match the existing New Vegas inventory writer when selecting a new item.
+from .native_inventory import ITEMS
+extend("new-vegas",("CONT",b"CNTO",8,0,tuple(sorted(ITEMS))))
 # TES3 NAME is not universally a record identity (e.g. CELL and INFO).
 TES3_NAMED = frozenset(("NPC_", "CREA", "WEAP", "ARMO", "CLOT", "BOOK",
                        "ALCH", "INGR", "MISC", "CONT", "ACTI", "STAT",

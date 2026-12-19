@@ -114,7 +114,9 @@ class IntegrityTests(unittest.TestCase):
             self.assertIn(target,result["unindexed"])
             self.assertFalse(result["complete"])
         ext=Identity("A.esm",2)
-        session=NativeSession("new-vegas",record(b"TES4")+record(b"MISC",b"",2),Slots("P.esp",["A.esm"]),{ext:"STAT"})
+        with self.assertRaisesRegex(ValueError,"Master slots"):
+            session=NativeSession("new-vegas",record(b"TES4")+record(b"MISC",b"",2),Slots("P.esp",["A.esm"]),{ext:"STAT"})
+        session=NativeSession("new-vegas",record(b"TES4",field(b"MAST",b"A.esm\0"))+record(b"MISC",b"",2),Slots("P.esp",["A.esm"]),{ext:"STAT"})
         self.assertNotIn(ext,session.types)
         self.assertTrue(any(i[0]=="override-type-conflict" for i in session.validate()))
 
