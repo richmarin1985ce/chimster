@@ -184,3 +184,7 @@ No PR closed or merged by this inventory. Follow AGENTS.md: exact-head tests bef
 ### December 19 — native property edits
 
 Ported the typed property editor from #88 independently. Nine synthetic tests passed locally against the selected source dependencies. Coverage includes unchanged float bits during integer edits, ambiguous singleton rejection, Morrowind flags and repeated AI packages, and New Vegas container and weapon edits. Master indexing, session history, creation, remapping and UI reconciliation remain open. Scores unchanged pending wider coverage and independent runtime tests.
+
+### December 19 — master bindings and creation
+
+Reconciled session history, dependency ordering, override validation, native creation, inventory, remap and desktop changes from #88 with the newer parser and edit paths. Local subset passed 54 synthetic tests including 18 additional binding, master and creation cases. Check packaged UI behavior and independent game files separately. No change to the sector score.

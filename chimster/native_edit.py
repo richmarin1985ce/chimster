@@ -21,6 +21,8 @@ def edit_reference(profile,node,slots,index,expected,target,record_types, offset
     if len(candidates)!=1 or index in opaque:
         raise ValueError("ambiguous, stale or unsupported reference")
     field_offset,kinds=candidates[0]
+    if profile=="new-vegas" and sig=="CONT" and tag==b"CNTO" and target is None:
+        raise ValueError("Container inventory requires a non-null item")
     if target is not None and (record_types.get(target) is None or
         kinds and record_types[target] not in kinds):
         raise ValueError("unresolved or wrong-type target")
