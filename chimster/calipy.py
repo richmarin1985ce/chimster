@@ -1,4 +1,4 @@
-"""Calipy: a deliberately non-AI, local, optional office-assistant parody."""
+"""Calipy: the original caliper presentation for Chimster’s local assistant."""
 import math
 import tkinter as tk
 from .calipy_help import LocalHelp
@@ -15,9 +15,9 @@ TIPS = {
     "Local wiki": ("It looks like you're reading the manual. Excellent. My work here is done.", "I promise not to measure the length of every article."),
 }
 GENERAL = ("It looks like you're making a mod. Measure twice, save often.",
-           "I'm Calipy. I have absolutely no artificial intelligence.",
+           "I'm Calipy. Plan a task or ask about the local manual.",
            "Need actual help? Try Help > Local wiki.",
-           "I have two jaws and zero useful opinions.")
+           "I measure twice before proposing changes.")
 
 
 def tip_for(tab, index=0):
@@ -36,6 +36,8 @@ class Calipy:
         self.root, self.tabs = root, tabs
         self.help_engine = self.open_wiki = None
         self.wiki_loader = None
+        self.task_dialog = None
+        self.mode = 'character'
         self.guides = ()
         self.guide_index = self.card_index = 0
         self.guide_active = False
@@ -55,8 +57,9 @@ class Calipy:
         self.askbar.pack(fill="x")
         self.question = tk.Entry(self.askbar, width=26)
         self.question.pack(side="left", fill="x", expand=True)
-        self.question.bind("<Return>", lambda _: self.ask())
-        tk.Button(self.askbar, text="Ask", command=self.ask).pack(side="right")
+        self.question.bind("<Return>", lambda _: self.plan_task())
+        tk.Button(self.askbar, text="Plan", command=self.plan_task).pack(side="right")
+        tk.Button(self.askbar, text="Manual", command=self.ask).pack(side="right")
         self.guidebar = tk.Frame(self.bubble, bg="#fff7ce")
         for label, action in (("Back", lambda: self.move_card(-1)),
                               ("Next", lambda: self.move_card(1)),
@@ -69,8 +72,9 @@ class Calipy:
                                 cursor="hand2", takefocus=True)
         self.canvas.pack()
         self.popup = tk.Menu(self.canvas, tearoff=False)
-        self.popup.add_command(label="Ask Calipy", command=self.ask_prompt)
-        self.popup.add_command(label="Talk", command=self.next_tip)
+        self.popup.add_command(label="Plan task", command=self.plan_task)
+        self.popup.add_command(label="Ask manual", command=self.ask_prompt)
+        self.popup.add_command(label="Text box mode", command=lambda: self.set_mode("text"))
         self.popup.add_command(label="Hide Calipy", command=self.hide)
         self.canvas.bind("<ButtonPress-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.drag)
@@ -78,8 +82,11 @@ class Calipy:
         self.canvas.bind("<Button-3>", self.context_menu)
         self.canvas.bind("<Return>", lambda _: self.next_tip())
         self.canvas.bind("<space>", lambda _: self.next_tip())
-        menu.add_checkbutton(label="Activate Clippy (Calipy)", variable=self.enabled,
+        menu.add_checkbutton(label="Show Calipy", variable=self.enabled,
                              command=self.toggle)
+        menu.add_command(label="Calipy character", command=lambda: self.set_mode("character"))
+        menu.add_command(label="Calipy text box", command=lambda: self.set_mode("text"))
+        menu.add_command(label="Calipy task assistant", command=self.plan_task)
         root.bind("<Configure>", self.resized, add="+")
         tabs.bind("<<NotebookTabChanged>>", self.tab_changed, add="+")
         self.x = self.y = 0
@@ -91,6 +98,23 @@ class Calipy:
         self.talking = False
         self.frame.bind("<Configure>", lambda _: self.place(), add="+")
         self.draw()
+
+    def plan_task(self):
+        if self.task_dialog is None:
+            self.ask()
+        else:
+            self.task_dialog.open(self.question.get().strip())
+
+    def set_mode(self, mode):
+        if mode not in ("character", "text"):
+            raise ValueError("Unknown Calipy presentation")
+        self.mode = mode
+        if mode == "text":
+            self.canvas.pack_forget()
+        else:
+            self.canvas.pack()
+        self.show()
+        self.say("Calipy — describe a task or ask the manual.", persistent=True)
 
     def attach_wiki(self, wiki, open_page):
         self.help_engine = LocalHelp(wiki)
@@ -231,7 +255,7 @@ class Calipy:
     def tab_changed(self, _event):
         if self.enabled.get() and not self.guide_active:
             self.index = 0
-            self.say(tip_for(self.current_tab()))
+            self.say(tip_for(self.current_tab()), persistent=True)
 
     def next_tip(self):
         if self.enabled.get():
@@ -240,7 +264,7 @@ class Calipy:
                 return
             self.guide_active = False
             self.index += 1
-            self.say(tip_for(self.current_tab(), self.index))
+            self.say(tip_for(self.current_tab(), self.index), persistent=True)
 
     def say(self, line, persistent=False):
         if not self.enabled.get():
@@ -250,7 +274,10 @@ class Calipy:
             self.speech_timer = None
         self.guidebar.pack_forget()
         self.message.configure(text=line)
-        self.bubble.pack(before=self.canvas, fill="x")
+        if self.mode == "character":
+            self.bubble.pack(before=self.canvas, fill="x")
+        else:
+            self.bubble.pack(fill="x")
         self.talking = True
         self.place()
         if not persistent:
@@ -264,15 +291,19 @@ class Calipy:
         self.guide_active = False
         self.guides = ()
         self.guidebar.pack_forget()
-        self.bubble.pack_forget()
-        self.place()
+        if self.mode == "text":
+            self.say("Calipy — ready for another task.", persistent=True)
+        else:
+            self.bubble.pack_forget()
+            self.place()
 
     def animate(self):
         if not self.enabled.get():
             self.timer = None
             return
         self.tick += 1
-        self.draw()
+        if self.mode == "character":
+            self.draw()
         self.timer = self.root.after(120, self.animate)
 
     def draw(self):
@@ -281,35 +312,37 @@ class Calipy:
         phase = self.tick
         bob = round(3*math.sin(phase/4))
         slide = round(4*math.sin(phase/5)) if self.talking else 0
-        # Original metallic vernier-caliper silhouette: fixed and sliding jaws.
+        # Original antique hinged measuring caliper, aged iron and bronze hardware.
+        # The part geometry is authored here; no game mesh or texture is bundled.
         def line(coords, color, width):
             pts = [v+(bob if i%2 else 0) for i,v in enumerate(coords)]
             c.create_line(*pts, fill=color, width=width, capstyle="round",
-                          joinstyle="round")
-        c.create_oval(22, 119, 91, 129, fill="#222830", outline="")
-        for color,width in (("#474d57",13),("#b4bdc7",9),("#edf2f5",3)):
-            line([40,16,40,107,75,107],color,width)
-            line([40,16,78,16,78,30],color,width)
-            line([40,78+slide,78,78+slide,78,65+slide],color,width)
-        c.create_rectangle(30,42+bob+slide,55,70+bob+slide,
-                           fill="#aeb8c3",outline="#505965",width=2)
-        for y in range(84,104,5):
-            line([36,y,43,y],"#535d69",1)
-        c.create_oval(46,44+bob+slide,52,50+bob+slide,
-                      fill="#687381",outline="#3b424d")
+                          joinstyle="round", smooth=True)
+        c.create_oval(19, 119, 93, 129, fill="#222830", outline="")
+        for sign in (-1, 1):
+            points = [56,22,56+sign*15,43,56+sign*(31+slide),77,
+                      56+sign*(25+slide),100,56+sign*7,112]
+            for color,width in (("#36393d",13),("#8c8a80",9),("#c1bfb2",3)):
+                line(points,color,width)
+            for y in (52,60,68):
+                x=56+sign*(20+(y-52)*.55)
+                line([x-2,y,x+2,y+2],"#5e5d54",1)
+        c.create_oval(44,10+bob,68,34+bob,fill="#8f7958",outline="#423d34",width=2)
+        c.create_oval(50,16+bob,62,28+bob,fill="#c0a879",outline="#62543d")
+        c.create_line(53,19+bob,59,25+bob,fill="#62543d",width=2)
         blink = phase % 43 in (40,41)
-        for x in (52,73):
+        for x in (46,66):
             if blink:
-                line([x-8,37,x+8,37],"#181c20",3)
+                line([x-7,38,x+7,38],"#181c20",3)
             else:
-                c.create_oval(x-10,23+bob,x+10,48+bob,
-                              fill="white",outline="#242a30",width=2)
+                c.create_oval(x-9,26+bob,x+9,47+bob,
+                              fill="#f0e9d9",outline="#242a30",width=2)
                 pupil = round(2*math.sin(phase/7))
-                c.create_oval(x-3+pupil,33+bob,x+4+pupil,43+bob,
+                c.create_oval(x-3+pupil,34+bob,x+4+pupil,42+bob,
                               fill="#17191d",outline="")
-            line([x-8,19,x+7,17],"#22262b",3)
+            line([x-7,23,x+6,21],"#36342f",2)
         if self.talking and phase%4<2:
-            c.create_oval(57,52+bob,70,61+bob,fill="#25272a",outline="")
+            c.create_oval(50,49+bob,62,59+bob,fill="#25272a",outline="")
         else:
-            c.create_arc(55,46+bob,73,61+bob,start=205,extent=130,
+            c.create_arc(48,44+bob,64,59+bob,start=205,extent=130,
                          style="arc",outline="#25272a",width=2)

@@ -386,3 +386,7 @@ Font Forge local TTF/OTF import, drag-and-drop, quadratic TTF authoring, editabl
 - [ ] Physical Windows laptop use, live local model inference, native NIF attachment/collision and retail New Vegas verification. No automatic game Data writes.
 
 See [prompt workflow](asset-prompt.md); tests exercise geometry, metadata, record-type filtering and small-window GUI reachability. Broader PR #87 desktop changes are not merged by this pass.
+
+## December 21 — Calipy P0
+
+See [Calipy local intelligence](calipy-local-intelligence.md). Default mascot and text presentation, closed task proposal catalog, approved Asset Forge draft handoff, optional GGUF adapter and explicitly remembered scoped preferences implemented in source. Real model execution, bundling of weights/native helper, Windows acceptance, project-aware DAG execution and full native export remain open; no score change.

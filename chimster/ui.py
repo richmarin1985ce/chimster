@@ -52,6 +52,9 @@ def launch(smoke_test=False):
  root.bind('<Control-k>',focus_picker)
  from .calipy import Calipy
  calipy=Calipy(root,tabs,menus['Local wiki'])
+ from .calipy_tasks import TaskDialog
+ calipy.task_dialog=TaskDialog(root,workspace,game,tool_names)
+ ttk.Button(top,text='Calipy',command=calipy.plan_task).pack(side='left',padx=(6,0))
  wiki_state={}
  def get_wiki():
   if 'wiki' not in wiki_state:
@@ -426,6 +429,8 @@ def launch(smoke_test=False):
    errors.append(str(value))
   root.report_callback_exception=callback_error
  workspace.start()
+ root.update_idletasks()
+ calipy.show()
  if smoke_test:
   import moderngl, glcontext, panda3d.core, PIL, tkinterdnd2
   from .modern_nif import bundled_smoke

@@ -562,7 +562,27 @@ def mount(parent, game_var=None):
     from .drop_import import editor_drop
     editor_drop(files,[([".obj"],import_obj,False),([".nif"],import_nif,False),([".casset"],open_project,False)],target=canvas)
     for page in pages.values():page.track(page.content)
+    def prepare_prompt(game, description):
+        """Approved Calipy handoff; preserve the current mesh and prevent silent text replacement."""
+        game = asset_prompt.target(game)
+        if not isinstance(description, str) or not 1 <= len(description.strip()) <= 4000:
+            raise ValueError("Invalid asset description")
+        existing = prompt.get("1.0", "end-1c").strip()
+        if existing and existing != description.strip() and not messagebox.askyesno(
+                "Replace draft description?", "Keep the current mesh, but replace its draft description?",
+                parent=parent):
+            return False
+        target_game.set(game)
+        for var in switches.values():var.set(False)
+        archetype.set("Automatic")
+        update_archetypes()
+        prompt.delete("1.0", "end");prompt.insert("1.0", description)
+        page_name.set(group_names[0]);show_group()
+        pages[group_names[0]].canvas.yview_moveto(0)
+        plan_text.set("Calipy draft ready. Review options and Generate; no files have been written.")
+        return True
+
     # Controller is deliberately small; GUI smoke tests exercise real buttons.
     return {"pages":pages,"group":page_name,"show_group":show_group,
-            "prompt":prompt,"target":target_game,"archetype":archetype,"categories":switches,
+            "prepare_prompt":prepare_prompt,"prompt":prompt,"target":target_game,"archetype":archetype,"categories":switches,
             "session":lambda:state["session"],"canvas":canvas,"status":status}
