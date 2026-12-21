@@ -14,7 +14,7 @@ class ModelInstallTests(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = Path(tmp.name).resolve()
         self.data = b"GGUF" + bytes(range(32))
         self.spec = Weight(len(self.data), hashlib.sha256(self.data).hexdigest())
         weight = self.root / "source.gguf"
