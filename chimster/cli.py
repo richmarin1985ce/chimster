@@ -178,10 +178,13 @@ def build_parser():
  b=c.add_parser('pin'); b.add_argument('config'); b.add_argument('tool'); b.add_argument('executable')
  a=s.add_parser('extension-approve'); a.add_argument('manifest'); a.add_argument('executable'); a.add_argument('trust')
  a=s.add_parser('extension-run'); a.add_argument('trust'); a.add_argument('capability'); a.add_argument('payload'); a.add_argument('--execute',action='store_true')
+ a=s.add_parser('calipy-test',help='Run one actual local inference without executing an operation'); a.add_argument('--model',help='Explicit existing GGUF (default: verified installed model)'); a.add_argument('--game',choices=PROFILES,default='newvegas')
  a=s.add_parser('app-release'); c=a.add_subparsers(dest='release_op',required=True)
  b=c.add_parser('build'); b.add_argument('source'); b.add_argument('output'); b.add_argument('version'); b.add_argument('entrypoint')
  b=c.add_parser('verify'); b.add_argument('archive'); b.add_argument('--sha256')
- b=c.add_parser('install'); b.add_argument('root'); b.add_argument('archive'); b.add_argument('--sha256',required=True); b.add_argument('--activate',action='store_true')
+ b=c.add_parser('install'); b.add_argument('root'); b.add_argument('archive'); b.add_argument('--sha256',required=True); b.add_argument('--activate',action='store_true'); b.add_argument('--model-media',help='Local verified Calipy model media directory')
+ b=c.add_parser('model-install'); b.add_argument('root'); b.add_argument('payload')
+ b=c.add_parser('model-verify'); b.add_argument('root')
  b=c.add_parser('activate'); b.add_argument('root'); b.add_argument('version')
  b=c.add_parser('status'); b.add_argument('root')
  a=s.add_parser('wiki-export'); a.add_argument('output')
@@ -309,13 +312,23 @@ def main(argv=None):
    from .project import read_json
    from pathlib import Path
    result=invoke(n.trust,n.capability,read_json(Path(n.payload)),execute=n.execute)
+  elif n.cmd=='calipy-test':
+   from .calipy_intelligence import Context,EmbeddedModel,TaskSession
+   model=EmbeddedModel(n.model)
+   if not model.available():raise ValueError('Local model not installed or incorrect default size')
+   ctx=Context(n.game,'Project',('Project','Asset Forge'))
+   proposal=TaskSession(model).propose('Reply with a brief confirmation that you are available. Do not propose an operation.',ctx)
+   if proposal.source!='local GGUF' or proposal.action!='answer':raise ValueError('Unexpected test proposal')
+   result={'inference':'passed','model':model.path.name,'source':proposal.source,'executed':False,'game':n.game}
   elif n.cmd=='app-release':
    from .app_releases import build,verify_archive,Installation
    if n.release_op=='build':result=build(n.source,n.output,n.version,n.entrypoint)
    elif n.release_op=='verify':result=verify_archive(n.archive,n.sha256)
    else:
     inst=Installation(n.root)
-    if n.release_op=='install':result=inst.install(n.archive,n.sha256,n.activate)
+    if n.release_op=='install':result=inst.install(n.archive,n.sha256,n.activate,n.model_media)
+    elif n.release_op=='model-install':result=inst.install_model(n.payload)
+    elif n.release_op=='model-verify':result=inst.verify_model()
     elif n.release_op=='activate':result=inst.activate(n.version)
     else:result=inst.status()
   elif n.cmd=='quest-states':
