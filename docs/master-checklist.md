@@ -376,3 +376,13 @@ Section 14: PR29 merged at 87aa7a6b0883009e80c8699d5d3a273a4dce1520; CLI regress
 
 ### Font Forge reconciliation — 2026-11-28
 Font Forge local TTF/OTF import, drag-and-drop, quadratic TTF authoring, editable projects, freehand outlines, book preview, glyph spacing and kerning, and static TrueType outline copy are implemented on the Font Forge branch. Integration and Windows desktop testing remain gates. No standalone mod-manager or deferred game scope restored.
+
+### 2026-12-20 — Asset Forge user-zero workflow
+
+- [x] Independently scrollable Asset Forge tool groups; no fixed overflowing action rows.
+- [x] Description, explicit archetype and detail, FNV record-intent checkbox selection, offline procedural mesh creation.
+- [x] Optional installed loopback model detection and validated asynchronous interpretation.
+- [x] Prompt project metadata composed with existing collision, rig, and concept data (schema 4); schema 1–3 readers preserved.
+- [ ] Physical Windows laptop use, live local model inference, native NIF attachment/collision and retail New Vegas verification. No automatic game Data writes.
+
+See [prompt workflow](asset-prompt.md); tests exercise geometry, metadata, record-type filtering and small-window GUI reachability. Broader PR #87 desktop changes are not merged by this pass.

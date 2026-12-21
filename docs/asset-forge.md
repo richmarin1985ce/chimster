@@ -2,6 +2,10 @@
 
 The desktop Asset Forge tab combines the existing rock, flora and modular building generators, triangulated OBJ import, shaded CPU preview, material assignments, transformations, vertex-cluster LOD simplification and native export routes.
 
+## Description-driven creation and tool navigation
+
+See [Describe a model in Asset Forge](asset-prompt.md) for prompt input, New Vegas record-type checkboxes, the offline geometry generator, optional local AI model discovery, compatibility, and the scrollable tool groups. Original manual generators and all existing editing/import/export actions remain available.
+
 ## Native mesh import (experimental)
 Rebuild the optional GPL native helper against the pinned nifly source as described in native/nifbridge/README.md. Use Import NIF, explicitly select the trusted helper, and inspect the preview. The helper's extract-mesh command accepts FO3/FNV, Skyrim LE/SE/VR and FO4/VR file families, restricted to direct root static triangle shapes with identity transforms and UVs. Geometry and UVs, diffuse and normal texture references and the exact supported alpha-test property are carried into the portable mesh; shape IDs are generated. Unknown blocks, skinning, nested/nonidentity shape transforms, unsupported alpha properties and invalid indices are rejected. The original NIF is never modified. Re-export creates a new file and is NOT a lossless native edit: shaders, BGSM/BGEM, collision, custom normals, extra data, names, animations and other native properties are not preserved. Legacy Morrowind/Oblivion native import remains pending.
 

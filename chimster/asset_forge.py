@@ -23,6 +23,7 @@ class Session:
         self.past=[];self.future=[]
         self.collision=None;self.collision_stale=False
         self.rig=None;self.concept=None
+        self.prompt_plan=None;self.prompt_geometry_sha=None
     def attach_concept(self,path):
         from .asset_concept import reference
         self.concept=reference(path)

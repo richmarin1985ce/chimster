@@ -310,7 +310,7 @@ def launch(smoke_test=False):
  workspace.register('Worldspace validator',build_worldspace_validator)
  def build_asset_forge(f):
   from .asset_ui import mount as mount_assets
-  mount_assets(f)
+  return mount_assets(f,game)
  workspace.register('Asset Forge',build_asset_forge)
  def build_font_forge(f):
   from .font_ui import mount as mount_fonts
