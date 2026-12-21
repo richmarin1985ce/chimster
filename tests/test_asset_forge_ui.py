@@ -89,3 +89,25 @@ class AssetForgeUITests(TestCase):
         self.root.update()
         self.assertIn("CONT",self.editor["categories"])
         self.assertFalse(self.errors,self.errors)
+
+    def test_calipy_draft_handoff_keeps_mesh_and_requires_confirmation(self):
+        page=self.show("Create from text")
+        generate=next(w for w in descendants(page.content) if isinstance(w,ttk.Button)
+                      and w.cget("text")=="Generate from description")
+        self.assertTrue(self.editor["prepare_prompt"]("newvegas","bronze helmet"))
+        generate.invoke()
+        self.root.update()
+        session=self.editor["session"]()
+        self.assertIsNotNone(session)
+        with patch("chimster.asset_ui.messagebox.askyesno",return_value=False):
+            self.assertFalse(self.editor["prepare_prompt"]("oblivion","stone door"))
+        self.assertEqual(self.editor["target"].get(),"newvegas")
+        self.assertEqual(self.editor["prompt"].get("1.0","end-1c"),"bronze helmet")
+        with patch("chimster.asset_ui.messagebox.askyesno",return_value=True):
+            self.assertTrue(self.editor["prepare_prompt"]("oblivion","stone door"))
+        self.assertIs(self.editor["session"](),session)
+        self.assertEqual(self.editor["target"].get(),"oblivion")
+        self.assertEqual(self.editor["group"].get(),"Create from text")
+        self.assertEqual(self.editor["archetype"].get(),"Automatic")
+        self.assertFalse(any(v.get() for v in self.editor["categories"].values()))
+        self.assertFalse(self.errors,self.errors)
