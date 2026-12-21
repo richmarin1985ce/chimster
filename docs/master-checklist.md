@@ -390,3 +390,7 @@ See [prompt workflow](asset-prompt.md); tests exercise geometry, metadata, recor
 ## December 21 — Calipy P0
 
 See [Calipy local intelligence](calipy-local-intelligence.md). Default mascot and text presentation, closed task proposal catalog, approved Asset Forge draft handoff, optional GGUF adapter and explicitly remembered scoped preferences implemented in source. Real model execution, bundling of weights/native helper, Windows acceptance, project-aware DAG execution and full native export remain open; no score change.
+
+## December 21 — Calipy merged, local model installation
+
+Calipy UI/task PR #94 and model media PR #95 merged to main after all exact-head workflows passed. Versioned model-install/verify commands, shared default location, pinned digest verification before first inference, optional runtime freezing and headless inference smoke added in the next source pass. Real weights, frozen runtime and offline Windows inference remain acceptance gates. No score increase.
