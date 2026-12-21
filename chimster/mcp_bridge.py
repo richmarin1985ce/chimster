@@ -133,6 +133,8 @@ class Bridge:
             if project.read()["game"]=="newvegas":operations.extend(("native-build","validate-world"))
             if importlib.util.find_spec("fontTools") is not None:operations.append("font")
             if importlib.util.find_spec("PIL") is not None:operations.extend(["texture-material","texture-synthesize"])
+            from .headless_nif import available as native_nif_available
+            if native_nif_available(project.read()["game"]):operations.append("mesh-native-nif")
             self.production_operations=tuple(operations)
             self.register("workflow_status","Validate a persisted production DAG, report ready/blocked/completed stages and verified receipts.",
                           schema({"plan_id":key},["plan_id"]),self.workflow_status)
@@ -603,3 +605,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+
