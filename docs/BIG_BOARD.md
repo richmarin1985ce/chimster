@@ -152,9 +152,9 @@ Historical section coverage: 9, 31; asset parts of 10/11/12/17.
 
 | Priority | Task | Completion evidence |
 |---|---|---|
-| P0 | Reconcile native record PR #88 with merged Dec 17 changes; port only unique safe code/tests | Compare against main; regressions for byte preservation and identities; exact-head and merged CI |
-| P0 | Reconcile native NIF staging #82 and prompt/editor #87 with current main | No blanket merge; native helper roundtrip and packaged Windows smoke |
-| P0 | Calipy default character/text box, local model and approved task handoff | Source tests, small-window UI, actual offline inference and game-scoped context; see [Calipy local intelligence](calipy-local-intelligence.md) |
+| P0 | Verify independent native record fixtures and physical game/runtime integration | #88 reconciliation audited: five source blobs identical, five superseded by newer guarded implementations; all 26 regression cases present in main CI. Do not merge stale branch. |
+| P0 | Complete native NIF integration acceptance and remaining prompt/editor #87 scroll scope | #82 static staging port merged via #97; compiled backend and Windows packaging checks passed on exact PR head. Retail collision/material, skinning and UI acceptance remain open. |
+| P0 | Exercise Calipy's merged character/text-box, task handoff, and game-scoped preferences with the real local model | Source and packaged preview checks passed; real inference, semantic planning, learning and physical UI acceptance remain open. See [Calipy local intelligence](calipy-local-intelligence.md). |
 | P0 | Build/verify a genuinely offline Windows x64 installer with packaged helper and default 8B GGUF model | Fresh Windows machine launches offline, reasons locally, opens project, edits and exports, uninstall/reinstall succeeds |
 | P1 | Complete per-game native typed record schemas and version-control semantics | Lossless fixture matrix and guarded supported edits, not guessed native fields |
 | P1 | Asset Forge concept-to-native asset vertical slice | Original concept → editable topology/UV/material → static weapon/rigged outfit NIF → native slot/animation preview → retail validation |
@@ -166,14 +166,14 @@ Historical section coverage: 9, 31; asset parts of 10/11/12/17.
 
 ## Existing PR disposition (8 open at audit)
 
-- [#88](https://github.com/richmarin1985ce/chimster/pull/88): native record integrity; overlaps merged work, reported nonmergeable; isolate unique changes and revalidate.
-- [#82](https://github.com/richmarin1985ce/chimster/pull/82): headless native static NIF; reported nonmergeable; refresh/reconcile with latest main and run compiled helper CI.
+- [#88](https://github.com/richmarin1985ce/chimster/pull/88): superseded; five of ten source files are byte-identical with main, the other five replaced by newer guarded implementations. All 26 proposed regression cases are present in main (including the renamed typed integrity suite and expanded deleted-target guard). Do not blanket-merge.
+- [#82](https://github.com/richmarin1985ce/chimster/pull/82): unique headless native static NIF implementation reconciled into [#97](https://github.com/richmarin1985ce/chimster/pull/97), merged after eight passing PR-head workflows. Preserve newer asset code; do not blanket-merge the old branch.
 - [#87](https://github.com/richmarin1985ce/chimster/pull/87): prompt-driven Asset Forge and scroll fixes; reported nonmergeable; the Asset Forge-specific prompt code is reconciled against current rig/project schemas in this pass; broader desktop scroll changes remain separate. See [prompt workflow](asset-prompt.md). No retail claim.
 - [#61](https://github.com/richmarin1985ce/chimster/pull/61), [#62](https://github.com/richmarin1985ce/chimster/pull/62), [#63](https://github.com/richmarin1985ce/chimster/pull/63): stacked draft reference reconstruction, UV/material, optional video reference; audit against current functionality and avoid required external dependencies; keep draft until tested. 
 - [#74](https://github.com/richmarin1985ce/chimster/pull/74): isolate reusable GIS compiler from content-specific expansion, rebase and validate with lawful inputs.
 - [#60](https://github.com/richmarin1985ce/chimster/pull/60): original modular showcase content draft; preserve, hold while campaign production paused; port only general reusable asset workflow if needed.
 
-No PR closed or merged by this inventory. Follow AGENTS.md: exact-head tests before merge, verify merged revision, preserve native unknown data, document blockers rather than bypass checks.
+The original inventory itself closed or merged no PRs; see the dated verification ledger below for later merges. Follow AGENTS.md: exact-head tests before merge, verify merged revision, preserve native unknown data, document blockers rather than bypass checks.
 
 ## Verification ledger
 
@@ -197,3 +197,13 @@ Default original antique caliper presentation, switchable text box, local GGUF s
 ### December 21 — Calipy merged and installation integration
 
 PR #94 passed eight exact-head workflows and merged as `7cfc893e28089ef283e89eb4fdf4f322dda08229`; PR #95 passed seven workflows and merged as `a98b863b0ec1271045fc7f4ad7ff01c16899db74`. Main contains both. The model-install path shares verified weights outside versioned app archives; inference runtime inclusion is an explicit build option. Actual payload delivery and real Windows inference remain open; scores unchanged. See [offline media](model-payload.md).
+
+### December 21 — verified continuation and remaining acceptance gates
+
+- [x] #94 Calipy and #95 model media: prior exact PR heads green; their main push checks succeeded. Merged as `7cfc893e28089ef283e89eb4fdf4f322dda08229` and `a98b863b0ec1271045fc7f4ad7ff01c16899db74`.
+- [x] #97 native static NIF port: five targeted source tests and all eight exact PR-head workflows passed; merged as `2559aa3cf4c4edd63036bd00e6e0596b29b1d377`. Legacy and compiled modern native backends verified in CI. Current main contains the same headless adapter blob.
+- [x] #96 shared model installation: 22 targeted tests passed; Windows path-normalization regression repaired and all eight exact PR-head workflows passed at `71da6297e5972a469d4d498179232cb883bff089`, including the frozen Windows preview and versioned installer. Merged as `5911c8ffd560e52550e25d68279bbcb1ad163d28` and confirmed both new model-install and headless NIF sources exist on main.
+- [ ] Post-merge push runs for #97 and #96 were still running at this documentation update; confirm exact revisions separately.
+- [ ] Actual pinned Qwen3 8B Q4_K_M model bytes (5,027,783,488 bytes), inference DLLs, redistribution notices and real frozen offline inference remain undelivered/unverified. Synthetic model-media fixtures are not evidence of live inference. The Windows packages passed with standard runtime dependencies, not the actual bundled model.
+- [ ] Independent per-game static NIF/material/collision acceptance, native skinned models, animation and native project-to-package testing remain open.
+- [ ] No score change: 58.75% provisional implementation milestone audit; no retail-readiness claim.
