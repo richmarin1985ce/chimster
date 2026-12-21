@@ -6,7 +6,9 @@ from pathlib import Path
 import re
 import sqlite3
 
-DEFAULT_MODEL = Path(__file__).parent / "models" / "qwen3-8b-q4_k_m.gguf"
+from .model_install import default_path, present, verify
+
+DEFAULT_MODEL = default_path()
 MODEL_SOURCE = "https://huggingface.co/Qwen/Qwen3-8B-GGUF"
 ACTIONS = ("answer", "open_tool", "draft_asset")
 MAX_REQUEST = 4000
@@ -67,19 +69,23 @@ def fallback(request, context):
 
 class EmbeddedModel:
     """Lazy CPU inference using a locally installed GGUF, with no downloads."""
-    def __init__(self, path=DEFAULT_MODEL, factory=None, enabled=True):
-        self.path = Path(path)
+    def __init__(self, path=None, factory=None, enabled=True):
+        self.pinned = path is None
+        self.path = default_path() if self.pinned else Path(path)
         self.enabled = enabled
         self.factory = factory
         self.engine = None
 
     def available(self):
-        return self.enabled and self.path.is_file() and self.path.suffix.lower() == ".gguf"
+        return self.enabled and (present(self.path) if self.pinned else
+                                 self.path.is_file() and self.path.suffix.lower() == ".gguf")
 
     def complete(self, payload):
         if not self.available():
             raise FileNotFoundError("Local GGUF model is not installed")
         if self.engine is None:
+            if self.pinned:
+                verify(self.path)
             if self.factory is None:
                 from llama_cpp import Llama
                 factory = Llama
