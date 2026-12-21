@@ -21,10 +21,12 @@ Manual/wiki help remains available. The character can be dismissed/hidden.
   inspected. Preferences can be cleared, persist in
   ~/.chimster/calipy-preferences.sqlite3 and are scoped by game; conversation
   history is session-only. This is retrieval of feedback, not model training.
-- The default model location is chimster/models/qwen3-8b-q4_k_m.gguf.
-  A developer can install the optional local-ai extra and select a licensed
-  GGUF already on disk. The default model is not yet shipped in the installer.
-  No automatic download happens.
+- The default model location is the versioned installation root/models or
+  models beside a portable executable; source launches use chimster/models.
+  The default model is hash-verified before inference. A developer can install
+  the optional local-ai extra and select a licensed GGUF already on disk.
+  See [offline media and installer commands](model-payload.md). No automatic
+  download happens. Actual default model delivery remains open.
 
 ## Packaging gate (still open)
 Target Qwen3-8B Q4_K_M from the original publisher
