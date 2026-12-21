@@ -1,0 +1,48 @@
+# Calipy — P0 local intelligence
+Calipy is the default **original antique caliper** avatar (inspired by historical
+measuring calipers; no proprietary mesh/texture included). The same task
+assistant opens from the character, plain text box, Help menu, or toolbar.
+Manual/wiki help remains available. The character can be dismissed/hidden.
+    
+## Current implementation
+- An approved proposal can open an exact registered editor, or bring a
+  description into Asset Forge without modifying the mesh or writing game
+  files. Native conversion, record creation and export remain explicit
+  operations. The user reviews game/category and clicks Generate.
+- The local GGUF adapter is lazy, CPU-only and isolated from network services.
+  Inference runs outside the Tk event loop. JSON model output is validated
+  against a closed action catalog. Stale or replayed proposals cannot execute.
+- A model selector accepts only an existing GGUF; the test button requests
+  real local inference, not just file discovery. Offline commands remain
+  available even when the optional inference package or weights are missing.
+- Game and editor name, a bounded tool catalog, two recent turns and up to four
+  explicitly remembered game preferences are sent to the local model. No
+  files, installed game assets, secrets, or project contents are automatically
+  inspected. Preferences can be cleared, persist in
+  ~/.chimster/calipy-preferences.sqlite3 and are scoped by game; conversation
+  history is session-only. This is retrieval of feedback, not model training.
+- The default model location is chimster/models/qwen3-8b-q4_k_m.gguf.
+  A developer can install the optional local-ai extra and select a licensed
+  GGUF already on disk. The default model is not yet shipped in the installer.
+  No automatic download happens.
+
+## Packaging gate (still open)
+Target Qwen3-8B Q4_K_M from the original publisher
+(https://huggingface.co/Qwen/Qwen3-8B-GGUF), Apache-2.0;
+verify exact revision, artifact SHA-256, license notices, Windows x64 CPU
+inference dependencies and redistribution rights before packaging. The actual
+GGUF is approximately 5 GB; keep it out of source control. Package default
+weights and runtime with the clean offline installer; test on a physical
+Windows machine with no Ollama, network, or API key. Offer lighter or larger
+models as optional selections. Test memory and latency with rendering active.
+No model weight or inference binary was obtained or bundled in this source pass.
+
+## Subsequent acceptance
+1. Confirm UI at small Windows resolutions and high DPI, with no blocked
+   Asset Forge controls; verify character/text/collapsed behavior.
+2. Run real Qwen inference with a small mixed suite for every active game,
+   record context and unsupported intents. Measure latency and malformed output.
+3. Integrate the existing typed DAG/project authorization layer; implement
+   project-scoped semantic retrieval, reusable skills and outcome recording.
+4. Complete the native asset export/record/retail pipeline. Only promote
+   the corresponding Big Board milestones after verification.
