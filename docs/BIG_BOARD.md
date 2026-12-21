@@ -154,7 +154,8 @@ Historical section coverage: 9, 31; asset parts of 10/11/12/17.
 |---|---|---|
 | P0 | Reconcile native record PR #88 with merged Dec 17 changes; port only unique safe code/tests | Compare against main; regressions for byte preservation and identities; exact-head and merged CI |
 | P0 | Reconcile native NIF staging #82 and prompt/editor #87 with current main | No blanket merge; native helper roundtrip and packaged Windows smoke |
-| P0 | Build/verify a genuinely offline Windows x64 installer with packaged helper | Fresh Windows machine launches offline, opens project, edits and exports, uninstall/reinstall succeeds |
+| P0 | Calipy default character/text box, local model and approved task handoff | Source tests, small-window UI, actual offline inference and game-scoped context; see [Calipy local intelligence](calipy-local-intelligence.md) |
+| P0 | Build/verify a genuinely offline Windows x64 installer with packaged helper and default 8B GGUF model | Fresh Windows machine launches offline, reasons locally, opens project, edits and exports, uninstall/reinstall succeeds |
 | P1 | Complete per-game native typed record schemas and version-control semantics | Lossless fixture matrix and guarded supported edits, not guessed native fields |
 | P1 | Asset Forge concept-to-native asset vertical slice | Original concept → editable topology/UV/material → static weapon/rigged outfit NIF → native slot/animation preview → retail validation |
 | P1 | Native world/interior/navmesh/LOD vertical slice | Linked interior/exterior checkpoint, terrain seams, doors, collision and validated traversal |
@@ -188,3 +189,7 @@ Ported the typed property editor from #88 independently. Nine synthetic tests pa
 ### December 19 — master bindings and creation
 
 Reconciled session history, dependency ordering, override validation, native creation, inventory, remap and desktop changes from #88 with the newer parser and edit paths. Local subset passed 54 synthetic tests including 18 additional binding, master and creation cases. Check packaged UI behavior and independent game files separately. No change to the sector score.
+
+### December 21 — Calipy P0 source pass
+
+Default original antique caliper presentation, switchable text box, local GGUF selection and bounded task proposal/approval with Asset Forge draft handoff. Explicit game-scoped preferences persist locally. Bundled model and runtime, live inference, independent GUI/retail verification and project-scoped semantic orchestration remain open. No milestone score change pending acceptance. See [Calipy notes](calipy-local-intelligence.md).
