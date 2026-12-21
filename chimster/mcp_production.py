@@ -34,7 +34,7 @@ class Production:
             return a,self.project._object(a)
         if edits_json is not None and operation!="mesh-model":raise ValueError("unexpected modeling edits")
         if operation not in ("native-build","validate-world") and master_ids:raise ValueError("unexpected masters")
-        if operation not in ("fuz","texture-material","texture-synthesize","lip-preview","native-lip") and aux_id is not None:raise ValueError("unexpected auxiliary input")
+        if operation not in ("fuz","texture-material","texture-synthesize","mesh-native-nif","lip-preview","native-lip") and aux_id is not None:raise ValueError("unexpected auxiliary input")
         with tempfile.TemporaryDirectory(prefix="chimster-production-") as d:
             root=Path(d)
             name="generated-"+output_id
@@ -203,6 +203,19 @@ class Production:
                 reread=Session(load_obj(target))
                 outputs.append((output_id,"mesh",target.name,target.read_bytes()))
                 summary={**reread.report(),"native_export":False,"recipe_id":id}
+            elif operation=="mesh-native-nif":
+                from .headless_nif import stage, load_settings
+                a,p=source(id,"mesh",8*1024*1024)
+                if Path(a["filename"]).suffix.lower()!=".obj":raise ValueError("OBJ input required")
+                settings={}
+                if aux_id is not None:
+                    _,q=source(aux_id,"other",64*1024)
+                    settings=load_settings(q)
+                    if not isinstance(settings,dict):raise ValueError("invalid native NIF settings")
+                target=root/(name+".nif")
+                summary=stage(p,target,m["game"],settings)
+                if target.stat().st_size>LIMIT:raise ValueError("native output size limit")
+                outputs.append((output_id,"mesh",target.name,target.read_bytes()))
             elif operation=="mesh-model":
                 from .scene import load_obj
                 from .asset_forge import Session
@@ -299,3 +312,4 @@ class Production:
         self.recovery.record_commit(revision,after["revision"])
         return {"revision":after["revision"],"outputs":[{"id":k,**after["artifacts"][k]} for k,_,_,_ in outputs],
                 "undo_target_revision":revision}
+

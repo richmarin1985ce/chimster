@@ -3,11 +3,11 @@ from .asset_recipe import RECIPE_EXAMPLE
 
 PROMPTS = {
     "asset-forge": {
-        "prompt": "Create an original asset from my design brief. Inspect project status and capabilities first. Translate the design into an asset recipe using the supported primitives. Stage the recipe as a new JSON draft, then run mesh-create through production_start or production_preview. Inspect the preview summary and publish only with the configured host authorization. Use mesh-model for revisions and mesh-lod or mesh-preview for derived assets. Never label an intermediate OBJ as native NIF.",
-        "operations": ["mesh-create","mesh-model","mesh-lod","mesh-preview","texture-material","texture-synthesize"],
+        "prompt": "Create an original asset from my design brief. Inspect project status and capabilities first. Translate the design into an asset recipe using the supported primitives. Stage the recipe as a new JSON draft, then run mesh-create through production_start or production_preview. Inspect the preview summary and publish only with the configured host authorization. Use mesh-model for revisions and mesh-lod or mesh-preview for derived assets. For native static NIF staging, use mesh-native-nif only if available for this profile, optionally with reviewed settings JSON for material references, scale and box collision. Never label an intermediate OBJ as native NIF.",
+        "operations": ["mesh-create","mesh-model","mesh-lod","mesh-preview","mesh-native-nif","texture-material","texture-synthesize"],
         "required_tools": ["project_status","project_preview_create","project_apply_create","production_preview","production_apply"],
         "recipe_example": RECIPE_EXAMPLE,
-        "gaps": ["Independent free-text interpretation", "Headless native NIF export and collision binding through this bridge", "Image synthesis, arbitrary sculpting and vehicle rigging"]
+        "gaps": ["Independent free-text interpretation", "Complete native collision, animation, rigging, texture delivery and independent retail validation", "Image synthesis, arbitrary sculpting and vehicle rigging"]
     },
     "worldspace": {
         "prompt": "Plan connected regional worldspaces from the supplied elevation and route data. Inventory artifacts and use one shared coordinate/elevation reference; validate seam alignment, regional cell budgets and explicit checkpoint links. Use only registered native-build operations where supported. Report absent terrain, native LAND/WRLD and transition adapters instead of inventing outputs. Preserve FormIDs and masters. No retail streaming or physics claims without runtime tests.",
@@ -44,3 +44,4 @@ def catalog(bridge):
                           "unavailable_operations":sorted(set(item["operations"])-operations),
                           "unavailable_tools":sorted(set(item["required_tools"])-tools)}
                          for key,item in PROMPTS.items()]}
+
