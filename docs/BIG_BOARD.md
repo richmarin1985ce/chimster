@@ -142,7 +142,7 @@ Historical section coverage: 9, 31; asset parts of 10/11/12/17.
 - [x] **I** — Bounded PNG/JPEG concept reference project embedding
 - [x] **I** — Portable skeletal preview and GLB with weights, hierarchy, binds and animation
 - [ ] **P** — Native static NIF export/headless staging, material binding and collision across active profiles
-- [ ] **P** — Production topology, UVs, texture baking, detail and orthographic reference-to-mesh workflows
+- [ ] **P** — Production topology, UVs, texture baking, detail and orthographic reference-to-mesh workflows (description-driven archetypes and FNV record-intent selectors added; native fit/runtime gates remain)
 - [ ] **P** — Interactive skeleton/rig/weight/IK, clothing fitting, weapons and reusable architecture/flora
 - [ ] **P** — Native skinned NIF partitions, slots, skeleton mapping, morphs/FaceGen, native animation and batch optimization
 - [ ] **O** — Independent retail equip, skin, animation and collision roundtrip acceptance
@@ -167,7 +167,7 @@ Historical section coverage: 9, 31; asset parts of 10/11/12/17.
 
 - [#88](https://github.com/richmarin1985ce/chimster/pull/88): native record integrity; overlaps merged work, reported nonmergeable; isolate unique changes and revalidate.
 - [#82](https://github.com/richmarin1985ce/chimster/pull/82): headless native static NIF; reported nonmergeable; refresh/reconcile with latest main and run compiled helper CI.
-- [#87](https://github.com/richmarin1985ce/chimster/pull/87): prompt-driven Asset Forge and scroll fixes; reported nonmergeable; port remaining scope after menu/rig merges and run desktop smoke.
+- [#87](https://github.com/richmarin1985ce/chimster/pull/87): prompt-driven Asset Forge and scroll fixes; reported nonmergeable; the Asset Forge-specific prompt code is reconciled against current rig/project schemas in this pass; broader desktop scroll changes remain separate. See [prompt workflow](asset-prompt.md). No retail claim.
 - [#61](https://github.com/richmarin1985ce/chimster/pull/61), [#62](https://github.com/richmarin1985ce/chimster/pull/62), [#63](https://github.com/richmarin1985ce/chimster/pull/63): stacked draft reference reconstruction, UV/material, optional video reference; audit against current functionality and avoid required external dependencies; keep draft until tested. 
 - [#74](https://github.com/richmarin1985ce/chimster/pull/74): isolate reusable GIS compiler from content-specific expansion, rebase and validate with lawful inputs.
 - [#60](https://github.com/richmarin1985ce/chimster/pull/60): original modular showcase content draft; preserve, hold while campaign production paused; port only general reusable asset workflow if needed.

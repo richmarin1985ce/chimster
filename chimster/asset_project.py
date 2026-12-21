@@ -15,6 +15,15 @@ def save(session,path):
              "vertices":m.vertices,"uv":m.uv,"faces":m.faces,"materials":session.materials}
     if m.colors or session.rig or session.concept:
         project.update(schema=3,colors=m.colors,rig=session.rig.data() if session.rig else None,concept=session.concept)
+    if session.prompt_plan is not None:
+        from .asset_prompt import validate_plan
+        import re
+        if not isinstance(session.prompt_geometry_sha,str) or not re.fullmatch(r"[0-9a-f]{64}",session.prompt_geometry_sha):
+            raise ValueError("Invalid generated geometry digest")
+        # Schema 4 composes prompt provenance with existing schema-3 rig/concept/colors.
+        project.update(schema=4,colors=m.colors,rig=session.rig.data() if session.rig else None,
+                       concept=session.concept,prompt_plan=validate_plan(session.prompt_plan),
+                       prompt_geometry_sha=session.prompt_geometry_sha)
     data=json.dumps(project,allow_nan=False,separators=(",",":")).encode("utf-8")
     if len(data)>MAX_BYTES:raise ValueError("Project exceeds size limit")
     with p.open("xb") as f:
@@ -29,7 +38,8 @@ def load(path):
         d=json.loads(p.read_text(encoding="utf-8"))
         base={"schema","vertices","uv","faces","materials"}
         schemas={1:base,2:base|{"collision","collision_stale"},
-                 3:base|{"collision","collision_stale","colors","rig","concept"}}
+                 3:base|{"collision","collision_stale","colors","rig","concept"},
+                 4:base|{"collision","collision_stale","colors","rig","concept","prompt_plan","prompt_geometry_sha"}}
         if not isinstance(d,dict) or type(d.get("schema")) is not int or d["schema"] not in schemas or set(d)!=schemas[d["schema"]]:
             raise ValueError("Unsupported project schema")
         if not all(isinstance(d[k],list) for k in ("vertices","uv","faces")) or max(len(d[k]) for k in ("vertices","uv","faces"))>300000:
@@ -48,12 +58,20 @@ def load(path):
             if type(d["collision_stale"]) is not bool or (d["collision"] is None and d["collision_stale"]):raise ValueError("Invalid collision state")
             if d["collision"] is not None:validate(d["collision"],"newvegas")
             s.collision=d["collision"];s.collision_stale=d["collision_stale"]
-        if d["schema"]==3:
+        if d["schema"]>=3:
             if d["rig"] is not None:
                 from .asset_rig import Rig
                 s.set_rig(Rig.from_data(d["rig"],len(m.vertices)))
             if d["concept"] is not None:
                 from .asset_concept import decode
                 decode(d["concept"]);s.concept=d["concept"]
+        if d["schema"]==4:
+            import re
+            from .asset_prompt import validate_plan
+            s.prompt_plan=validate_plan(d["prompt_plan"])
+            digest=d["prompt_geometry_sha"]
+            if not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest):
+                raise ValueError("Invalid generated geometry digest")
+            s.prompt_geometry_sha=digest
         return s
     except (TypeError,KeyError,OverflowError) as e:raise ValueError("Malformed asset project") from e

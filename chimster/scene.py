@@ -106,7 +106,7 @@ def project(p,camera,w,h):
     up=cos(b)*z-sin(b)*forward;depth=sin(b)*z+cos(b)*forward
     return w/2+right*camera.zoom,h/2-up*camera.zoom,depth
 
-def frame(scene,camera,w,h,budget=16000):
+def frame(scene,camera,w,h,budget=16000,*,material_colors=None):
     """Painter-sorted shaded polygons, bounded triangle count.
     Approximate depth ordering, no texture mapping, not a game renderer."""
     result=[];total=sum(len(scene.assets[i.asset].faces) for i in scene.instances)
@@ -119,6 +119,7 @@ def frame(scene,camera,w,h,budget=16000):
             normal=cross(tuple(b[k]-a[k] for k in range(3)),tuple(c[k]-a[k] for k in range(3)));length=sqrt(sum(x*x for x in normal))
             shade=.55+.45*abs((normal[0]*.3+normal[1]*.4+normal[2]*.866)/length) if length else .55
             rgb=(77,115,66) if "leaf" in mat or "terrain" in mat else (116,88,58) if "bark" in mat else (150,155,165)
+            if material_colors and mat in material_colors:rgb=material_colors[mat]
             if m.colors:rgb=tuple(round(255*sum(m.colors[j][k] for j in tri)/3) for k in range(3))
             color="#"+"".join(f"{min(255,round(x*shade)):02x}" for x in rgb)
             result.append((sum(q[2] for q in coords)/3,i.id,tuple(k for q in coords for k in q[:2]),color))
