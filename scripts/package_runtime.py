@@ -18,7 +18,7 @@ DISTRIBUTIONS = ("chimster-workshop", "fonttools", "Pillow", "tkinterdnd2", "mod
                  "PyFFI", "setuptools", "numpy", "rasterio", "pyproj", "sounddevice")
 
 
-def freezer_args(root, stage, work, mode):
+def freezer_args(root, stage, work, mode, local_ai=False):
     if mode not in ("onefile", "onedir"):
         raise ValueError("invalid freeze mode")
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--" + mode,
@@ -29,20 +29,20 @@ def freezer_args(root, stage, work, mode):
             "--collect-data", "chimster", "--add-data", str(root / "docs") + ":chimster/manual",
             "--collect-submodules", "PIL", "--collect-submodules", "fontTools",
             "--collect-data", "pyffi", "--hidden-import", "setuptools._distutils.cmd"]
-    for module in COLLECT_ALL:
+    for module in COLLECT_ALL + (('llama_cpp',) if local_ai else ()):
         args.extend(("--collect-all", module))
-    for name in DISTRIBUTIONS:
+    for name in DISTRIBUTIONS + (('llama-cpp-python',) if local_ai else ()):
         # Includes wheel metadata/embedded notices for installed runtime dependencies.
         args.extend(("--recursive-copy-metadata", name))
     return args + [str(root / "build_entry.py")]
 
 
-def notices(destination):
+def notices(destination, local_ai=False):
     """Copy resolved wheel metadata/notice files outside the executable as well."""
     from PyInstaller.utils.hooks import copy_metadata
     destination.mkdir()
     inventory = []
-    for name in DISTRIBUTIONS:
+    for name in DISTRIBUTIONS + (('llama-cpp-python',) if local_ai else ()):
         for source, target in copy_metadata(name, recursive=True):
             source = Path(source)
             dest = destination / target
@@ -64,15 +64,17 @@ def notices(destination):
     shutil.copy2(gdal, destination / "GDAL-LICENSE.txt")
 
 
-def freeze(stage, work, mode):
+def freeze(stage, work, mode, local_ai=False):
     if sys.platform != "win32" or platform.machine().lower() not in ("amd64", "x86_64") or sys.maxsize <= 2**32:
         raise RuntimeError("Official packages require Windows x64")
     work.mkdir(parents=True, exist_ok=True)
-    subprocess.run(freezer_args(ROOT, stage, work, mode), check=True, cwd=ROOT)
-    notices((stage / "chimster" if mode == "onedir" else stage) / "third-party-notices")
+    if local_ai:
+        from llama_cpp import Llama  # fail early if inference DLLs cannot load
+    subprocess.run(freezer_args(ROOT, stage, work, mode, local_ai), check=True, cwd=ROOT)
+    notices((stage / "chimster" if mode == "onedir" else stage) / "third-party-notices", local_ai)
 
 
-def verify(executable):
+def verify(executable, local_ai=False):
     env = dict(os.environ)
     for key in ("PYTHONPATH", "PYTHONHOME", "GDAL_DATA", "PROJ_DATA", "PROJ_LIB", "SD_ENABLE_ASIO"):
         env.pop(key, None)
@@ -84,7 +86,13 @@ def verify(executable):
         report = json.loads(result)
         if not report.get("frozen") or report.get("native_helper") != "passed" or not isinstance(report.get("audio"), dict):
             raise ValueError("Frozen runtime smoke test did not prove bundled capabilities")
-        print(result)
+        if local_ai:
+            ai = json.loads(subprocess.check_output([str(Path(executable).resolve()), "--calipy-runtime-self-test"],
+                                                    cwd=cwd, env=env, timeout=120, text=True, encoding="utf-8"))
+            if ai.get("frozen") is not True or ai.get("runtime") != "imported":
+                raise ValueError("Bundled Calipy runtime smoke failed")
+            report["calipy"] = ai
+        print(json.dumps(report, indent=2))
         return report
 
 
@@ -92,15 +100,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--distpath", type=Path)
     parser.add_argument("--verify", type=Path)
+    parser.add_argument("--local-ai", action="store_true", help="Include and smoke-test installed inference runtime")
     args = parser.parse_args()
     if (args.distpath is None) == (args.verify is None):
         parser.error("choose a build or a verification")
     if args.verify:
-        report = verify(args.verify)
+        report = verify(args.verify, args.local_ai)
         args.verify.resolve().parent.joinpath("runtime-verification.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     else:
         with TemporaryDirectory(prefix="chimster-freeze-") as work:
-            freeze(args.distpath.resolve(), Path(work), "onedir")
+            freeze(args.distpath.resolve(), Path(work), "onedir", args.local_ai)
 
 
 if __name__ == "__main__":

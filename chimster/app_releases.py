@@ -110,7 +110,7 @@ class Installation:
         except FileExistsError as e:raise ValueError("installation locked") from e
         try:yield
         finally:os.close(fd);p.unlink()
-    def install(self,archive,expected,activate=False):
+    def install(self,archive,expected,activate=False,model_media=None):
         if not isinstance(expected,str) or not re.fullmatch(r"[0-9a-fA-F]{64}",expected):raise ValueError("trusted package SHA-256 required")
         with self.lock():
             stage=Path(tempfile.mkdtemp(prefix=".install-",dir=self.versions))
@@ -119,11 +119,24 @@ class Installation:
                 if m["platform"]!=target_platform():raise ValueError("release is for another platform")
                 dest=self.versions/token(m["version"])
                 if dest.exists() or dest.is_symlink():raise ValueError("version already installed")
+                model=None
+                if model_media is not None:
+                    from .model_install import install as install_model
+                    model=install_model(self.root,model_media)
                 atomic_json(stage/MANIFEST,m);stage.rename(dest)
                 if activate:self._activate(m["version"])
-                return {"version":m["version"],"path":str(dest),"active":activate}
+                result={"version":m["version"],"path":str(dest),"active":activate}
+                if model is not None:result["model"]=model
+                return result
             finally:
                 if stage.exists():shutil.rmtree(stage)
+    def install_model(self,payload):
+        from .model_install import install
+        with self.lock():return install(self.root,payload)
+    def verify_model(self):
+        from .model_install import verify
+        from .model_payload import NAME
+        with self.lock():return verify(self.root/'models'/NAME)
     def verify(self,version):
         p=self.versions/token(version)
         if p.is_symlink() or not p.is_dir():raise ValueError("invalid installed version")

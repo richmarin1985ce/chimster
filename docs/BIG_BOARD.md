@@ -193,3 +193,7 @@ Reconciled session history, dependency ordering, override validation, native cre
 ### December 21 — Calipy P0 source pass
 
 Default original antique caliper presentation, switchable text box, local GGUF selection and bounded task proposal/approval with Asset Forge draft handoff. Explicit game-scoped preferences persist locally. Bundled model and runtime, live inference, independent GUI/retail verification and project-scoped semantic orchestration remain open. No milestone score change pending acceptance. See [Calipy notes](calipy-local-intelligence.md).
+
+### December 21 — Calipy merged and installation integration
+
+PR #94 passed eight exact-head workflows and merged as `7cfc893e28089ef283e89eb4fdf4f322dda08229`; PR #95 passed seven workflows and merged as `a98b863b0ec1271045fc7f4ad7ff01c16899db74`. Main contains both. The model-install path shares verified weights outside versioned app archives; inference runtime inclusion is an explicit build option. Actual payload delivery and real Windows inference remain open; scores unchanged. See [offline media](model-payload.md).

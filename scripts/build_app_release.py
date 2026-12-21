@@ -1,10 +1,16 @@
 """Build one-file executable and offline installable ZIP; never publish automatically."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import subprocess,sys,os,json,platform,shutil
+import subprocess,sys,os,json,platform,shutil,argparse
 from chimster import __version__
 from chimster.app_releases import build,Installation,target_platform
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local-ai",action="store_true",help="Bundle installed llama-cpp-python inference runtime")
+    parser.add_argument("--model-media",type=Path,help="Local prepared model media to install and test (requires --local-ai)")
+    args=parser.parse_args()
+    if args.model_media is not None and not args.local_ai:
+        parser.error("--model-media requires --local-ai")
     if sys.platform!="win32" or platform.machine().lower() not in ("amd64","x86_64") or sys.maxsize<=2**32:
         raise SystemExit("Official Chimster packages require 64-bit x86 Windows")
     import panda3d.core
@@ -14,18 +20,23 @@ def main():
         p=Path(d)
         stage=p/"dist"
         from scripts.package_runtime import freeze,verify
-        freeze(stage,p/"work","onefile")
+        freeze(stage,p/"work","onefile",args.local_ai)
         native=root/"native-package"
         for required in ("chimster-nifbridge.exe","GPL-3.0.txt","SOURCE-NOTICE.txt","SHA256.txt","source/nifly-source.zip","source/chimster-nifbridge/main.cpp","source/chimster-nifbridge/CMakeLists.txt"):
             if not (native/required).is_file():raise ValueError("Missing native helper or corresponding source: "+required)
         shutil.copytree(native,stage/"native")
-        archive=output/f"chimster-{version}-{target_platform()}.zip"
+        edition="-local-ai" if args.local_ai else ""
+        archive=output/f"chimster-{version}-{target_platform()}{edition}.zip"
         report=build(stage,archive,version,name)
-        install=Installation(p/"installed");install.install(archive,report["sha256"],True)
+        install=Installation(p/"installed");install.install(archive,report["sha256"],True,args.model_media)
         active=install.activate(version);exe=active["entrypoint"]
         env=dict(os.environ);env.pop("PYTHONPATH",None);env.pop("PYTHONHOME",None)
         clean=p/"clean-launch";clean.mkdir()
-        runtime=verify(exe)
+        runtime=verify(exe,args.local_ai)
+        if args.model_media is not None:
+            ai=json.loads(subprocess.check_output([exe,"calipy-test"],cwd=clean,env=env,text=True,encoding="utf-8",timeout=600))
+            if ai.get("inference")!="passed":raise ValueError("Calipy model inference smoke failed")
+            runtime["calipy_inference"]=ai
         subprocess.run([exe,"ui","--smoke-test"],cwd=clean,env=env,check=True,timeout=120)
         subprocess.run([exe,"--help"],check=True,timeout=120)
         # Exercise installation activation/rollback with two independently verified packages.
@@ -60,5 +71,5 @@ def main():
             raise ValueError("MCP installer project inspection failed")
         (output/(archive.name+".runtime.json")).write_text(json.dumps(runtime,indent=2)+"\n",encoding="utf-8")
         (output/(archive.name+".sha256")).write_text(report["sha256"]+"  "+archive.name+"\n",encoding="ascii")
-        print(json.dumps({"archive":str(archive),"sha256":report["sha256"],"installed_smoke_test":True},indent=2))
+        print(json.dumps({"archive":str(archive),"sha256":report["sha256"],"installed_smoke_test":True,"local_ai_runtime":args.local_ai,"model_media_tested":args.model_media is not None},indent=2))
 if __name__=="__main__":main()
