@@ -96,3 +96,27 @@ class ModernNifTests(unittest.TestCase):
                 self.assertEqual(r.returncode,0,r.stderr)
                 self.assertIn("CHIMSTER_IMPORT_1 "+str(len(s.groups())),r.stdout)
                 self.assertIn("legion_study",r.stdout)
+
+
+    @unittest.skipUnless(os.environ.get("CHIMSTER_NIFBRIDGE"), "optional compiled native backend")
+    def test_headless_native_static_asset(self):
+        from unittest.mock import patch
+        from chimster.asset_recipe import create, RECIPE_EXAMPLE
+        from chimster.headless_nif import stage
+        from chimster.asset_nif_import import import_modern
+        from chimster.modern_nif import extract_collision
+        helper = Path(os.environ["CHIMSTER_NIFBRIDGE"])
+        with TemporaryDirectory() as d:
+            obj, target = Path(d)/"asset.obj", Path(d)/"asset.nif"
+            create(RECIPE_EXAMPLE).export_obj(obj)
+            with patch("chimster.modern_nif.bundled_helper", return_value=helper):
+                report = stage(obj, target, "newvegas", {"scale": 10, "box_collision": True,
+                    "materials": {"body": {"diffuse": "textures/chimster/body.dds",
+                                          "normal": "textures/chimster/body_n.dds"}}})
+                self.assertTrue(report["report"]["box_collision"])
+                self.assertFalse(report["retail_verified"])
+                reopened = import_modern(target, None)
+                self.assertEqual(len(reopened.mesh.faces), 76)
+                self.assertIn(r"textures\chimster\body.dds", [m["diffuse"] for m in reopened.materials.values()])
+                collision = extract_collision(target, None, 7)
+                self.assertEqual(len(collision["triangles"]), 12)
