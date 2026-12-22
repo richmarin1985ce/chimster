@@ -71,7 +71,9 @@ class ModelPayloadTests(unittest.TestCase):
 
     def test_actual_pinned_model_part_layout(self):
         parts = _parts(DEFAULT, PART)
-        self.assertEqual(len(parts), 5)
+        self.assertEqual(parts, [("model-000.ggufpart", 491400032)])
+        self.assertEqual(DEFAULT.sha256, "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db")
+        self.assertEqual(NAME, "qwen2.5-0.5b-instruct-q4_k_m.gguf")
         self.assertEqual(sum(size for _, size in parts), DEFAULT.size)
         self.assertTrue(all(size <= PART for _, size in parts))
 

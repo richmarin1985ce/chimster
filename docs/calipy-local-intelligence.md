@@ -29,11 +29,12 @@ Manual/wiki help remains available. The character can be dismissed/hidden.
   download happens. Actual default model delivery remains open.
 
 ## Packaging gate (still open)
-Target Qwen3-8B Q4_K_M from the original publisher
-(https://huggingface.co/Qwen/Qwen3-8B-GGUF), Apache-2.0;
-verify exact revision, artifact SHA-256, license notices, Windows x64 CPU
-inference dependencies and redistribution rights before packaging. The actual
-GGUF is approximately 5 GB; keep it out of source control. Package default
+Target Qwen2.5-0.5B-Instruct Q4_K_M from the original publisher
+(https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF), Apache-2.0.
+The pinned GGUF is 491,400,032 bytes (about 491 MB), rather than the previous
+5 GB target. Verify the actual downloaded digest, license notices, Windows x64
+CPU inference dependencies and redistribution rights before packaging.
+Keep the weights out of source control. Package default
 weights and runtime with the clean offline installer; test on a physical
 Windows machine with no Ollama, network, or API key. Offer lighter or larger
 models as optional selections. Test memory and latency with rendering active.

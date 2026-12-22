@@ -7,9 +7,10 @@ import re
 import sqlite3
 
 from .model_install import default_path, present, verify
+from .model_payload import MODEL_ID
 
 DEFAULT_MODEL = default_path()
-MODEL_SOURCE = "https://huggingface.co/Qwen/Qwen3-8B-GGUF"
+MODEL_SOURCE = f"https://huggingface.co/{MODEL_ID}"
 ACTIONS = ("answer", "open_tool", "draft_asset")
 MAX_REQUEST = 4000
 
@@ -105,7 +106,7 @@ class EmbeddedModel:
                        "(empty tool and description), open_tool (exact catalog name, empty "
                        "description), or draft_asset (Asset Forge, plain asset description). "
                        "Never claim generation, native export or file writes have occurred. "
-                       "Unsupported work must be an answer explaining the gap. /no_think"},
+                       "Unsupported work must be an answer explaining the gap."},
                       {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
             response_format={"type": "json_object", "schema": schema},
             max_tokens=1024, temperature=0.1)

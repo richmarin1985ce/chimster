@@ -12,10 +12,10 @@ from pathlib import Path
 import shutil
 import tempfile
 
-MODEL_ID = "Qwen/Qwen3-8B-GGUF"
-REVISION = "6a569868d07d3bd59e8b97fb001bf8c0b254bb20"
-UPSTREAM = f"https://huggingface.co/{MODEL_ID}/resolve/{REVISION}/Qwen3-8B-Q4_K_M.gguf"
-NAME = "qwen3-8b-q4_k_m.gguf"
+MODEL_ID = "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
+REVISION = "872f8a96064a1242ac3a3359cad77c3042548405"
+NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+UPSTREAM = f"https://huggingface.co/{MODEL_ID}/resolve/{REVISION}/{NAME}"
 BLOCK = 4 * 1024 * 1024
 PART = 1024 * 1024 * 1024
 MANIFEST = "calipy-model.json"
@@ -28,7 +28,7 @@ class Weight:
     sha256: str
 
 
-DEFAULT = Weight(5027783488, "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785")
+DEFAULT = Weight(491400032, "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db")
 
 
 def _parts(spec, part_size):

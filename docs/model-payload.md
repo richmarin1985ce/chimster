@@ -1,23 +1,23 @@
 # Calipy offline model media (packaging groundwork)
 
-Target: Qwen/Qwen3-8B-GGUF, Qwen3-8B-Q4_K_M.gguf, Apache-2.0.
-Publisher revision 6a569868d07d3bd59e8b97fb001bf8c0b254bb20.
+Target: Qwen/Qwen2.5-0.5B-Instruct-GGUF, qwen2.5-0.5b-instruct-q4_k_m.gguf, Apache-2.0.
+Publisher revision 872f8a96064a1242ac3a3359cad77c3042548405.
 Source pointer:
-https://huggingface.co/Qwen/Qwen3-8B-GGUF/raw/6a569868d07d3bd59e8b97fb001bf8c0b254bb20/Qwen3-8B-Q4_K_M.gguf
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/raw/872f8a96064a1242ac3a3359cad77c3042548405/qwen2.5-0.5b-instruct-q4_k_m.gguf
 
-Exact weight size: 5,027,783,488 bytes.
-SHA-256: d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785
+Exact weight size: 491,400,032 bytes.
+SHA-256: 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
 
 The existing app release ZIP intentionally caps uncompressed content at 2 GiB.
-Instead of loosening it, this component prepares five 1-GiB-or-smaller
-model parts, an integrity manifest and a copy of the supplied upstream
+This component prepares one 491,400,032-byte model part under the existing
+1 GiB part ceiling, an integrity manifest and a copy of the supplied upstream
 license/notice. It validates the aggregate against the publisher's pinned
 weight digest; the manifest alone cannot substitute a different model.
 It operates entirely on existing local files and never downloads weights.
 
 Developer packaging, after obtaining the exact model and required notices:
     
-    python -m chimster.model_payload pack Qwen3-8B-Q4_K_M.gguf LICENSE.txt model-media
+    python -m chimster.model_payload pack qwen2.5-0.5b-instruct-q4_k_m.gguf LICENSE.txt model-media
 
 Verified local assembly into a **new** directory:
     
@@ -26,7 +26,7 @@ Verified local assembly into a **new** directory:
 No existing directory is overwritten. Partial or tampered output is removed.
 The assembly does not launch the model, include the inference DLLs, or change
 any app release ZIP limits. Model-media generation and assembly currently
-have only synthetic fixture coverage, not an actual 5 GB run.
+have only synthetic fixture coverage, not an actual model run.
 
 ## Versioned Windows installation
 
@@ -49,7 +49,10 @@ Or add model media to an existing versioned installation:
 
 The verified model is shared at APP_ROOT/models, outside immutable version
 trees. A second install reuses existing weights only after checking the pinned
-digest; corruption blocks activation of the proposed new app. The first
+digest; corruption or a different model identity blocks activation of the
+proposed new app. The old 8B target was never verified as shipped. If a developer
+has staged it, retain it separately before installing the smaller default.
+No automatic deletion or replacement occurs. The first
 inference using the default weight checks the pinned digest before loading.
 The user can explicitly select a different GGUF. Portable mode resolves models
 relative to the executable, not its temporary extraction folder. Run
