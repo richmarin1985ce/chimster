@@ -54,6 +54,7 @@ def mount(parent, game=None):
     def open_file(dropped=None):
         name=dropped if dropped is not None else filedialog.askopenfilename(filetypes=[("Plugins","*.esp *.esm *.esl"),("All","*")])
         if not name:return
+        if state["undo"] and not messagebox.askyesno("Switch plugin","Discard current staged edit history?",parent=parent):return False
         p=Path(name);data=p.read_bytes();kind=profile.get()
         nodes=parse(kind,data)
         if not nodes or nodes[0].signature!=(b"TES3" if kind=="morrowind" else b"TES4"):
@@ -61,6 +62,8 @@ def mount(parent, game=None):
         masters=[raw.rstrip(b"\0").decode("cp1252") for tag,raw in subrecords(kind,nodes[0]) if tag==b"MAST"]
         s=NativeSession(kind,data,None if kind=="morrowind" else Slots(p.name,masters))
         state.update(session=s,source=p,undo=[],redo=[],master_report=None);refresh()
+        show({"opened":str(p),"masters":masters,"mode":"staged edits only"})
+        return True
     def selected():
         if state["session"] is None:raise ValueError("Open a plugin first")
         if not tree.selection():raise ValueError("Select a record first")
@@ -361,7 +364,7 @@ def mount(parent, game=None):
         from .native_save import save
         save(s.profile,s.data,target)
         show({"export":str(target),"revision":s.revision})
-    ttk.Button(bar,text="Capabilities",command=guard(lambda:show(capability_manifest()))).pack(side="left")
+    ttk.Button(bar,text="Help / capabilities",command=guard(lambda:show(capability_manifest()))).pack(side="right")
     ttk.Button(bar,text="Open plugin",command=guard(open_file)).pack(side="left")
     ttk.Button(bar,text="Dependencies",command=guard(lambda:review(False))).pack(side="left")
     ttk.Button(bar,text="Dependents",command=guard(lambda:review(True))).pack(side="left")
@@ -383,3 +386,5 @@ def mount(parent, game=None):
     tree.bind("<<TreeviewSelect>>",lambda event:guard(inspect)() if tree.selection() else None)
     from .drop_import import editor_drop
     editor_drop(parent,[([".esp",".esm",".esl"],open_file,False)])
+
+    return open_file
