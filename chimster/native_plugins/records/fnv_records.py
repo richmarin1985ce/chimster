@@ -22,7 +22,8 @@ def text(raw):
     if not raw or raw[-1:]!=b"\0" or b"\0" in raw[:-1]:raise ValueError("invalid cstring")
     return raw[:-1].decode("cp1252")
 
-def scan(path):
+def scan(path, *, headers_only=False):
+    """Scan native headers; optionally defer payload reads and hashes."""
     path=Path(path);size=path.stat().st_size
     with path.open("rb") as f:
         def read(n):
@@ -62,14 +63,19 @@ def scan(path):
                     groups.append(entry)
                     yield from walk(stop,depth+1,(*parents,offset));continue
                 if n>MAX_RECORD or f.tell()+n>end:raise ValueError("invalid record size")
-                data=read(n);slot=form>>24;local=form&0xffffff
+                if headers_only:
+                    f.seek(n, 1)
+                    data=None
+                else:
+                    data=read(n)
+                slot=form>>24;local=form&0xffffff
                 if slot>=len(names) or not local:raise ValueError("unsupported/null FormID")
                 edid=None
-                if not flags&0x40000:
+                if data is not None and not flags&0x40000:
                     for k,v in subs(data):
                         if k==b"EDID":edid=text(v);break
                 yield {"origin":names[slot],"local_id":local,"signature":sig.decode("ascii"),
-                       "flags":flags,"editor_id":edid,"offset":offset,"groups":list(parents),"payload_sha256":hashlib.sha256(data).hexdigest()}
+                       "flags":flags,"editor_id":edid,"offset":offset,"groups":list(parents),"payload_sha256":hashlib.sha256(data).hexdigest() if data is not None else None,"payload_size":n}
             if f.tell()!=end:raise ValueError("group boundary mismatch")
         records=list(walk(size))
         return {"name":path.name,"masters":master,"records":records,"groups":groups,"next_object_id":cursor}
