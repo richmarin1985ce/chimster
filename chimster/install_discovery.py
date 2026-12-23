@@ -54,3 +54,44 @@ def find_by_signature(roots, required_files, cancelled=lambda:False):
             if validate_install(directory,required_files):
                 yield Path(directory)
                 children[:]=[]
+
+# Steam app IDs and independent executable/master signatures.
+GAME_SIGNATURES={
+    "morrowind":(22320,"Morrowind.exe","Morrowind.esm","Data Files"),
+    "oblivion":(22330,"Oblivion.exe","Oblivion.esm","Data"),
+    "fallout3":(22370,"Fallout3.exe","Fallout3.esm","Data"),
+    "fnv":(22380,"FalloutNV.exe","FalloutNV.esm","Data"),
+    "skyrim":(72850,"TESV.exe","Skyrim.esm","Data"),
+    "skyrimse":(489830,"SkyrimSE.exe","Skyrim.esm","Data"),
+    "skyrimvr":(611670,"SkyrimVR.exe","Skyrim.esm","Data"),
+    "fallout4":(377160,"Fallout4.exe","Fallout4.esm","Data"),
+    "fallout4vr":(611660,"Fallout4VR.exe","Fallout4.esm","Data"),
+}
+
+def mounted_drives():
+    if os.name!="nt":return []
+    import ctypes
+    mask=ctypes.windll.kernel32.GetLogicalDrives()
+    return [Path(chr(65+i)+":\\") for i in range(26)
+            if mask&(1<<i) and ctypes.windll.kernel32.GetDriveTypeW(chr(65+i)+":\\")==3]
+
+def discover_game(profile, saved=(), search_roots=(), cancelled=lambda:False):
+    """Yield verified candidates, fast metadata sources before filesystem search."""
+    appid,exe,master,data=GAME_SIGNATURES[profile]
+    required=(exe,str(Path(data)/master))
+    seen=set()
+    def verified(path):
+        try:path=Path(path).resolve()
+        except OSError:return None
+        key=os.path.normcase(str(path))
+        if key in seen or not validate_install(path,required):return None
+        seen.add(key)
+        return path
+    from itertools import chain
+    for candidate in chain(saved,steam_candidates(appid)):
+        if cancelled():return
+        path=verified(candidate)
+        if path is not None:yield path
+    for candidate in find_by_signature(search_roots,required,cancelled):
+        path=verified(candidate)
+        if path is not None:yield path
