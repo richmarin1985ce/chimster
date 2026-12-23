@@ -394,3 +394,10 @@ See [Calipy local intelligence](calipy-local-intelligence.md). Default mascot an
 ## December 21 — Calipy merged, local model installation
 
 Calipy UI/task PR #94 and model media PR #95 merged to main after all exact-head workflows passed. Versioned model-install/verify commands, shared default location, pinned digest verification before first inference, optional runtime freezing and headless inference smoke added in the next source pass. Real weights, frozen runtime and offline Windows inference remain acceptance gates. No score increase.
+
+
+## December 23 — Windows build verification and remaining priorities
+
+Exact model-pin commit `f6d4bcad81eb908235815fea1564320400e2fdd6`: Foundation tests, Modern NIF backend, Preview builds and Versioned application installers succeeded. Windows x64 installer artifact 17588818050 (119648657 bytes), preview artifact 17590046733 (125554307 bytes), both non-expired at inspection. See [installer run](https://github.com/richmarin1985ce/chimster/actions/runs/51158466203) and [preview run](https://github.com/richmarin1985ce/chimster/actions/runs/51158466164).
+
+P0 acceptance: physical Windows small-window/high-DPI Asset Forge controls; Calipy real pinned GGUF and frozen offline CPU inference; New Vegas original asset export, independent NIF inspection and runtime placement. PR #97 reconciled native NIF staging; retain older #82 until residual changes are audited. Reconcile #88 native records and #87 desktop changes against current main without overwriting newer implementations. Older reference/material/showcase drafts remain preserved. No retail compatibility or bundled model claim; no milestone score change.
