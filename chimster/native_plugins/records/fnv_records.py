@@ -89,7 +89,7 @@ class RecordIndex:
         CREATE INDEX IF NOT EXISTS fnv_origin_v1 ON fnv_records_v1(origin,local_id);
         CREATE INDEX IF NOT EXISTS fnv_editor_v1 ON fnv_records_v1(editor_id COLLATE NOCASE);
         """)
-    def refresh(self,paths):
+    def refresh(self,paths, *, headers_only=False):
         paths=[Path(p).resolve(strict=True) for p in paths]
         names=[plugin_name(p.name) for p in paths]
         if len(set(names))!=len(names):raise ValueError("duplicate plugin")
@@ -98,9 +98,9 @@ class RecordIndex:
             for p,name in zip(paths,names):
                 digest=fingerprint(p)
                 cached=self.db.execute("SELECT digest,masters FROM fnv_files_v1 WHERE name=?",(name,)).fetchone()
-                if cached and cached[0]==digest:
+                if cached and cached[0]==digest and (headers_only or not self.db.execute("SELECT 1 FROM fnv_records_v1 WHERE provider=? AND payload_sha256 IS NULL LIMIT 1",(name,)).fetchone()):
                     reports.append({"name":p.name,"masters":json.loads(cached[1])});continue
-                result=scan(p)
+                result=scan(p, headers_only=headers_only)
                 if fingerprint(p)!=digest:raise ValueError("plugin changed during scan")
                 self.db.execute("DELETE FROM fnv_records_v1 WHERE provider=?",(name,))
                 self.db.executemany("INSERT INTO fnv_records_v1 VALUES (?,?,?,?,?,?,?,?)",[(name,r["origin"],r["local_id"],r["signature"],r["flags"],r["editor_id"],r["offset"],r["payload_sha256"]) for r in result["records"]])
@@ -112,6 +112,7 @@ class RecordIndex:
                     self.db.execute("DELETE FROM fnv_files_v1 WHERE name=?",(n,))
                     self.db.execute("DELETE FROM fnv_records_v1 WHERE provider=?",(n,))
         self.order=names
+        self.paths=dict(zip(names,paths))
         return {"plugins":len(names),"reindexed":changed,"cache_hits":len(names)-len(changed),"records":self.db.execute("SELECT count(*) FROM fnv_records_v1").fetchone()[0]}
     def chain(self,origin,local_id):
         if not hasattr(self,"order"):raise ValueError("refresh profile before querying")
