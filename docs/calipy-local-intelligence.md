@@ -28,17 +28,20 @@ Manual/wiki help remains available. The character can be dismissed/hidden.
   See [offline media and installer commands](model-payload.md). No automatic
   download happens. Actual default model delivery remains open.
 
-## Packaging gate (still open)
-Target Qwen2.5-0.5B-Instruct Q4_K_M from the original publisher
-(https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF), Apache-2.0.
-The pinned GGUF is 491,400,032 bytes (about 491 MB), rather than the previous
-5 GB target. Verify the actual downloaded digest, license notices, Windows x64
-CPU inference dependencies and redistribution rights before packaging.
-Keep the weights out of source control. Package default
-weights and runtime with the clean offline installer; test on a physical
-Windows machine with no Ollama, network, or API key. Offer lighter or larger
-models as optional selections. Test memory and latency with rendering active.
-No model weight or inference binary was obtained or bundled in this source pass.
+## Distribution policy — downloadable models
+Do not bundle model weights in future installers. Ship the compatible inference
+runtime and deterministic offline commands. Preserve existing installed GGUFs.
+Provide a model manager with a refreshable catalog, recommended lightweight
+models, manual GGUF import, download progress/cancellation, disk-space checks,
+SHA-256 verification, license and publisher links, and per-profile selection.
+Use a cached catalog offline; never download without explicit user selection.
+Rank compatible models by measured Chimster command accuracy, RAM and storage
+cost, CPU latency, license suitability, and publisher provenance. Recency is
+a secondary factor, not a substitute for benchmark results. Prefer a small
+instruction-tuned GGUF (roughly 100–150 MB) where quality permits; retain
+Qwen2.5-0.5B as an optional baseline. No fixed model is mandatory.
+The catalog must be refreshable independently of application releases.
+This is a release requirement, not a claim that the manager is implemented.
 
 ## Subsequent acceptance
 1. Confirm UI at small Windows resolutions and high DPI, with no blocked
