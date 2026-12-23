@@ -82,6 +82,8 @@ def launch(smoke_test=False):
    if controller is None:return None
    if action=="viewport-state":return controller.snapshot()
    controller.camera_command(action)
+  from .game_setup import mount_setup
+  mount_setup(f,game,workspace.open)
   mount_project(f,game,viewport_control)
  workspace.register('Project',build_project)
  def build_core_management(f):
