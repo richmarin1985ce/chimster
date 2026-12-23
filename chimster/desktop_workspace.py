@@ -3,13 +3,13 @@ import logging
 
 PINNED = ("Project", "3D viewport")
 EDITOR_GROUPS = {
-    "Project": ("Project", "Core management", "Game compatibility", "Record projects", "Action planner"),
-    "Records": ("Native records", "Record editor", "Plugin inspector", "Load order"),
-    "World": ("Worldspace browser", "3D viewport", "Terrain editor", "Interior editor", "Navmesh editor", "Worldspace validator", "Landscape budget"),
-    "Narrative": ("Quest editor", "Native Quest Studio", "Dialogue views", "Script editor", "Books & notes", "Localization"),
-    "Assets": ("Asset Forge", "Texture Forge", "Font Forge", "Voice containers"),
-    "Gameplay": ("Minigame editor",),
-    "Tools": ("Tool registry", "Installed tools", "OpenMW bridge", "All development tools"),
+    "File": ("Project", "Load order", "Record projects"),
+    "Edit": ("Native records", "Record editor", "Plugin inspector"),
+    "World": ("Worldspace browser", "3D viewport", "Interior editor", "Terrain editor", "Navmesh editor"),
+    "Gameplay": ("Native Quest Studio", "Quest editor", "Dialogue views", "Script editor", "Books & notes", "Minigame editor"),
+    "Assets": ("Asset Forge", "Texture Forge", "Font Forge", "Voice containers", "Localization"),
+    "Validate": ("Worldspace validator", "Landscape budget", "Game compatibility"),
+    "Tools": ("Action planner", "Core management", "Tool registry", "Installed tools", "OpenMW bridge", "All development tools"),
     "Help": ("Local wiki",),
 }
 
