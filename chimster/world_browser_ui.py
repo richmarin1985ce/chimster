@@ -125,9 +125,12 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
         scroll = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
+        horizontal = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
+        tree.configure(xscrollcommand=horizontal.set)
+        horizontal.pack(side="bottom", fill="x")
         tree.pack(fill="both", expand=True)
         return tree
-    cells = table(left, (("name","Cell",150),("grid","X, Y",75),("count","Records",55),("provider","Winning file",100)))
+    cells = table(left, (("name","Cell",150),("identity","Form identity",145),("grid","X, Y",75),("count","Records",55),("provider","Winning file",100)))
     nav = ttk.Frame(left)
     nav.pack(fill="x")
     ttk.Label(nav, text="X").pack(side="left")
@@ -196,7 +199,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
             key = row["key"]
             grid = row.get("grid")
             position = ", ".join(map(str,grid)) if grid is not None else ("Interior" if row.get("interior") else "Persistent / no grid")
-            item = cells.insert("", "end", values=(index.name(row), position, len(index.children.get(key,())),row["plugin"]))
+            item = cells.insert("", "end", values=(index.name(row), label(key), position, len(index.children.get(key,())),row["plugin"]))
             state["cells"][item] = key
         draw_grid()
     def refresh_objects(*_):
