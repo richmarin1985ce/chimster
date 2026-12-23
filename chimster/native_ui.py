@@ -55,20 +55,40 @@ def mount(parent, game=None):
         name=dropped if dropped is not None else filedialog.askopenfilename(filetypes=[("Plugins","*.esp *.esm *.esl"),("All","*")])
         if not name:return
         if state["undo"] and not messagebox.askyesno("Switch plugin","Discard current staged edit history?",parent=parent):return False
-        p=Path(name);data=p.read_bytes();kind=profile.get()
-        nodes=parse(kind,data)
-        if not nodes or nodes[0].signature!=(b"TES3" if kind=="morrowind" else b"TES4"):
-            raise ValueError("wrong plugin header")
-        masters=[raw.rstrip(b"\0").decode("cp1252") for tag,raw in subrecords(kind,nodes[0]) if tag==b"MAST"]
-        s=NativeSession(kind,data,None if kind=="morrowind" else Slots(p.name,masters))
-        report=None
-        if master_directory is not None:
-            s,report=s.with_masters(master_directory)
-            if not report["complete_dependency_chain"]:raise ValueError("Incomplete master dependencies: "+str(report["issues"]))
-        state.update(session=s,source=p,undo=[],redo=[],master_report=report,loaded_plugins=tuple(loaded_plugins));refresh()
-        from hashlib import sha256
-        state["disk_revision"]=sha256(data).hexdigest()
-        show({"active_plugin":str(p),"loaded_plugins":[str(x) for x in loaded_plugins],"masters":masters,"mode":"staged edits only"})
+        if state.get("loading"):raise ValueError("A plugin is already loading")
+        p=Path(name);kind=profile.get()
+        import threading, queue
+        result=queue.Queue()
+        state["loading"]=True
+        show("Loading plugin and master records. Please wait...")
+        def worker():
+            try:
+                data=p.read_bytes()
+                nodes=parse(kind,data)
+                if not nodes or nodes[0].signature!=(b"TES3" if kind=="morrowind" else b"TES4"):
+                    raise ValueError("wrong plugin header")
+                masters=[raw.rstrip(bytes(1)).decode("cp1252") for tag,raw in subrecords(kind,nodes[0]) if tag==b"MAST"]
+                session=NativeSession(kind,data,None if kind=="morrowind" else Slots(p.name,masters))
+                report=None
+                if master_directory is not None:
+                    session,report=session.with_masters(master_directory)
+                    if not report["complete_dependency_chain"]:raise ValueError("Incomplete master dependencies: "+str(report["issues"]))
+                result.put((session,report,masters,None))
+            except Exception as exc:result.put((None,None,None,str(exc)))
+        def poll():
+            try:session,report,masters,error=result.get_nowait()
+            except queue.Empty:
+                parent.after(100,poll);return
+            state["loading"]=False
+            if error:
+                show(error);messagebox.showerror("Plugin load failed",error,parent=parent);return
+            if profile.get()!=kind:
+                show("Game changed during load; result discarded.");return
+            state.update(session=session,source=p,undo=[],redo=[],master_report=report,loaded_plugins=tuple(loaded_plugins),disk_revision=session.revision)
+            refresh()
+            show({"active_plugin":str(p),"loaded_plugins":[str(x) for x in loaded_plugins],"masters":masters})
+        threading.Thread(target=worker,daemon=True).start()
+        parent.after(100,poll)
         return True
     def selected():
         if state["session"] is None:raise ValueError("Open a plugin first")
