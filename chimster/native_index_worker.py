@@ -2,10 +2,14 @@
 from queue import PriorityQueue, Queue, Empty
 from threading import Thread, Event
 from itertools import count
+from .native_record_cache import NativeRecordCache
+from .native_index_resources import resource_policy, configure_connection
 from .native_plugins.records.fnv_records import RecordIndex
 
 class NativeIndexWorker:
-    def __init__(self, database, paths):
+    def __init__(self, database, paths, max_reader_workers=None):
+        self.resources=resource_policy(max_reader_workers=max_reader_workers)
+        self.cache=NativeRecordCache(self.resources.cache_bytes)
         self.requests=PriorityQueue()
         self.results=Queue()
         self.stop=Event()
@@ -23,6 +27,7 @@ class NativeIndexWorker:
         index=None
         try:
             index=RecordIndex(database)
+            configure_connection(index.db,self.resources)
             report=index.refresh(paths,headers_only=True)
             self.results.put(("ready",None,report))
             background=True
@@ -36,7 +41,12 @@ class NativeIndexWorker:
                         if batch["errors"]:self.results.put(("metadata_errors",None,batch["errors"]))
                     continue
                 try:
-                    row=index.enrich_record(origin,local_id,provider)
+                    key=(origin.casefold(),local_id,provider.casefold() if provider else None)
+                    generation=self.cache.snapshot_generation()
+                    row=self.cache.get(key)
+                    if row is None:
+                        row=index.enrich_record(origin,local_id,provider)
+                        self.cache.put(key,row,generation)
                     self.results.put(("record",ticket,row))
                 except Exception as exc:
                     self.results.put(("error",ticket,str(exc)))
@@ -55,4 +65,5 @@ class NativeIndexWorker:
 
     def close(self):
         self.stop.set()
+        self.cache.invalidate()
         # Never block the desktop event loop; caller may poll thread.is_alive().
