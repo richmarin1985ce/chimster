@@ -174,4 +174,30 @@ class RecordIndex:
                 (row["editor_id"],row["payload_sha256"],row["provider"],plugin_name(origin),local_id))
         return row
 
+    def pending_metadata(self, limit=128, signature=None):
+        """Return bounded batches of winning records awaiting enrichment."""
+        if not hasattr(self,"order"):raise ValueError("refresh profile before querying")
+        limit=max(1,min(int(limit),4096))
+        # Rank providers by active load order, not filename.
+        ranks="CASE provider "+" ".join("WHEN ? THEN "+str(i) for i in range(len(self.order)))+" ELSE -1 END" if self.order else "-1"
+        sql=("WITH ranked AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY origin,local_id ORDER BY "+ranks+" DESC) AS rank FROM fnv_records_v1) "
+             "SELECT origin,local_id,provider,signature FROM ranked WHERE rank=1 AND payload_sha256 IS NULL")
+        args=list(self.order)
+        if signature is not None:
+            sql+=" AND signature=?";args.append(signature)
+        sql+=" ORDER BY provider,offset LIMIT ?";args.append(limit)
+        return [{"origin":o,"local_id":i,"provider":p,"signature":s} for o,i,p,s in self.db.execute(sql,args)]
+
+    def enrich_batch(self, limit=128, signature=None, cancelled=None):
+        """Cooperative background work; caller owns the SQLite connection thread."""
+        completed=[];errors=[]
+        for row in self.pending_metadata(limit,signature):
+            if cancelled is not None and cancelled():break
+            try:
+                self.enrich_record(row["origin"],row["local_id"],row["provider"])
+                completed.append(row)
+            except (ValueError,OSError,KeyError) as exc:
+                errors.append({**row,"error":str(exc)})
+        return {"completed":completed,"errors":errors}
+
     def close(self):self.db.close()
