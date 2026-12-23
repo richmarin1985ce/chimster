@@ -1,16 +1,17 @@
 # Chimster
 
-## Download and install on Windows (x64)
+## Download and run on Windows (x64)
 
-**[Download Chimster-Setup.exe](Chimster-Setup.exe)** — the actual Windows Setup executable is in the root of this repository. Open the file on GitHub and use **Download raw file**, or run the file directly if you have cloned the repository. No ZIP or GitHub Actions artifact is needed.
+**[Current compiled Windows package (December 23, build `6b4953f`)](https://github.com/richmarin1985ce/chimster/actions/runs/51426570992/artifacts/17703570736)** — a versioned ZIP containing the compiled Chimster workbench and native Nifly helper. Check [Versioned application installers](https://github.com/richmarin1985ce/chimster/actions/workflows/app-installers.yml?query=branch%3Amain) for newer successful main builds and select the `installer-windows-x64` artifact. GitHub requires sign-in to download Actions artifacts; the pinned package expires March 23, 2027.
 
-1. Double-click `Chimster-Setup.exe` on your Windows 10 or 11 x64 computer.
-2. Follow the setup wizard. It automatically prepares missing free prerequisites using Windows Package Manager and pip; internet access is needed.
-3. Open the desktop or Start Menu shortcut. Uninstall using Windows Settings → Apps. Project files are kept in Documents outside the installation directory.
+1. Download and extract the outer artifact ZIP.
+2. Verify the included SHA-256 checksum against the inner `chimster-0.2.0-dev-windows-x86_64.zip`, then extract that ZIP into a new folder.
+3. Run `chimster.exe` from the extracted folder, keeping its `native` and other bundled files beside it. Use **Data…** to select game plugins and create or choose the active ESP. Keep new test ESPs outside the original game's Data directory.
+4. This unsigned development preview passed hosted Windows packaging, launch and Asset Forge smoke checks. Retail ESP edit/save acceptance and bundled offline model inference remain open.
 
-[SHA-256 checksum](Chimster-Setup.exe.sha256). This is an unsigned development-preview setup; Windows may display an unknown-publisher warning. This installer installs the Python-based desktop workbench and its Python libraries. The separately built native Nifly helper is not included; this is not the full offline native-helper package.
+**Legacy setup (December 13, 2026):** [Chimster-Setup.exe](Chimster-Setup.exe) ([SHA-256](Chimster-Setup.exe.sha256)) is retained for historical compatibility only. It installs the older Python workbench, lacks the newer controls and compiled native helper, and should not be reinstalled to obtain today's build. Do not mistake its date for the current version. A new graphical Setup EXE is not yet distributed by this artifact.
 
-**Developer fallback only:** click **Code** → **Download ZIP**, extract the repository completely, then double-click [`INSTALL-WINDOWS.cmd`](INSTALL-WINDOWS.cmd). Use `LAUNCH-WINDOWS.cmd` for the source folder only. The Setup executable above is the user-facing installer.
+**Developer fallback only:** click **Code** → **Download ZIP**, extract the repository completely, then double-click [`INSTALL-WINDOWS.cmd`](INSTALL-WINDOWS.cmd). Use `LAUNCH-WINDOWS.cmd` for the source folder only.
 
 Independent hobby project: an AI-assisted Bethesda modding workshop for Morrowind, classic Oblivion, Fallout 3, New Vegas, Skyrim LE, SE/AE and VR, Fallout 4 and Fallout 4 VR. Starfield and other deferred profiles are not current release targets. No WorkKit or Endable dependency. Manual workflows must remain available.
 
