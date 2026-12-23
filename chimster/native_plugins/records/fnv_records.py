@@ -119,4 +119,34 @@ class RecordIndex:
         rows=self.db.execute("SELECT provider,signature,flags,editor_id,offset,payload_sha256 FROM fnv_records_v1 WHERE origin=? AND local_id=?",(plugin_name(origin),local_id)).fetchall()
         rows.sort(key=lambda r:self.order.index(r[0]))
         return [{"provider":r[0],"signature":r[1],"flags":r[2],"editor_id":r[3],"offset":r[4],"payload_sha256":r[5],"winning":i==len(rows)-1} for i,r in enumerate(rows)]
+    def load_record(self, origin, local_id, provider=None):
+        """Read a single indexed native payload, retaining opaque bytes."""
+        chain=self.chain(origin,local_id)
+        row=next((r for r in chain if r["provider"]==plugin_name(provider)),None) if provider else (chain[-1] if chain else None)
+        if row is None:raise KeyError((origin,local_id,provider))
+        path=self.paths[row["provider"]]
+        expected=self.db.execute("SELECT digest,masters FROM fnv_files_v1 WHERE name=?",(row["provider"],)).fetchone()
+        if expected is None:raise ValueError("missing source index")
+        with path.open("rb") as stream:
+            before=path.stat()
+            stream.seek(row["offset"])
+            header=stream.read(HEADER.size)
+            if len(header)!=HEADER.size:raise ValueError("truncated indexed header")
+            sig,n,flags,form,vc,ver,unknown=HEADER.unpack(header)
+            names=[plugin_name(x) for x in [*json.loads(expected[1]),path.name]]
+            slot=form>>24
+            if (sig.decode("ascii")!=row["signature"] or flags!=row["flags"]
+                or slot>=len(names) or names[slot]!=plugin_name(origin)
+                or form&0xffffff!=local_id or n>MAX_RECORD
+                or stream.tell()+n>before.st_size):
+                raise ValueError("indexed record changed; refresh required")
+            payload=stream.read(n)
+            after=path.stat()
+            if len(payload)!=n or (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+                raise ValueError("source changed during record read")
+        digest=hashlib.sha256(payload).hexdigest()
+        if row["payload_sha256"] is not None and digest!=row["payload_sha256"]:
+            raise ValueError("indexed payload changed; refresh required")
+        return {**row,"payload":payload,"payload_sha256":digest,"compressed":bool(flags&0x40000)}
+
     def close(self):self.db.close()
