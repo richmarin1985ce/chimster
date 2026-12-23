@@ -2,7 +2,7 @@
 
 ## Download and run on Windows (x64)
 
-**[Current compiled Windows package (December 23, build `6b4953f`)](https://github.com/richmarin1985ce/chimster/actions/runs/51426570992/artifacts/17703570736)** — a versioned ZIP containing the compiled Chimster workbench and native Nifly helper. Check [Versioned application installers](https://github.com/richmarin1985ce/chimster/actions/workflows/app-installers.yml?query=branch%3Amain) for newer successful main builds and select the `installer-windows-x64` artifact. GitHub requires sign-in to download Actions artifacts; the pinned package expires March 23, 2027.
+**[Download latest compiled Windows preview](https://github.com/richmarin1985ce/chimster/actions/workflows/app-installers.yml?query=branch%3Amain)** — open the newest successful main run and choose `installer-windows-x64`. This is a versioned ZIP containing the workbench and native Nifly helper. [December 23 package, build `6b4953f`](https://github.com/richmarin1985ce/chimster/actions/runs/51426570992/artifacts/17703570736) is a checksum-verified fallback (expires March 23, 2027). GitHub requires sign-in to download Actions artifacts.
 
 1. Download and extract the outer artifact ZIP.
 2. Verify the included SHA-256 checksum against the inner `chimster-0.2.0-dev-windows-x86_64.zip`, then extract that ZIP into a new folder.
