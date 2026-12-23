@@ -149,4 +149,29 @@ class RecordIndex:
             raise ValueError("indexed payload changed; refresh required")
         return {**row,"payload":payload,"payload_sha256":digest,"compressed":bool(flags&0x40000)}
 
+    def decode_record(self, origin, local_id, provider=None):
+        """Decode one record with bounded decompression and exact size checks."""
+        row=self.load_record(origin,local_id,provider)
+        data=row["payload"]
+        if row["compressed"]:
+            import zlib
+            if len(data)<4:raise ValueError("truncated compressed record")
+            size=struct.unpack_from("<I",data)[0]
+            if size>MAX_RECORD:raise ValueError("decoded record exceeds limit")
+            decoder=zlib.decompressobj()
+            data=decoder.decompress(data[4:],size+1)
+            if len(data)!=size or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+                raise ValueError("invalid compressed record")
+        parts=list(subs(data))
+        editor_id=next((text(v) for k,v in parts if k==b"EDID"),None)
+        return {**row,"subrecords":parts,"editor_id":editor_id}
+
+    def enrich_record(self, origin, local_id, provider=None):
+        """Persist metadata for a requested record without scanning other payloads."""
+        row=self.decode_record(origin,local_id,provider)
+        with self.db:
+            self.db.execute("UPDATE fnv_records_v1 SET editor_id=?,payload_sha256=? WHERE provider=? AND origin=? AND local_id=?",
+                (row["editor_id"],row["payload_sha256"],row["provider"],plugin_name(origin),local_id))
+        return row
+
     def close(self):self.db.close()
