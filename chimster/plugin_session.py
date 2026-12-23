@@ -36,7 +36,13 @@ def resolve(profile, directory, selected):
         visiting.remove(key)
         done.add(key)
         ordered.append(p)
-    for name in selected:
+    # Classic Bethesda games use file timestamps within master/plugin tiers.
+    def priority(name):
+        p = files.get(name.casefold())
+        if p is None: return (2, 0, name.casefold())
+        base = p.name.casefold() in ("falloutnv.esm", "oblivion.esm")
+        return (0 if base else 1 if p.suffix.lower()==".esm" else 2, p.stat().st_mtime_ns, p.name.casefold())
+    for name in sorted(selected, key=priority):
         visit(name)
     return tuple(ordered)
 
