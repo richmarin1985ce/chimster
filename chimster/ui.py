@@ -161,7 +161,7 @@ def launch(smoke_test=False):
  workspace.register('Record editor',build_record_editor)
  def build_native_records(f):
   from .native_ui import mount as mount_native
-  mount_native(f,game)
+  return mount_native(f,game)
  workspace.register('Native records',build_native_records)
  def build_record_projects(f):
   from .record_project_ui import mount as record_project_mount
