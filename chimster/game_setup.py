@@ -26,7 +26,7 @@ def discover(game):
         for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
             for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
                 try:
-                    with winreg.OpenKey(hive, r"SOFTWARE\Bethesda Softworks\" + folder, 0, winreg.KEY_READ | view) as key:
+                    with winreg.OpenKey(hive, "SOFTWARE\\Bethesda Softworks\\" + folder, 0, winreg.KEY_READ | view) as key:
                         candidates.append(Path(winreg.QueryValueEx(key, "Installed Path")[0]))
                 except OSError:
                     pass
@@ -71,6 +71,14 @@ def mount_setup(parent, game, open_tool):
     ttk.Label(panel, textvariable=path, wraplength=650).pack(anchor="w")
     ttk.Label(panel, textvariable=status, wraplength=650).pack(anchor="w")
     ttk.Label(panel, text="Next: create/open a project, then choose a tool. Game files are not modified by setup.", wraplength=650).pack(anchor="w")
+    def load_data():
+        key = game.get()
+        if key not in GAMES:
+            return
+        directory = Path(path.get()) / "Data" if path.get() else None
+        from .data_browser import show_data
+        show_data(parent, key, directory, open_tool)
+    ttk.Button(row, text="Load game data / plugins", command=load_data).pack(side="left", padx=4)
     actions = ttk.Frame(panel)
     actions.pack(fill="x")
     for name in ("Native records", "Asset Forge", "Local wiki"):
