@@ -27,6 +27,15 @@ def launch(smoke_test=False):
   for name in names:
    submenu.add_command(label=name,command=lambda n=name:workspace.open(n))
    menus[name]=submenu
+ def open_game_data():
+  workspace.open('Project')
+  from .game_setup import GAMES, discover
+  from .data_browser import show_data
+  key=game.get()
+  found=discover(key) if key in GAMES else None
+  show_data(root,key,found/'Data' if found else None,workspace.open)
+ menus['Project'].insert_command(0,label='Data... / Load plugins',command=open_game_data)
+ ttk.Button(top,text='Data...',command=open_game_data).pack(side='left',padx=(0,6))
  view=tk.Menu(menu,tearoff=False);menu.add_cascade(label='View',menu=view)
  view.add_command(label='Hide active tool',command=workspace.deactivate_tool)
  tool_names=tuple(sorted(name for names in EDITOR_GROUPS.values() for name in names))
