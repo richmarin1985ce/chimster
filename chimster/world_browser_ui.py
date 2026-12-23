@@ -191,6 +191,7 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
         gy.set(str(state["center"][1]))
         refresh_cells()
     def refresh_cells(*_):
+        previous = state["cell"]
         clear_cells()
         index = state["index"]
         if index is None:
@@ -201,7 +202,10 @@ def mount(parent, game, open_preview=None, viewport_drop=None):
             position = ", ".join(map(str,grid)) if grid is not None else ("Interior" if row.get("interior") else "Persistent / no grid")
             item = cells.insert("", "end", values=(index.name(row), label(key), position, len(index.children.get(key,())),row["plugin"]))
             state["cells"][item] = key
-        draw_grid()
+        if previous is not None and previous in state["cells"].values():
+            select_key(previous)
+        else:
+            draw_grid()
     def refresh_objects(*_):
         clear_objects()
         index = state["index"]
