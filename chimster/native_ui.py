@@ -51,7 +51,7 @@ def mount(parent, game=None):
                 state["paths"][item]=path
                 walk(n.children,item,path)
         walk(s.nodes)
-    def open_file(dropped=None):
+    def open_file(dropped=None, *, master_directory=None, loaded_plugins=()):
         name=dropped if dropped is not None else filedialog.askopenfilename(filetypes=[("Plugins","*.esp *.esm *.esl"),("All","*")])
         if not name:return
         if state["undo"] and not messagebox.askyesno("Switch plugin","Discard current staged edit history?",parent=parent):return False
@@ -61,8 +61,14 @@ def mount(parent, game=None):
             raise ValueError("wrong plugin header")
         masters=[raw.rstrip(b"\0").decode("cp1252") for tag,raw in subrecords(kind,nodes[0]) if tag==b"MAST"]
         s=NativeSession(kind,data,None if kind=="morrowind" else Slots(p.name,masters))
-        state.update(session=s,source=p,undo=[],redo=[],master_report=None);refresh()
-        show({"opened":str(p),"masters":masters,"mode":"staged edits only"})
+        report=None
+        if master_directory is not None:
+            s,report=s.with_masters(master_directory)
+            if not report["complete_dependency_chain"]:raise ValueError("Incomplete master dependencies: "+str(report["issues"]))
+        state.update(session=s,source=p,undo=[],redo=[],master_report=report,loaded_plugins=tuple(loaded_plugins));refresh()
+        from hashlib import sha256
+        state["disk_revision"]=sha256(data).hexdigest()
+        show({"active_plugin":str(p),"loaded_plugins":[str(x) for x in loaded_plugins],"masters":masters,"mode":"staged edits only"})
         return True
     def selected():
         if state["session"] is None:raise ValueError("Open a plugin first")
@@ -382,6 +388,17 @@ def mount(parent, game=None):
     ttk.Button(actions,text="Compare",command=guard(compare_record)).pack(side="left")
     ttk.Button(actions,text="Undo",command=guard(lambda:history(False))).pack(side="left")
     ttk.Button(actions,text="Redo",command=guard(lambda:history(True))).pack(side="left")
+    def save_active():
+        s=state["session"];source=state["source"]
+        if s is None or source.suffix.lower()!=".esp":
+            raise ValueError("Open an active ESP first")
+        from .native_save import save
+        from hashlib import sha256
+        if not messagebox.askyesno("Save active ESP","Replace the active ESP on disk? Masters are not modified.",parent=parent):return
+        save(s.profile,s.data,source,expected_disk_revision=state["disk_revision"])
+        state["disk_revision"]=sha256(s.data).hexdigest()
+        show({"saved":str(source),"revision":s.revision})
+    ttk.Button(actions,text="Save active ESP",command=guard(save_active)).pack(side="left")
     ttk.Button(actions,text="Export staged copy",command=guard(export)).pack(side="left")
     tree.bind("<<TreeviewSelect>>",lambda event:guard(inspect)() if tree.selection() else None)
     from .drop_import import editor_drop
