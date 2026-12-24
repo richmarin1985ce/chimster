@@ -36,7 +36,14 @@ class NativeIndexWorker:
             # Each reader owns a separate SQLite connection; only this
             # coordinator persists metadata.
             def decode(item):
-                reader=RecordIndex(database)
+                # Read-only connections avoid schema writes and writer contention.
+                import sqlite3
+                from pathlib import Path
+                reader=RecordIndex.__new__(RecordIndex)
+                reader.db=sqlite3.connect(Path(database).resolve().as_uri()+"?mode=ro",uri=True)
+                reader.db.execute("PRAGMA busy_timeout=5000")
+                reader.db.execute("PRAGMA query_only=ON")
+                reader.db.execute("PRAGMA cache_size="+str(-self.resources.sqlite_cache_kib))
                 try:
                     reader.order=list(index.order)
                     reader.paths=dict(index.paths)
