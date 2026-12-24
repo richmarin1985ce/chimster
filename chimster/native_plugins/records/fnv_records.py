@@ -22,7 +22,7 @@ def text(raw):
     if not raw or raw[-1:]!=b"\0" or b"\0" in raw[:-1]:raise ValueError("invalid cstring")
     return raw[:-1].decode("cp1252")
 
-def scan(path, *, headers_only=False):
+def scan(path, *, headers_only=False, cancelled=None):
     """Scan native headers; optionally defer payload reads and hashes."""
     path=Path(path);size=path.stat().st_size
     with path.open("rb") as f:
@@ -46,6 +46,7 @@ def scan(path, *, headers_only=False):
         def walk(end,depth=0,parents=()):
             if depth>64:raise ValueError("group nesting limit")
             while f.tell()<end:
+                if cancelled is not None and cancelled():raise InterruptedError("Record scan cancelled")
                 offset=f.tell()
                 if end-offset<24:raise ValueError("truncated header")
                 h=read(24);sig,n,flags,form,vc,ver,unknown=HEADER.unpack(h)
@@ -89,18 +90,19 @@ class RecordIndex:
         CREATE INDEX IF NOT EXISTS fnv_origin_v1 ON fnv_records_v1(origin,local_id);
         CREATE INDEX IF NOT EXISTS fnv_editor_v1 ON fnv_records_v1(editor_id COLLATE NOCASE);
         """)
-    def refresh(self,paths, *, headers_only=False):
+    def refresh(self,paths, *, headers_only=False, cancelled=None):
         paths=[Path(p).resolve(strict=True) for p in paths]
         names=[plugin_name(p.name) for p in paths]
         if len(set(names))!=len(names):raise ValueError("duplicate plugin")
         reports=[];changed=[]
         with self.db:
             for p,name in zip(paths,names):
+                if cancelled is not None and cancelled():raise InterruptedError("Index refresh cancelled")
                 digest=fingerprint(p)
                 cached=self.db.execute("SELECT digest,masters FROM fnv_files_v1 WHERE name=?",(name,)).fetchone()
                 if cached and cached[0]==digest and (headers_only or not self.db.execute("SELECT 1 FROM fnv_records_v1 WHERE provider=? AND payload_sha256 IS NULL LIMIT 1",(name,)).fetchone()):
                     reports.append({"name":p.name,"masters":json.loads(cached[1])});continue
-                result=scan(p, headers_only=headers_only)
+                result=scan(p, headers_only=headers_only, cancelled=cancelled)
                 if fingerprint(p)!=digest:raise ValueError("plugin changed during scan")
                 self.db.execute("DELETE FROM fnv_records_v1 WHERE provider=?",(name,))
                 self.db.executemany("INSERT INTO fnv_records_v1 VALUES (?,?,?,?,?,?,?,?)",[(name,r["origin"],r["local_id"],r["signature"],r["flags"],r["editor_id"],r["offset"],r["payload_sha256"]) for r in result["records"]])
@@ -174,19 +176,23 @@ class RecordIndex:
                 (row["editor_id"],row["payload_sha256"],row["provider"],plugin_name(origin),local_id))
         return row
 
-    def pending_metadata(self, limit=128, signature=None):
-        """Return bounded batches of winning records awaiting enrichment."""
+    def pending_metadata(self, limit=128, signature=None, after=None):
+        """Return bounded, keyset-paged winning records awaiting enrichment."""
         if not hasattr(self,"order"):raise ValueError("refresh profile before querying")
         limit=max(1,min(int(limit),4096))
         # Rank providers by active load order, not filename.
         ranks="CASE provider "+" ".join("WHEN ? THEN "+str(i) for i in range(len(self.order)))+" ELSE -1 END" if self.order else "-1"
         sql=("WITH ranked AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY origin,local_id ORDER BY "+ranks+" DESC) AS rank FROM fnv_records_v1) "
-             "SELECT origin,local_id,provider,signature FROM ranked WHERE rank=1 AND payload_sha256 IS NULL")
+             "SELECT origin,local_id,provider,signature,offset FROM ranked WHERE rank=1 AND payload_sha256 IS NULL")
         args=list(self.order)
         if signature is not None:
             sql+=" AND signature=?";args.append(signature)
+        if after is not None:
+            provider,offset=after
+            sql+=" AND (provider>? OR (provider=? AND offset>?))"
+            args.extend((provider,provider,int(offset)))
         sql+=" ORDER BY provider,offset LIMIT ?";args.append(limit)
-        return [{"origin":o,"local_id":i,"provider":p,"signature":s} for o,i,p,s in self.db.execute(sql,args)]
+        return [{"origin":o,"local_id":i,"provider":p,"signature":s,"offset":offset} for o,i,p,s,offset in self.db.execute(sql,args)]
 
     def enrich_batch(self, limit=128, signature=None, cancelled=None):
         """Cooperative background work; caller owns the SQLite connection thread."""

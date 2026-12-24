@@ -2,6 +2,7 @@
 from queue import PriorityQueue, Queue, Empty
 from threading import Thread, Event
 from itertools import count
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from .native_record_cache import NativeRecordCache
 from .native_index_resources import resource_policy, configure_connection
@@ -30,7 +31,7 @@ class NativeIndexWorker:
         try:
             index=RecordIndex(database)
             configure_connection(index.db,self.resources)
-            report=index.refresh(paths,headers_only=True)
+            report=index.refresh(paths,headers_only=True,cancelled=self.stop.is_set)
             self.results.put(("ready",None,report))
             background=True
             # Each reader owns a separate SQLite connection; only this
@@ -52,28 +53,41 @@ class NativeIndexWorker:
                     reader.close()
             pool=ThreadPoolExecutor(max_workers=self.resources.reader_workers)
             pending={}
-            failed=set()
+            # Keep a bounded keyset page of lightweight record locators. Previously
+            # each decoded record triggered another full window-function query
+            # over the entire active index, a serious bottleneck on retail masters.
+            page=deque()
+            cursor=None
+            exhausted=False
             while not self.stop.is_set():
                 try:
                     _,ticket,origin,local_id,provider=self.requests.get(timeout=0 if background else .1)
                 except Empty:
                     if background:
+                        completed=[];errors=[]
                         for key,future in list(pending.items()):
                             if not future.done():continue
                             del pending[key]
                             try:
                                 row=future.result()
-                                with index.db:
-                                    index.db.execute("UPDATE fnv_records_v1 SET editor_id=?,payload_sha256=? WHERE provider=? AND origin=? AND local_id=?",
-                                        (row["editor_id"],row["payload_sha256"],key[2],key[0],key[1]))
+                                completed.append((row["editor_id"],row["payload_sha256"],key[2],key[0],key[1]))
                             except Exception as exc:
-                                failed.add(key)
-                                self.results.put(("metadata_errors",None,[{"key":key,"error":str(exc)}]))
-                        for item in index.pending_metadata(limit=min(4096,self.resources.pending_limit+len(failed))):
+                                errors.append({"key":key,"error":str(exc)})
+                        if completed:
+                            with index.db:
+                                index.db.executemany("UPDATE fnv_records_v1 SET editor_id=?,payload_sha256=? WHERE provider=? AND origin=? AND local_id=?",completed)
+                        if errors:self.results.put(("metadata_errors",None,errors))
+                        if not page and not exhausted:
+                            rows=index.pending_metadata(limit=4096,after=cursor)
+                            if not rows:exhausted=True
+                            else:
+                                cursor=(rows[-1]["provider"],rows[-1]["offset"])
+                                page.extend(rows)
+                        while page and len(pending)<self.resources.pending_limit and not self.stop.is_set():
+                            item=page.popleft()
                             key=(item["origin"],item["local_id"],item["provider"])
-                            if key not in pending and key not in failed and len(pending)<self.resources.pending_limit:
-                                pending[key]=pool.submit(decode,item)
-                        background=bool(pending)
+                            if key not in pending:pending[key]=pool.submit(decode,item)
+                        background=bool(pending or page or not exhausted)
                         if background:self.stop.wait(.01)
                     continue
                 try:
@@ -86,6 +100,8 @@ class NativeIndexWorker:
                     self.results.put(("record",ticket,row))
                 except Exception as exc:
                     self.results.put(("error",ticket,str(exc)))
+        except InterruptedError as exc:
+            if not self.stop.is_set():self.results.put(("fatal",None,str(exc)))
         except Exception as exc:
             self.results.put(("fatal",None,str(exc)))
         finally:
