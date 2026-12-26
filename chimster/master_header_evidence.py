@@ -12,7 +12,8 @@ def attach(session,directory):
     paths=resolve(session.profile,directory,roots)
     rank={name:i for i,name in enumerate(roots)}
     types={};origins={};ambiguous=set();issues=[]
-    for p,(masters,rows) in parallel_scan(session.profile,paths):
+    from .game_data_index import configured_workers
+    for p,(masters,rows) in parallel_scan(session.profile,paths,configured_workers()):
         name=p.name.casefold();seen=set()
         for master in masters:
             if name in rank and master.casefold() in rank and rank[master.casefold()]>rank[name]:

@@ -18,7 +18,7 @@ def bundled_helper():
     expected=checksum.read_text(encoding="ascii").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}",expected) or hashlib.sha256(exe.read_bytes()).hexdigest()!=expected:
         raise ValueError("Bundled native helper integrity check failed")
-    return exe
+    return exe.resolve()
 def resolve_helper(helper=None):
     if helper is None:return bundled_helper()
     p=Path(helper).resolve(strict=True)

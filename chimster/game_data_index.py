@@ -1,16 +1,30 @@
 """Persistent, read-only classic plugin browser cache. Retail files are never written."""
+from contextlib import closing
 import hashlib
 import json
 import os
 from pathlib import Path
 import sqlite3
 import struct
-from .header_index import parallel_scan
+from .header_index import parallel_scan,reader_workers
 from .native_profiles import PROFILES, canonical_profile
 from .native_parser import Node, subrecords
 
 def user_data():
     return Path(os.getenv("LOCALAPPDATA") or Path.home()/".local"/"share")/"Chimster"
+
+def configured_workers(value=None):
+    settings=user_data()/"data-index-settings.json"
+    if value is not None:
+        count=reader_workers(value)
+        from .project import atomic_json
+        settings.parent.mkdir(parents=True,exist_ok=True)
+        atomic_json(settings,{"max_reader_workers":count})
+        return count
+    try:
+        return reader_workers(json.loads(settings.read_text(encoding="utf-8"))["max_reader_workers"])
+    except (OSError,ValueError,TypeError,KeyError):
+        return reader_workers()
 
 def fingerprint(path):
     s=Path(path).stat()
@@ -28,7 +42,8 @@ def build_index(profile, paths, *, database=None, workers=None, progress=lambda 
     database.parent.mkdir(parents=True,exist_ok=True)
     original=[fingerprint(p) for p in paths]
     manifest=json.dumps([profile,[[str(p),*f] for p,f in zip(paths,original)]])
-    with sqlite3.connect(database,timeout=30) as db:
+    with closing(sqlite3.connect(database,timeout=30)) as db, db:
+        db.execute("PRAGMA journal_mode=WAL")
         db.execute("CREATE TABLE IF NOT EXISTS metadata (manifest TEXT NOT NULL)")
         db.execute("""CREATE TABLE IF NOT EXISTS headers (
             plugin INTEGER, path TEXT, sig TEXT, form INTEGER, origin TEXT, local INTEGER,
@@ -53,26 +68,30 @@ def build_index(profile, paths, *, database=None, workers=None, progress=lambda 
     return database,False
 
 def signatures(database):
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(database)) as db, db:
         return db.execute("SELECT sig,count(*) FROM headers GROUP BY sig ORDER BY sig").fetchall()
 
 def page(database, signature="", offset=0, limit=250):
     if not 0<=offset or not 1<=limit<=1000:raise ValueError("Invalid page")
     where=" WHERE sig=?" if signature else ""
     args=(signature,) if signature else ()
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(database)) as db, db:
         db.row_factory=sqlite3.Row
+        db.execute("BEGIN")
+        manifest=json.loads(db.execute("SELECT manifest FROM metadata").fetchone()[0])
+        fingerprints={v[0]:tuple(v[1:]) for v in manifest[1]}
         count=db.execute("SELECT count(*) FROM headers"+where,args).fetchone()[0]
         rows=db.execute("SELECT * FROM headers"+where+" ORDER BY plugin,offset LIMIT ? OFFSET ?",(*args,limit,offset))
-        return count,[dict(r) for r in rows]
+        return count,[{**dict(r),"fingerprint":fingerprints[r["path"]]} for r in rows]
 
 def inspect_record(profile,database,row):
     p=PROFILES[canonical_profile(profile)]
     path=Path(row["path"])
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(database)) as db, db:
         manifest=json.loads(db.execute("SELECT manifest FROM metadata").fetchone()[0])
     expected=next((tuple(v[1:]) for v in manifest[1] if v[0]==str(path)),None)
-    if expected!=fingerprint(path):raise ValueError("Plugin changed after indexing; reload game data")
+    if expected!=row.get("fingerprint") or expected!=fingerprint(path):
+        raise ValueError("Plugin changed after indexing; reload game data")
     with path.open("rb") as f:
         f.seek(row["offset"]);header=f.read(p.record_header)
         if len(header)!=p.record_header or struct.unpack_from("<III",header,4)!=(row["size"],row["flags"],row["form"]):
@@ -92,11 +111,14 @@ def inspect_record(profile,database,row):
             "groups":json.loads(row["groups"]),"offset":row["offset"],"fields":fields}
 
 def create_override(profile,database,row,destination):
-    """Copy a top-level source record into a new ESP, preserving disk-local slots.
+    return create_overrides(profile,database,[row],destination)
 
-    The source's exact master list followed by its own name is the destination's
-    master list. Thus existing raw FormIDs (even opaque fields) remain unchanged.
-    Nested groups require semantic group reconstruction and are not yet supported.
+def create_overrides(profile,database,rows,destination):
+    """Copy standalone record overrides with a common, exact master-slot prefix.
+
+    Never reassign a raw FormID in opaque or compressed data. Each selected
+    source's complete slot table must be an exact prefix of the new ESP's
+    masters; otherwise fail without writing. Nested groups are unsupported.
     """
     from .header_index import read_header
     from .plugin_session import esp_bytes,resolve
@@ -104,28 +126,43 @@ def create_override(profile,database,row,destination):
     from .record_graph import Slots
     p=PROFILES[canonical_profile(profile)]
     if p.name not in ("new-vegas","oblivion"):raise ValueError("Override creation is not supported for this profile")
-    path=Path(row["path"])
-    if row["flags"]&0x20:raise ValueError("Deleted records cannot be copied")
-    groups=json.loads(row["groups"])
-    if len(groups)!=1 or groups[0]!=[0,row["sig"].encode("ascii").hex()] or row["sig"] in ("CELL","WRLD","DIAL"):
-        raise ValueError("Only standalone top-level records can be copied in this preview; nested/world/dialogue groups are not yet supported")
-    inspect_record(profile,database,row)  # checks change detection and payload framing
-    masters,_,_=read_header(profile,path)
-    names=(*masters,path.name)
-    resolved={x.name.casefold():x for x in resolve(profile,path.parent,[path.name])}
-    if set(resolved)!=set(n.casefold() for n in names):
-        raise ValueError("Source does not explicitly contain all transitive master slots")
-    ordered=[resolved[n.casefold()] for n in names]
-    key=Slots(path.name,masters).decode(row["form"])
-    if key is None or key.origin!=row["origin"] or key.local!=row["local"]:raise ValueError("Invalid source identity")
+    rows=tuple(rows)
+    if not rows:raise ValueError("Select at least one record")
+    candidates=[]
+    identities=set()
+    grouped={}
+    for row in rows:
+        path=Path(row["path"])
+        if row["flags"]&0x20:raise ValueError("Deleted records cannot be copied")
+        groups=json.loads(row["groups"])
+        if len(groups)!=1 or groups[0]!=[0,row["sig"].encode("ascii").hex()] or row["sig"] in ("CELL","WRLD","DIAL"):
+            raise ValueError("Only standalone top-level records can be copied in this preview; nested/world/dialogue groups are not yet supported")
+        inspect_record(profile,database,row)
+        masters,_,_=read_header(profile,path)
+        names=(*masters,path.name)
+        resolved={x.name.casefold():x for x in resolve(profile,path.parent,[path.name])}
+        if set(resolved)!=set(n.casefold() for n in names):
+            raise ValueError("Source does not explicitly contain all transitive master slots")
+        key=Slots(path.name,masters).decode(row["form"])
+        if key is None or key.origin!=row["origin"] or key.local!=row["local"]:raise ValueError("Invalid source identity")
+        if key in identities:raise ValueError("Select only one source version per persistent record identity")
+        identities.add(key)
+        ordered=tuple(resolved[n.casefold()] for n in names)
+        candidates.append(ordered)
+        with path.open("rb") as f:
+            f.seek(row["offset"])
+            record=f.read(p.record_header+row["size"])
+        inspect_record(profile,database,row)
+        if len(record)!=p.record_header+row["size"]:raise ValueError("Truncated record")
+        grouped.setdefault(record[:4],[]).append(record)
+    master_paths=max(candidates,key=len)
+    if any(master_paths[:len(candidate)]!=candidate for candidate in candidates):
+        raise ValueError("Selected sources use different master-slot tables; copy separately to avoid altering unknown references")
     dest=Path(destination)
-    if dest.name.casefold() in resolved:raise ValueError("Choose a distinct new ESP name")
-    with path.open("rb") as f:
-        f.seek(row["offset"])
-        record=f.read(p.record_header+row["size"])
-    # Recheck after reading; do not use stale bytes or silently remap references.
-    inspect_record(profile,database,row)
-    if len(record)!=p.record_header+row["size"]:raise ValueError("Truncated record")
-    group=struct.pack("<4sI4si",b"GRUP",p.group_header+len(record),record[:4],0)+bytes(p.group_header-16)+record
-    save(p.name,esp_bytes(p.name,dest,ordered,count=2)+group,dest)
+    if dest.name.casefold() in {x.name.casefold() for x in master_paths}:raise ValueError("Choose a distinct new ESP name")
+    groups=[]
+    for signature,records in grouped.items():
+        payload=b"".join(records)
+        groups.append(struct.pack("<4sI4si",b"GRUP",p.group_header+len(payload),signature,0)+bytes(p.group_header-16)+payload)
+    save(p.name,esp_bytes(p.name,dest,master_paths,count=len(rows)+len(groups))+b"".join(groups),dest)
     return dest

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from chimster.header_index import read_header,scan
 from chimster.plugin_session import resolve,esp_bytes
-from chimster.game_data_index import build_index, page, signatures, inspect_record, create_override
+from chimster.game_data_index import build_index, page, signatures, inspect_record, create_override, create_overrides, configured_workers
 from chimster.native_parser import parse,subrecords
 from chimster.record_graph import Slots
 from chimster.native_editor import NativeSession
@@ -53,6 +53,14 @@ class GameDataStability(unittest.TestCase):
             self.assertTrue(report["complete_dependency_chain"])
             self.assertIn(entries[0][0],attached.types)
             for p,digest in before.items():self.assertEqual(hashlib.sha256(p.read_bytes()).hexdigest(),digest)
+            _,all_rows=page(db,"MISC")
+            merged=create_overrides("new-vegas",db,all_rows,root/"Combined.esp")
+            self.assertEqual(read_header("new-vegas",merged)[0],("FalloutNV.esm","DLC.esm"))
+            _,merged_rows=scan("new-vegas",merged)
+            self.assertEqual({key.origin for key,_ in merged_rows},{"falloutnv.esm","dlc.esm"})
+            with self.assertRaisesRegex(ValueError,"one source version"):
+                create_overrides("new-vegas",db,[all_rows[0],all_rows[0]],root/"Invalid.esp")
+            self.assertFalse((root/"Invalid.esp").exists())
             with self.assertRaises(FileExistsError):create_override("new-vegas",db,row,dest)
             dlc.write_bytes(dlc.read_bytes()+b"bad")
             with self.assertRaisesRegex(ValueError,"changed"):inspect_record("new-vegas",db,row)
@@ -67,6 +75,11 @@ class GameDataStability(unittest.TestCase):
             self.assertEqual(resolve("new-vegas",root,[plug.name,a.name]),(base,a,b,plug))
             b.write_bytes(b"BAD")
             with self.assertRaisesRegex(ValueError,"Invalid plugin header"):resolve("new-vegas",root,[plug.name])
+    def test_reader_setting_persisted(self):
+        with TemporaryDirectory() as d,patch.dict(os.environ,{"LOCALAPPDATA":d}):
+            self.assertEqual(configured_workers(3),3)
+            self.assertEqual(configured_workers(),3)
+            with self.assertRaises(ValueError):configured_workers(0)
     def test_nondefault_steam_library(self):
         with TemporaryDirectory() as d:
             root=Path(d);pf=root/"PF";steam=pf/"Steam";(steam/"steamapps").mkdir(parents=True)

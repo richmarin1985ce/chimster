@@ -410,3 +410,5 @@ P0 acceptance: physical Windows small-window/high-DPI Asset Forge controls; Cali
 - [x] Prepare standalone Windows executable with embedded native helper/source/notices; offline NSIS setup target defaults to Program Files. Legacy root setup is not a current release.
 - [ ] Verify exact PR revision on hosted Windows, then merge only if CI checks pass.
 - [ ] Confirm real retail FalloutNV.esm + installed DLC, active ESP save/reopen in Chimster and independent reader, runtime placement, all suite feature tests, offline setup install/uninstall and real Calipy inference.
+
+- 0.2.2-dev follow-up: close every SQLite connection explicitly (Windows file locking), normalize the native helper path, retain worker settings, and support multi-record override output when all master-slot tables share an exact prefix. First Windows source run caught the file-handle/path issues; rerun full CI before merge.

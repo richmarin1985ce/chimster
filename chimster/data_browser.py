@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .plugin_session import resolve, create_esp
 from .header_index import reader_workers,read_header
-from .game_data_index import build_index, signatures, page, inspect_record, create_override
+from .game_data_index import build_index, signatures, page, inspect_record, create_overrides, configured_workers
 from .native_profiles import canonical_profile
 
 def show_records(parent,game,database,open_tool,paths):
@@ -22,7 +22,7 @@ def show_records(parent,game,database,open_tool,paths):
     status=tk.StringVar();ttk.Label(bar,textvariable=status).pack(side="left",padx=8)
     content=ttk.Panedwindow(window,orient="vertical");content.pack(fill="both",expand=True,padx=8)
     left=ttk.Frame(content);right=ttk.Frame(content);content.add(left,weight=2);content.add(right,weight=1)
-    grid=ttk.Treeview(left,columns=("file","id","origin","flags"),show="headings",selectmode="browse")
+    grid=ttk.Treeview(left,columns=("file","id","origin","flags"),show="headings",selectmode="extended")
     for col,title,width in (("file","Source plugin",200),("id","Disk FormID",100),("origin","Persistent identity",225),("flags","Record type / state",150)):
         grid.heading(col,text=title);grid.column(col,width=width)
     scroll=ttk.Scrollbar(left,orient="vertical",command=grid.yview);grid.configure(yscrollcommand=scroll.set)
@@ -56,22 +56,22 @@ def show_records(parent,game,database,open_tool,paths):
             try:display(json.dumps(inspect_record(game,database,r),indent=2,ensure_ascii=False))
             except Exception as exc:display(str(exc))
     def override():
-        r=selected()
-        if r is None:return
+        rows=[state["rows"][item] for item in grid.selection() if item in state["rows"]]
+        if not rows:return
         dest=filedialog.asksaveasfilename(parent=window,initialdir=Path.home()/"Documents"/"Chimster",
             initialfile="ChimsterPatch.esp",defaultextension=".esp",filetypes=[("Plugin","*.esp")])
         if not dest:return
         try:
-            plugin=create_override(game,database,r,dest)
+            plugin=create_overrides(game,database,rows,dest)
             controller=open_tool("Native records")
             if not callable(controller):raise ValueError("Native record editor unavailable; new plugin saved at "+str(plugin))
-            controller(plugin,master_directory=Path(r["path"]).parent,loaded_plugins=paths)
+            controller(plugin,master_directory=Path(rows[0]["path"]).parent,loaded_plugins=paths)
         except Exception as exc:
             logging.exception("Override creation failed")
             messagebox.showerror("Create override ESP",str(exc),parent=window)
     prev=ttk.Button(bar,text="Previous",command=lambda:step(-250));prev.pack(side="right")
     nxt=ttk.Button(bar,text="Next",command=lambda:step(250));nxt.pack(side="right")
-    ttk.Button(window,text="Copy selected record to new override ESP…",command=override).pack(anchor="e",padx=8,pady=5)
+    ttk.Button(window,text="Copy selected records to new override ESP…",command=override).pack(anchor="e",padx=8,pady=5)
     combo.bind("<<ComboboxSelected>>",select_filter);grid.bind("<<TreeviewSelect>>",inspect)
     refresh()
     return window
@@ -117,7 +117,7 @@ def show_data(parent,game,directory,open_tool):
     grid.bind("<<TreeviewSelect>>",selection_changed)
     controls=ttk.Frame(dialog);controls.pack(fill="x")
     ttk.Label(controls,text="Maximum reader workers").pack(side="left")
-    workers=tk.StringVar(value=str(reader_workers()))
+    workers=tk.StringVar(value=str(configured_workers()))
     ttk.Spinbox(controls,from_=1,to=32,textvariable=workers,width=4).pack(side="left",padx=4)
     ttk.Label(dialog,textvariable=status,wraplength=700).pack(anchor="w")
     buttons=[]
@@ -126,8 +126,8 @@ def show_data(parent,game,directory,open_tool):
     def load(mode):
         if not grid.selection():messagebox.showerror("Game Data","Select at least one plugin.",parent=dialog);return
         selected=[paths[i].name for i in grid.selection()];data_dir=Path(root.get());chosen=active.get()
-        try:worker_count=reader_workers(int(workers.get()))
-        except ValueError as exc:messagebox.showerror("Game Data",str(exc),parent=dialog);return
+        try:worker_count=configured_workers(int(workers.get()))
+        except (ValueError,OSError) as exc:messagebox.showerror("Game Data",str(exc),parent=dialog);return
         if mode=="edit" and not chosen:
             messagebox.showerror("Game Data","Select an active ESP or choose Create new ESP.",parent=dialog);return
         dest=None
