@@ -22,7 +22,7 @@ def freezer_args(root, stage, work, mode, local_ai=False):
     if mode not in ("onefile", "onedir"):
         raise ValueError("invalid freeze mode")
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--" + mode,
-            "--name", "chimster", "--distpath", str(stage), "--workpath", str(work),
+            "--name", "chimster", "--hide-console", "hide-early", "--distpath", str(stage), "--workpath", str(work),
             "--specpath", str(work), "--paths", str(root),
             "--additional-hooks-dir", str(root / "scripts/pyinstaller_hooks"),
             "--exclude-module", "panda3d.rocket", "--hidden-import", "chimster.ui",
@@ -70,8 +70,16 @@ def freeze(stage, work, mode, local_ai=False):
     work.mkdir(parents=True, exist_ok=True)
     if local_ai:
         from llama_cpp import Llama  # fail early if inference DLLs cannot load
-    subprocess.run(freezer_args(ROOT, stage, work, mode, local_ai), check=True, cwd=ROOT)
-    notices((stage / "chimster" if mode == "onedir" else stage) / "third-party-notices", local_ai)
+    args=freezer_args(ROOT,stage,work,mode,local_ai)
+    if mode=="onefile":
+        native=ROOT/"native-package"
+        if not (native/"chimster-nifbridge.exe").is_file():
+            raise ValueError("Build the native helper and corresponding source before the one-file executable")
+        embedded=work/"third-party-notices"
+        notices(embedded,local_ai)
+        args[-1:-1]=["--add-data",str(native)+":native","--add-data",str(embedded)+":third-party-notices"]
+    subprocess.run(args,check=True,cwd=ROOT)
+    if mode=="onedir":notices(stage/"chimster"/"third-party-notices",local_ai)
 
 
 def verify(executable, local_ai=False):

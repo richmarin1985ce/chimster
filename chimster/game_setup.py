@@ -1,5 +1,7 @@
 """Guided first-run game selection; never writes to a game installation."""
 import os
+import re
+import json
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog
@@ -13,23 +15,62 @@ def valid_root(root, game):
     _, _, exe, master = GAMES[game]
     return (root / exe).is_file() and (root / "Data" / master).is_file()
 
+def _steam_libraries(root):
+    """Read Steam's modern and legacy libraryfolders.vdf path fields."""
+    roots=[root]
+    try:
+        content=(root/"steamapps"/"libraryfolders.vdf").read_text(encoding="utf-8-sig",errors="replace")
+    except OSError:return roots
+    for key,value in re.findall(r'"([^"\\]*(?:\\.[^"\\]*)*)"\s*"([^"\\]*(?:\\.[^"\\]*)*)"',content):
+        # Steam's VDF escapes Windows path separators as double backslashes.
+        if key.casefold()=="path" or key.isdigit() and ("/" in value or "\\" in value):
+            roots.append(Path(value.replace("\\\\","\\")))
+    return roots
+
+def _remembered(game, path=None):
+    from .game_data_index import user_data
+    settings=user_data()/"game-paths.json"
+    try:values=json.loads(settings.read_text(encoding="utf-8"))
+    except (OSError,ValueError):values={}
+    if not isinstance(values,dict):values={}
+    if path is not None:
+        try:
+            settings.parent.mkdir(parents=True,exist_ok=True)
+            values[game]=str(path);settings.write_text(json.dumps(values,indent=2),encoding="utf-8")
+        except OSError:pass
+    value=values.get(game)
+    return Path(value) if isinstance(value,str) else None
+
 def discover(game):
     _, folder, _, _ = GAMES[game]
     candidates = []
+    remembered=_remembered(game)
+    if remembered is not None:candidates.append(remembered)
+    steam_roots=[]
     for key in ("ProgramFiles(x86)", "ProgramFiles"):
         base = os.environ.get(key)
         if base:
-            candidates.extend([Path(base)/"Steam"/"steamapps"/"common"/folder,
-                               Path(base)/"Bethesda Softworks"/folder])
+            steam_roots.append(Path(base)/"Steam")
+            candidates.append(Path(base)/"Bethesda Softworks"/folder)
     if os.name == "nt":
         import winreg
         for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+            for view in (winreg.KEY_WOW64_32KEY,winreg.KEY_WOW64_64KEY):
+                try:
+                    with winreg.OpenKey(hive,"SOFTWARE\\Valve\\Steam",0,winreg.KEY_READ|view) as key:
+                        for name in ("SteamPath","InstallPath"):
+                            try:steam_roots.append(Path(winreg.QueryValueEx(key,name)[0]))
+                            except OSError:pass
+                except OSError:pass
             for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
                 try:
                     with winreg.OpenKey(hive, "SOFTWARE\\Bethesda Softworks\\" + folder, 0, winreg.KEY_READ | view) as key:
                         candidates.append(Path(winreg.QueryValueEx(key, "Installed Path")[0]))
                 except OSError:
                     pass
+    for steam in steam_roots:
+        for library in _steam_libraries(steam):
+            candidates.append(library/"steamapps"/"common"/folder)
     return next((p for p in candidates if valid_root(p, game)), None)
 
 def mount_setup(parent, game, open_tool):
@@ -64,6 +105,7 @@ def mount_setup(parent, game, open_tool):
         folder = filedialog.askdirectory(title="Select folder containing the game executable")
         if folder:
             path.set(folder)
+            if valid_root(Path(folder),key):_remembered(key,Path(folder))
             status.set("Installation found. Create or open a project below." if valid_root(Path(folder), key) else "Required executable or Data master missing.")
     picker.bind("<<ComboboxSelected>>", select)
     ttk.Button(row, text="Scan", command=scan).pack(side="left", padx=4)

@@ -1,15 +1,17 @@
 # Chimster
 
-## Download and run on Windows (x64)
+## Download and install on Windows (x64)
 
-**[Download latest compiled Windows preview](https://github.com/richmarin1985ce/chimster/actions/workflows/app-installers.yml?query=branch%3Amain)** — open the newest successful main run and choose `installer-windows-x64`. This is a versioned ZIP containing the workbench and native Nifly helper. [December 23 package, build `6b4953f`](https://github.com/richmarin1985ce/chimster/actions/runs/51426570992/artifacts/17703570736) is a checksum-verified fallback (expires March 23, 2027). GitHub requires sign-in to download Actions artifacts.
+**[Download the latest successful compiled Windows preview](https://github.com/richmarin1985ce/chimster/actions/workflows/app-installers.yml?query=branch%3Amain)** — open a successful run containing the single-file build and download the `installer-windows-x64` artifact. GitHub requires sign-in to download Actions artifacts.
 
-1. Download and extract the outer artifact ZIP.
-2. Verify the included SHA-256 checksum against the inner `chimster-0.2.0-dev-windows-x86_64.zip`, then extract that ZIP into a new folder.
-3. Run `chimster.exe` from the extracted folder, keeping its `native` and other bundled files beside it. Use **Data…** to select game plugins and create or choose the active ESP. Keep new test ESPs outside the original game's Data directory.
-4. This unsigned development preview passed hosted Windows packaging, launch and Asset Forge smoke checks. Retail ESP edit/save acceptance and bundled offline model inference remain open.
+1. Extract the outer artifact ZIP. Verify `Chimster.exe` against `Chimster.exe.sha256`.
+2. Double-click **Chimster.exe**. No sidecar DLLs, Python installation, source files or native-helper folder are required for the new build. The EXE extracts its embedded runtime into temporary storage when launched. Calipy model downloads remain separate.
+3. Choose Fallout: New Vegas, click **Data…**, locate the Data directory and click **Load selected game data** to inspect ESMs read-only. Choose **Create new active ESP…** for new work, or copy a supported master record into a new override ESP. Keep test ESPs outside the original game's Data folder until explicitly installing them for game testing.
+4. The Windows preview is unsigned. Verify the actual artifact's CI status before testing; retail game compatibility is not yet certified.
 
-**Legacy setup (December 13, 2026):** [Chimster-Setup.exe](Chimster-Setup.exe) ([SHA-256](Chimster-Setup.exe.sha256)) is retained for historical compatibility only. It installs the older Python workbench, lacks the newer controls and compiled native helper, and should not be reinstalled to obtain today's build. Do not mistake its date for the current version. A new graphical Setup EXE is not yet distributed by this artifact.
+**Future offline installer:** the new packaging target installs the same executable to `%ProgramFiles%\Chimster\Chimster.exe` by default. User logs, settings and indexes are under `%LOCALAPPDATA%\Chimster`; default projects are in `Documents\Chimster`. See [packaging/windows/README.md](packaging/windows/README.md). This installer is separate from the old root setup; it is not yet a verified Windows install/uninstall build.
+
+**Legacy setup (December 13, 2026):** [Download Chimster-Setup.exe](Chimster-Setup.exe) ([SHA-256](Chimster-Setup.exe.sha256)) is retained for historical compatibility only. It installs the older Python workbench and must not be mistaken for today's compiled build.
 
 **Developer fallback only:** click **Code** → **Download ZIP**, extract the repository completely, then double-click [`INSTALL-WINDOWS.cmd`](INSTALL-WINDOWS.cmd). Use `LAUNCH-WINDOWS.cmd` for the source folder only.
 

@@ -9,14 +9,16 @@ GAMES=modern_targets()
 def bundled_helper():
     """Resolve only the installed, release-adjacent executable; never search PATH or cwd."""
     if not getattr(sys,"frozen",False):raise ValueError("Native helper not bundled in source checkout")
-    folder=Path(sys.executable).resolve().parent/"native"
+    embedded=Path(getattr(sys,"_MEIPASS",Path(sys.executable).parent))/"native"
+    adjacent=Path(sys.executable).resolve().parent/"native"
+    folder=embedded if embedded.is_dir() else adjacent
     exe=folder/"chimster-nifbridge.exe";checksum=folder/"SHA256.txt"
     if folder.is_symlink() or exe.is_symlink() or checksum.is_symlink() or not exe.is_file() or not checksum.is_file():
         raise ValueError("Bundled native helper missing; reinstall the complete Chimster package")
     expected=checksum.read_text(encoding="ascii").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}",expected) or hashlib.sha256(exe.read_bytes()).hexdigest()!=expected:
         raise ValueError("Bundled native helper integrity check failed")
-    return exe
+    return exe.resolve()
 def resolve_helper(helper=None):
     if helper is None:return bundled_helper()
     p=Path(helper).resolve(strict=True)

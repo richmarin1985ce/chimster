@@ -57,6 +57,17 @@ def mount(parent, game=None):
         if state["undo"] and not messagebox.askyesno("Switch plugin","Discard current staged edit history?",parent=parent):return False
         if state.get("loading"):raise ValueError("A plugin is already loading")
         p=Path(name);kind=profile.get()
+        if p.suffix.casefold()!=".esp":
+            # An ESM is a dependency, never an editable active file.
+            if kind in ("new-vegas","oblivion"):
+                from .data_browser import show_data
+                show_data(parent,kind,p.parent,lambda _:open_file)
+            else:messagebox.showinfo("Read-only master","Masters are read-only. Use a separate active ESP for editing.",parent=parent)
+            return False
+        if kind in ("new-vegas","oblivion"):
+            from .header_index import read_header
+            if read_header(kind,p)[1]&1:
+                raise ValueError("Master-flagged ESPs are read-only; create an override ESP")
         import threading, queue
         result=queue.Queue()
         state["loading"]=True
@@ -70,11 +81,19 @@ def mount(parent, game=None):
                 masters=[raw.rstrip(bytes(1)).decode("cp1252") for tag,raw in subrecords(kind,nodes[0]) if tag==b"MAST"]
                 session=NativeSession(kind,data,None if kind=="morrowind" else Slots(p.name,masters))
                 report=None
-                if master_directory is not None:
-                    session,report=session.with_masters(master_directory)
+                directory=master_directory
+                if directory is None and kind in ("new-vegas","oblivion") and masters:directory=p.parent
+                if directory is not None:
+                    if kind in ("new-vegas","oblivion"):
+                        from .master_header_evidence import attach
+                        session,report=attach(session,directory)
+                    else:session,report=session.with_masters(directory)
                     if not report["complete_dependency_chain"]:raise ValueError("Incomplete master dependencies: "+str(report["issues"]))
                 result.put((session,report,masters,None))
-            except Exception as exc:result.put((None,None,None,str(exc)))
+            except Exception as exc:
+                import logging
+                logging.exception("Native plugin load failed: %s",p)
+                result.put((None,None,None,str(exc)))
         def poll():
             try:session,report,masters,error=result.get_nowait()
             except queue.Empty:
@@ -152,7 +171,10 @@ def mount(parent, game=None):
         if s.slots is None:raise ValueError("TES3 master indexing not supported yet")
         directory=filedialog.askdirectory(title="Choose plugin master directory")
         if not directory:return
-        candidate,report=s.with_masters(Path(directory))
+        if s.profile in ("new-vegas","oblivion"):
+            from .master_header_evidence import attach
+            candidate,report=attach(s,Path(directory))
+        else:candidate,report=s.with_masters(Path(directory))
         state["session"]=candidate
         state["master_report"]=report
         refresh()
