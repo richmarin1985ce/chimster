@@ -24,7 +24,17 @@ def main():
         native=root/"native-package"
         for required in ("chimster-nifbridge.exe","GPL-3.0.txt","SOURCE-NOTICE.txt","SHA256.txt","source/nifly-source.zip","source/chimster-nifbridge/main.cpp","source/chimster-nifbridge/CMakeLists.txt"):
             if not (native/required).is_file():raise ValueError("Missing native helper or corresponding source: "+required)
-        shutil.copytree(native,stage/"native")
+        # The helper, licenses and corresponding source are embedded in the EXE.
+        # Verify the lone executable in a directory without any companion files.
+        standalone=output/"Chimster.exe"
+        shutil.copy2(stage/name,standalone)
+        runtime=verify(standalone,args.local_ai)
+        notices=p/"exported-notices"
+        subprocess.run([str(standalone),"--export-bundled-notices",str(notices)],check=True,timeout=120)
+        if not (notices/"native/source/nifly-source.zip").is_file() or not (notices/"third-party-notices/inventory.json").is_file():
+            raise ValueError("Embedded source and notices not accessible")
+        import hashlib
+        (output/"Chimster.exe.sha256").write_text(hashlib.sha256(standalone.read_bytes()).hexdigest()+"  Chimster.exe\n",encoding="ascii")
         edition="-local-ai" if args.local_ai else ""
         archive=output/f"chimster-{version}-{target_platform()}{edition}.zip"
         report=build(stage,archive,version,name)
@@ -32,7 +42,7 @@ def main():
         active=install.activate(version);exe=active["entrypoint"]
         env=dict(os.environ);env.pop("PYTHONPATH",None);env.pop("PYTHONHOME",None)
         clean=p/"clean-launch";clean.mkdir()
-        runtime=verify(exe,args.local_ai)
+        verify(exe,args.local_ai)
         if args.model_media is not None:
             ai=json.loads(subprocess.check_output([exe,"calipy-test"],cwd=clean,env=env,text=True,encoding="utf-8",timeout=600))
             if ai.get("inference")!="passed":raise ValueError("Calipy model inference smoke failed")

@@ -13,6 +13,13 @@ class BundleTests(unittest.TestCase):
                 self.assertEqual(bundled_helper(),helper.resolve())
                 helper.write_bytes(b"changed")
                 with self.assertRaises(ValueError):bundled_helper()
+    def test_one_file_embedded_helper(self):
+        with TemporaryDirectory() as d:
+            root=Path(d);embedded=root/"extracted"/"native";embedded.mkdir(parents=True)
+            helper=embedded/"chimster-nifbridge.exe";helper.write_bytes(b"embedded")
+            (embedded/"SHA256.txt").write_text(hashlib.sha256(b"embedded").hexdigest(),encoding="ascii")
+            with patch.object(sys,"frozen",True,create=True),patch.object(sys,"_MEIPASS",str(embedded.parent),create=True),patch.object(sys,"executable",str(root/"Chimster.exe")):
+                self.assertEqual(bundled_helper(),helper)
     def test_source_checkout_no_path_search(self):
         with patch.object(sys,"frozen",False,create=True):
             with self.assertRaises(ValueError):bundled_helper()

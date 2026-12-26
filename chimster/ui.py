@@ -435,6 +435,12 @@ def launch(smoke_test=False):
   return open_page
  workspace.register('Local wiki',build_local_wiki)
  errors=[]
+ if not smoke_test:
+  def callback_error(kind,value,tb):
+   import logging
+   logging.getLogger(__name__).error("Desktop callback failed",exc_info=(kind,value,tb))
+   messagebox.showerror("Chimster",str(value),parent=root)
+  root.report_callback_exception=callback_error
  if smoke_test:
   def callback_error(kind,value,tb):
    errors.append(str(value))

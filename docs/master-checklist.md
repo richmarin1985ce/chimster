@@ -401,3 +401,12 @@ Calipy UI/task PR #94 and model media PR #95 merged to main after all exact-head
 Exact model-pin commit `f6d4bcad81eb908235815fea1564320400e2fdd6`: Foundation tests, Modern NIF backend, Preview builds and Versioned application installers succeeded. Windows x64 installer artifact 17588818050 (119648657 bytes), preview artifact 17590046733 (125554307 bytes), both non-expired at inspection. See [installer run](https://github.com/richmarin1985ce/chimster/actions/runs/51158466203) and [preview run](https://github.com/richmarin1985ce/chimster/actions/runs/51158466164).
 
 P0 acceptance: physical Windows small-window/high-DPI Asset Forge controls; Calipy real pinned GGUF and frozen offline CPU inference; New Vegas original asset export, independent NIF inspection and runtime placement. PR #97 reconciled native NIF staging; retain older #82 until residual changes are audited. Reconcile #88 native records and #87 desktop changes against current main without overwriting newer implementations. Older reference/material/showcase drafts remain preserved. No retail compatibility or bundled model claim; no milestone score change.
+
+### 2026-12-26 New Vegas stability / single-file release candidate
+- [x] Resolve classic MAST dependencies from the TES4 header alone and order the complete closure by dependency, master tier and timestamp.
+- [x] Read-only ESM game-data session with paginated SQLite header index, bounded reader workers, cache invalidation, error feedback and on-demand payload inspection.
+- [x] New ESP by default for editing; standalone top-level master record overrides preserve the source master slot prefix and immutable ESM bytes. Nested CELL/WRLD/DIAL and arbitrary slot remapping are not supported by this path.
+- [x] Discover Steam library folders and remember manually validated installations.
+- [x] Prepare standalone Windows executable with embedded native helper/source/notices; offline NSIS setup target defaults to Program Files. Legacy root setup is not a current release.
+- [ ] Verify exact PR revision on hosted Windows, then merge only if CI checks pass.
+- [ ] Confirm real retail FalloutNV.esm + installed DLC, active ESP save/reopen in Chimster and independent reader, runtime placement, all suite feature tests, offline setup install/uninstall and real Calipy inference.

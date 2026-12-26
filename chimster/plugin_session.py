@@ -2,7 +2,8 @@
 import struct
 from pathlib import Path
 from .native_profiles import canonical_profile, PROFILES
-from .native_parser import parse, subrecords
+from .header_index import read_header
+from .loadorder import dependency_order
 from .native_save import save
 
 def resolve(profile, directory, selected):
@@ -14,39 +15,30 @@ def resolve(profile, directory, selected):
             if key in files:
                 raise ValueError("Ambiguous plugin: " + p.name)
             files[key] = p
-    ordered, visiting, done = [], set(), set()
+    headers, visiting = {}, set()
     def visit(name):
         key = name.casefold()
-        if key in visiting:
-            raise ValueError("Circular dependency: " + name)
-        if key in done:
-            return
-        if key not in files:
-            raise ValueError("Missing master: " + name)
-        if len(visiting) >= 254:
-            raise ValueError("Dependency depth exceeded")
+        if key in visiting:raise ValueError("Circular dependency: " + name)
+        if key in headers:return
+        if key not in files:raise ValueError("Missing master: " + name)
+        if len(visiting)>=254:raise ValueError("Dependency depth exceeded")
         visiting.add(key)
-        p = files[key]
-        nodes = parse(profile, p.read_bytes())
-        if not nodes or nodes[0].signature != b"TES4":
-            raise ValueError("Unsupported plugin header: " + name)
-        for tag, raw in subrecords(profile, nodes[0]):
-            if tag == b"MAST":
-                visit(raw.rstrip(bytes(1)).decode("cp1252"))
-        visiting.remove(key)
-        done.add(key)
-        ordered.append(p)
-    # Classic Bethesda games use file timestamps within master/plugin tiers.
-    def priority(name):
-        p = files.get(name.casefold())
-        if p is None: return (2, 0, name.casefold())
-        base = p.name.casefold() in ("falloutnv.esm", "oblivion.esm")
-        return (0 if base else 1 if p.suffix.lower()==".esm" else 2, p.stat().st_mtime_ns, p.name.casefold())
-    for name in sorted(selected, key=priority):
-        visit(name)
-    return tuple(ordered)
+        try:
+            masters,flags,_=read_header(profile,files[key])
+            for master in masters:visit(master)
+            headers[key]={"name":files[key].name,"masters":masters,"flags":flags}
+        finally:visiting.remove(key)
+    for name in selected:visit(name)
+    def priority(row):
+        p=files[row["name"].casefold()]
+        base=p.name.casefold() in ("falloutnv.esm","oblivion.esm","fallout3.esm","skyrim.esm")
+        return (0 if base else 1 if row["flags"]&1 or p.suffix.lower()==".esm" else 2,
+                p.stat().st_mtime_ns,p.name.casefold())
+    # Sort the entire discovered closure rather than each selected root's subtree.
+    names=dependency_order(sorted(headers.values(),key=priority))
+    return tuple(files[n.casefold()] for n in names)
 
-def create_esp(profile, destination, masters):
+def esp_bytes(profile, destination, masters, *, count=0):
     profile = canonical_profile(profile)
     versions = {"new-vegas": 1.34, "oblivion": 1.0}
     if profile not in versions:
@@ -60,10 +52,14 @@ def create_esp(profile, destination, masters):
         raise ValueError("Invalid master list")
     def part(tag, data):
         return struct.pack("<4sH", tag, len(data)) + data
-    payload = part(b"HEDR", struct.pack("<fII", versions[profile], 0, 0x800))
+    payload = part(b"HEDR", struct.pack("<fII", versions[profile], count, 0x800))
     for p in masters:
         payload += part(b"MAST", p.name.encode("cp1252") + bytes(1))
         payload += part(b"DATA", struct.pack("<Q", p.stat().st_size))
     header = struct.pack("<4sIII", b"TES4", len(payload), 0, 0) + bytes(PROFILES[profile].record_header - 16)
-    save(profile, header + payload, path)
+    return header + payload
+
+def create_esp(profile, destination, masters):
+    path=Path(destination)
+    save(profile,esp_bytes(profile,path,masters),path)
     return path

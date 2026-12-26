@@ -26,6 +26,14 @@ def check(*, audio=True, native=True):
 
     with TemporaryDirectory(prefix="chimster-runtime-fixture-") as temp:
         folder = Path(temp)
+        from .plugin_session import create_esp,resolve
+        from .game_data_index import build_index,page
+        base=create_esp("newvegas",folder/"SyntheticBase.esp",[])
+        patch=create_esp("newvegas",folder/"SyntheticPatch.esp",[base])
+        files=resolve("newvegas",folder,[patch.name])
+        db,hit=build_index("newvegas",files,database=folder/"index.sqlite",workers=2)
+        if files!=(base,patch) or hit or page(db)!=(0,[]) or not build_index("newvegas",files,database=db)[1]:
+            raise RuntimeError("Game data index fixture failed")
         data = io.BytesIO()
         Image.new("RGB", (2, 2), (1, 2, 3)).save(data, "PNG")
         data.seek(0)
@@ -55,7 +63,7 @@ def check(*, audio=True, native=True):
         if abs(x[0]-lon)>1e-6 or abs(y[0]-lat)>1e-6:
             raise RuntimeError("Rasterio/PROJ transformation mismatch")
     result = {"frozen": bool(getattr(sys,"frozen",False)),
-              "png":"passed","lz4":"passed","legacy_nif":"passed","geospatial":"passed",
+              "game_data_index":"passed","png":"passed","lz4":"passed","legacy_nif":"passed","geospatial":"passed",
               "desktop_render_imports":"passed","audio":"not tested","native_helper":"not tested",
               "versions":{name:version(name) for name in ("fonttools","Pillow","lz4","PyFFI","numpy","rasterio",
                   "pyproj","setuptools","panda3d","panda3d-simplepbr","panda3d-gltf","moderngl","glcontext","tkinterdnd2")}}
